@@ -14,7 +14,7 @@ group Planlagt (ID-21, ID-29)
     Ing --> App : 4: HTTP 200 JSON EventInfo(eventId, name, startTime, endTime, sendIntervalSeconds)
 end
 
-loop hvert sendeinterval (i dag fast 5 s)
+loop every send interval (fixed 5 s today) until the participant stops sharing (ID-18)
     App -> Ing : 5: HTTP POST /positions JSON PositionRequest(sessionId, eventId,\nlatitude, longitude, accuracy, timestamp)
     Ing ->> MQ : 5.1: AMQP basic.publish("", "positions") JSON PositionReceived(sessionId,\neventId, zoneIds, latitude, longitude, accuracy, timestamp)
     Ing --> App : 6: HTTP 202 Accepted
