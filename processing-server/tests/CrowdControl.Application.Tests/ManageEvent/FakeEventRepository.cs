@@ -15,7 +15,7 @@ internal sealed class FakeEventRepository : IEventRepository
 
     public Task SaveAsync(Event eventToSave, CancellationToken ct)
     {
-        if (eventToSave.Id==null)
+        if (eventToSave.Id==Guid.Empty)
         {
             eventToSave.AssignId(Guid.NewGuid());
             Saved.Add(eventToSave);
@@ -37,5 +37,10 @@ internal sealed class FakeEventRepository : IEventRepository
     {
         IReadOnlyList<Event> active = Saved.Where(storedEvent => storedEvent.EndTime > now).ToList();
         return Task.FromResult(active);
+    }
+
+    public Task<Event?> GetEventAsync(Guid id)
+    {
+        return Task.FromResult(Saved.FirstOrDefault(e => e.Id == id));
     }
 }

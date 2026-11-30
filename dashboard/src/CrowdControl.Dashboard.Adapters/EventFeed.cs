@@ -30,7 +30,7 @@ public class EventFeed : IEventFeed
     public async void EditEvent(EditEventRequestDto editEventRequestDto, CancellationToken cancellationToken = default)
     {
         Console.WriteLine("Got new event");
-        var response = await _httpClient.PostAsJsonAsync(
+        var response = await _httpClient.PutAsJsonAsync(
             _api.Resolve($"/events/{editEventRequestDto.Id}"),
             editEventRequestDto,
             cancellationToken

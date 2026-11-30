@@ -36,8 +36,14 @@ public class EventService(IEventRepository eventRepository)
             throw new ArgumentException("End time must be in the future", nameof(endTime));
         }
 
+        if (await eventRepository.GetEventAsync(id) == null)
+        {
+            throw new ArgumentException("Event does not exist");
+        }
+
         Boundary boundary = new Boundary(geoPoints);
         Event newEvent = new Event(name, startTime, endTime, sendInterval, boundary);
+        newEvent.AssignId(id);
         await eventRepository.SaveAsync(newEvent, ct);
         
         return newEvent;

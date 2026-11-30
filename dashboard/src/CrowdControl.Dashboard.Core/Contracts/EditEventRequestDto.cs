@@ -5,7 +5,7 @@ namespace CrowdControl.Dashboard.Core.Contracts;
 public class EditEventRequestDto
 {
     [Required]
-    public required int Id { get; set; }
+    public required Guid Id { get; set; }
 
     // [Required] on a string also rejects "" and whitespace, so no [MinLength(1)] is needed
     [Required]

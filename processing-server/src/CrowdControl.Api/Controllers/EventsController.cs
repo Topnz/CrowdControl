@@ -58,7 +58,7 @@ public class EventsController(EventService eventService) : ControllerBase
                 request.Area.Select(point => point.ToDomain()),
                 ct);
 
-            return Created($"/events/{editEvent.Id}", editEvent.ToDto());
+            return Ok(editEvent.ToDto());
         }
         catch (ArgumentException exception)
         {
