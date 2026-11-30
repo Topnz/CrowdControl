@@ -27,7 +27,6 @@ public class MapService : IAsyncDisposable
         await _js.InvokeVoidAsync("initMap", _dotNetReference);
         _mapInitialized = true;
 
-        _feed.SnapshotReceived += RenderAsync;
         await _feed.StartAsync();
     }
 
@@ -37,6 +36,11 @@ public class MapService : IAsyncDisposable
         {
             await _js.InvokeVoidAsync("renderHeatmap", snapshot);
         }
+    }
+
+    public async void AddHeatmapFeed()
+    {
+        _feed.SnapshotReceived += RenderAsync;
     }
 
     public async ValueTask DisposeAsync()

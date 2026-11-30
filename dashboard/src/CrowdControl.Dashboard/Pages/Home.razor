@@ -2,15 +2,12 @@
 
 @inject IJSRuntime JS
 @inject CrowdControl.Dashboard.Services.MapService MapService
-@implements IAsyncDisposable
 
 @inject NavigationManager Navigation
 
 <PageTitle>Home</PageTitle>
 
 <h3>Map</h3>
-
-<div id="map" style="height:400px; width:100%;"></div>
 <button @onclick="() => openCreateEvent()">Create new event</button>
 
 @code {
@@ -20,19 +17,9 @@
     {
         if (firstRender)
         {
-            await MapService.InitializeAsync();
             initialized = true;
         }
     }
-
-    public async ValueTask DisposeAsync()
-    {
-        if (initialized)
-        {
-            await MapService.DisposeAsync();
-        }
-    }
-
     private void openCreateEvent()
     {
         Navigation.NavigateTo("/create-event");
