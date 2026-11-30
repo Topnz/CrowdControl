@@ -29,4 +29,9 @@ public sealed class InMemoryEventRepository : IEventRepository
         
         return Task.FromResult(active);
     }
+
+    public Task<Event?> GetEventAsync(Guid id)
+    {
+        return Task.FromResult(_events.GetValueOrDefault(id));
+    }
 }
