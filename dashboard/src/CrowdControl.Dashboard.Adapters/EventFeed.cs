@@ -5,12 +5,12 @@ using Microsoft.AspNetCore.SignalR.Client;
 
 namespace CrowdControl.Dashboard.Adapters;
 
-public class CreateEventFeed : ICreateEventFeed
+public class EventFeed : IEventFeed
 {
     private readonly ApiAddress _api;
     private readonly HttpClient _httpClient;
 
-    public CreateEventFeed(ApiAddress api, HttpClient httpClient)
+    public EventFeed(ApiAddress api, HttpClient httpClient)
     {
         _api = api;
         _httpClient = httpClient;
@@ -22,6 +22,15 @@ public class CreateEventFeed : ICreateEventFeed
         var response = await _httpClient.PostAsJsonAsync(
             _api.Resolve("/events"),
             createEventRequestDto,
+            cancellationToken
+        );
+    }
+    public async void EditEvent(EditEventRequestDto editEventRequestDto, CancellationToken cancellationToken = default)
+    {
+        Console.WriteLine("Got new event");
+        var response = await _httpClient.PostAsJsonAsync(
+            _api.Resolve($"/events/{editEventRequestDto.Id}"),
+            editEventRequestDto,
             cancellationToken
         );
     }

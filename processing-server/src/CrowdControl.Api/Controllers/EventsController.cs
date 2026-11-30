@@ -41,6 +41,33 @@ public class EventsController(EventService eventService) : ControllerBase
         }
     }
 
+    [HttpPut("{id}")]
+    public async Task<ActionResult<EventDto>> EditEvent(Guid id, EditEventRequestDto request, CancellationToken ct)
+    {
+        // The attributes on the DTO are checked by [ApiController] before this method runs.
+        // The rules that need the domain (end after start, end in the future, valid points)
+        // throw ArgumentException, which becomes a 400 here instead of a 500.
+        try
+        {
+            Event editEvent = await eventService.EditAsync(
+                id,
+                request.Name,
+                request.StartTime.UtcDateTime,
+                request.EndTime.UtcDateTime,
+                request.SendIntervalSeconds,
+                request.Area.Select(point => point.ToDomain()),
+                ct);
+
+            return Created($"/events/{editEvent.Id}", editEvent.ToDto());
+        }
+        catch (ArgumentException exception)
+        {
+            ModelStateDictionary errors = new ModelStateDictionary();
+            errors.AddModelError(exception.ParamName ?? string.Empty, MessageWithoutParameterName(exception));
+            return ValidationProblem(errors);
+        }
+    }
+
     // ArgumentException.Message ends with " (Parameter 'endTime')" (and for
     // ArgumentOutOfRangeException also "Actual value was …"). The parameter is already the key
     // in "errors", so only the text before it is kept.
