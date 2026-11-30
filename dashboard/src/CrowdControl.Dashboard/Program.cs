@@ -20,7 +20,7 @@ builder.Services.AddScoped(serviceProvider => new HttpClient { BaseAddress = api
 builder.Services.AddHeatmapFeed(api, serviceProvider => FakeFeedRequested(serviceProvider.GetRequiredService<NavigationManager>().Uri));
 
 builder.Services.AddScoped<MapService>();
-builder.Services.AddScoped<ICreateEventFeed, CreateEventFeed>();
+builder.Services.AddScoped<IEventFeed, EventFeed>();
 
 await builder.Build().RunAsync();
 
