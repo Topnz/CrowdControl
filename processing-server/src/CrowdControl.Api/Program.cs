@@ -10,8 +10,8 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Repositories are chosen by "Persistence:Mode" in appsettings.json (InMemory until EF Core
-// repositories exist)
+// Repositories are chosen by "Persistence:Mode" in appsettings.json: Database (main-db, default)
+// or InMemory
 builder.Services.AddPersistence(builder.Configuration);
 
 builder.Services.AddControllers();
@@ -72,6 +72,8 @@ builder.Services.AddHostedService<HeatmapBroadcaster>();
 builder.Services.AddSingleton<ParticipantCounter>();
 builder.Services.AddScoped<RecordHistoryService>();
 builder.Services.AddHostedService<HistoryRecorder>();
+builder.Services.AddScoped<DeleteExpiredHistoryService>();
+builder.Services.AddHostedService<ExpiredHistoryCleaner>();
 builder.Services.AddSingleton<IReceivePositionUseCase, ReceivePositionService>();
 builder.Services.AddScoped<EventService>();
 // Offline runs without RabbitMQ (fake messaging comes later)

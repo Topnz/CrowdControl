@@ -6,7 +6,9 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 >
 > Nothing is urgent. Before starting any of these, check that it belongs to a user story in the current sprint (§10).
 >
-> **Follow-ups from ID-13 (create event, PR #33):** `EventCreated` to ingestion (ID-23), `GET /events/{id}`, EF Core repositories + migration, and three team decisions. Details in §9.2.
+> **In this sprint, not started (decided 2026-12-01):** publish `EventCreated` to ingestion (ID-23), so ingestion knows new events without a restart (§9.2).
+>
+> **Follow-ups from ID-13 (create event, PR #33):** `GET /events/{id}` and three team decisions. Details in §9.2.
 >
 > **To-dos, can be done whenever:**
 > - **HeatmapSnapshot v2:** agree on what the snapshot sent to the dashboard over SignalR should contain, and use the fields Java already sends. Seven decisions, with the background, are in §9 ("HeatmapSnapshot v2").
@@ -312,7 +314,7 @@ Alle har de samme konfigurationer ved den grønne startknap. De ligger i git og 
 - **VS Code:** `.vscode/launch.json` + `tasks.json` (de eneste filer i `.vscode/`, der er i git). Compounds `Alt – lokal` og `Alt – LAN` starter ingestion, Api og dashboard sammen. They build the Api once first (preLaunchTask) and start it with the built output; the dashboard builds itself, since the two solutions no longer share any project.
 - **Dashboard** (`Dashboard – …`, port 5111) is a standalone static site and the only way to open the dashboard; the Api serves REST + SignalR only. It calls the Api via `ApiBaseUrl` in `wwwroot/appsettings.json` (`http://{host}:5262`, `{host}` = the host name the dashboard was opened on). The Api allows the dashboard's origin via CORS (`Dashboard:Origins`; all origins in Development/Offline).
 - **Fake data:** the dashboard uses `FakeHeatmapFeed` when it is opened with `?feed=fake` (http://localhost:5111/?feed=fake), and the real Api otherwise. `Dashboard – offline` opens that address (`launchUrl`), so it runs without the Api and docker. The launch profile's environment cannot make this choice: .NET 10 fixes a standalone WebAssembly app's environment at build time (`WasmApplicationEnvironmentName`, written into `dotnet.js`), so `ASPNETCORE_ENVIRONMENT` never reaches the browser and `IsEnvironment(...)` in the dashboard's `Program.cs` is always `Development` during development.
-- **Storage in the Api:** `Persistence:Mode` in the Api's `appsettings.json` chooses the repositories. `InMemory` (the default today, in all three modes) keeps events in memory, so they are lost when the Api restarts. `Database` uses the EF Core repositories (`EfEventRepository`, `EfHistoryRepository`) against main-db (§9.3). `MainDbContext` and `Database.Migrate()` are registered in both modes, so the tables are created in main-db either way. Manual requests for the event endpoints are in `processing-server/src/CrowdControl.Api/Events.http`.
+- **Storage in the Api:** `Persistence:Mode` in the Api's `appsettings.json` chooses the repositories. `Database` (the default since 2026-12-01, in all three modes) uses the EF Core repositories (`EfEventRepository`, `EfHistoryRepository`) against main-db (§9.3), so docker's main-db must be running. `InMemory` keeps events and history in memory, so they are lost when the Api restarts. The plan is to move main-db to an external hosted PostgreSQL later (perhaps Neon); that only changes the `MainDb` connection string. `MainDbContext` and `Database.Migrate()` are registered in both modes, so the tables are created in main-db either way. Manual requests for the event endpoints are in `processing-server/src/CrowdControl.Api/Events.http`.
 - Links are printed at startup by `bootstrap/…/startup/` (Java) and `Api/StartupLinks.cs` (C#: the Api's address and the dashboard's, each also per LAN IP, plus the fake-data link). The dashboard's dev server (`WebAssembly.DevServer`) cannot be extended and only prints `Now listening on`, which is why the Api prints the dashboard's links. New applications must print their link too.
 
 ---
@@ -698,7 +700,7 @@ The dashboard is its own container in C2, but it used to live in `CrowdControl.P
 
 - [ ] **ID-23: publish `EventCreated`.** Today ingestion-server only learns about a new event via `GET /events/active` at its own startup. ID-13's last acceptance criterion ("Ingestion-serveren kender eventet") is met that way; without a restart needs an `IEventPublisher` port with a fake and a RabbitMQ adapter in C#, and a listener in Java's `adapter-rabbit-in`. The contract (`EventCreated.v1.json`, `messaging.yaml`) is already complete.
 - [ ] **`GET /events/{id}`** in `processing-api.yaml` and `EventsController`. The `Location` header from `POST /events` already points to it. Probably needed for ID-24 or ID-33.
-- [x] **EF Core repositories and a migration** for events, zones and history (2026-12-01, §9.3). Still open: switching the default `Persistence:Mode` to `Database`.
+- [x] **EF Core repositories and a migration** for events, zones and history (2026-12-01, §9.3). `Persistence:Mode` defaults to `Database`.
 - [ ] **`Zone` has an `Id` now, but no endpoint creates zones** (ID-25). `EventMapping` still sends `zones: []` (`// TODO (ID-25)`).
 - [ ] **Team decisions:**
   - Should "the end time must be in the future" be added to ID-13's acceptance criteria in `user-stories.md`?
@@ -720,7 +722,9 @@ main-db follows the GR diagram (§1.4): `organizers`, `events`, `event_perimeter
 - `history_entries.timestamp` and `zone_history_entries.timestamp` have an index for ID-39's delete query.
 - `MainDbModelTests` fail when a configuration changes without a new migration.
 
-**Not done:** seeding the organizer account, the ID-39 delete job, and switching the default `Persistence:Mode` to `Database`. Positions for an event that is not in main-db (e.g. ingestion's demo event) make `HistoryRecorder` log an FK error and drop that window.
+**ID-39 delete job (done 2026-12-01):** `DeleteExpiredHistoryService` (Application) deletes event and zone history entries older than 24 months through `IHistoryRepository.DeleteOlderThanAsync` (EF: `ExecuteDeleteAsync`). `ExpiredHistoryCleaner` (Api) runs it at startup and then once a day. Entries exactly 24 months old are kept. **Events and zones are never deleted** (team decision): they are needed for history playback, where participants in the zones and the event area are replayed over time (ID-37/38).
+
+**Not done:** seeding the organizer account. Zones are created together with an event and are being worked on separately (ID-25), so `zones: []` in `EventMapping` is left alone here. Positions for an event that is not in main-db (e.g. ingestion's demo event) make `HistoryRecorder` log an FK error and drop that window.
 
 ---
 

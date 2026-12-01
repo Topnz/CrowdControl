@@ -62,5 +62,8 @@ public class RecordHistoryServiceTests
             ZoneEntries.AddRange(zoneEntries);
             return Task.CompletedTask;
         }
+
+        public Task<int> DeleteOlderThanAsync(DateTime cutoff, CancellationToken ct) =>
+            throw new NotSupportedException("Not used by RecordHistoryService");
     }
 }

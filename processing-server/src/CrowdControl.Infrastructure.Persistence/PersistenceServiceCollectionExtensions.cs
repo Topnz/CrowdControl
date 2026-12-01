@@ -12,7 +12,7 @@ public static class PersistenceServiceCollectionExtensions
 {
     /// <summary>
     /// Registers MainDbContext (used for migrations) and the repositories chosen by the setting
-    /// "Persistence:Mode": "InMemory" (default) or "Database".
+    /// "Persistence:Mode": "Database" (default, main-db) or "InMemory".
     /// </summary>
     public static IServiceCollection AddPersistence(this IServiceCollection services, IConfiguration configuration)
     {
@@ -23,7 +23,7 @@ public static class PersistenceServiceCollectionExtensions
             .UseNpgsql(connectionString)
             .UseSnakeCaseNamingConvention());
 
-        string mode = configuration["Persistence:Mode"] ?? "InMemory";
+        string mode = configuration["Persistence:Mode"] ?? "Database";
         switch (mode)
         {
             case "InMemory":
