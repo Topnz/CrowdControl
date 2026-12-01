@@ -67,6 +67,23 @@ The RabbitMQ management UI is at http://localhost:15672 (user and password: `cro
 3. **VS Code:** install the recommended extensions (C# and Docker) when VS Code suggests them. Java extensions are not needed, because ingestion runs through Maven.
 4. **Windows firewall:** the first time you run `Api – LAN` or `Dashboard – LAN`, Windows asks whether the program may use the network. Allow it for private networks, otherwise others cannot open the dashboard.
 
+### Hosted main-db (Neon)
+
+By default the Api uses docker's main-db (`ConnectionStrings:MainDb` in the Api's `appsettings.json`). To use a hosted PostgreSQL such as [Neon](https://neon.tech) instead, set the connection string locally. It contains a password, so it must **never** go into `appsettings.json` or git.
+
+1. **Create the database (once per team):** a Neon project in an EU region (e.g. *AWS Europe Central 1 – Frankfurt*), since the data is about participants in the EU. Name the database e.g. `maindb`.
+2. **Copy the connection string:** in Neon, *Connect* → turn **Connection pooling off** (the direct connection, which Neon recommends for schema migrations; the Api runs them at startup) → copy the `postgresql://…` URL. The Api accepts the URL as it is, and also the `Host=…;Password=…` format.
+3. **Set it on your machine** (from the repo root), either as a user secret:
+
+   ```bash
+   dotnet user-secrets set "ConnectionStrings:MainDb" "postgresql://…" --project processing-server/src/CrowdControl.Api
+   ```
+
+   or as the environment variable `ConnectionStrings__MainDb`. Both work in all three modes. Remove it again with `dotnet user-secrets remove "ConnectionStrings:MainDb" --project processing-server/src/CrowdControl.Api`.
+4. **Start the Api.** It creates the tables in Neon (EF Core migrations) and logs which database it uses, e.g. `main-db: ep-….neon.tech:5432/maindb`. docker's main-db is then not needed; RabbitMQ and event-db still are in `lokal` and `LAN`.
+
+Every Api that starts against the database runs the migrations. If the whole team shares one Neon database, only start it from a branch whose migrations are on `main`, or give each developer a [Neon branch](https://neon.tech/docs/introduction/branching) of their own.
+
 ### Troubleshooting
 
 - **Port 8080, 5262 or 5111 is in use:** another instance is already running, e.g. from another IDE or terminal. Stop it first.

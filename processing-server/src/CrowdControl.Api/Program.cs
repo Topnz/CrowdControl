@@ -10,6 +10,11 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// User secrets are only loaded automatically in Development; Offline also needs them, so a
+// hosted main-db (e.g. Neon, ConnectionStrings:MainDb) works in all three modes. Never in git.
+if (builder.Environment.IsEnvironment("Offline"))
+    builder.Configuration.AddUserSecrets<Program>(optional: true);
+
 // Repositories are chosen by "Persistence:Mode" in appsettings.json: Database (main-db, default)
 // or InMemory
 builder.Services.AddPersistence(builder.Configuration);
@@ -82,9 +87,12 @@ if (!builder.Environment.IsEnvironment("Offline"))
 
 var app = builder.Build();
 
-// Updates main-db to the latest EF Core migration at startup (requires docker compose)
+// Updates main-db to the latest EF Core migration at startup (docker compose, or the hosted
+// database when ConnectionStrings:MainDb points to one)
 if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Offline"))
 {
+    app.Logger.LogInformation("main-db: {Database}",
+        MainDbConnectionString.Describe(MainDbConnectionString.Normalize(app.Configuration.GetConnectionString("MainDb")!)));
     using var scope = app.Services.CreateScope();
     scope.ServiceProvider.GetRequiredService<MainDbContext>().Database.Migrate();
 }
