@@ -6,6 +6,8 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 >
 > Nothing is urgent. Before starting any of these, check that it belongs to a user story in the current sprint (§10).
 >
+> **ID-25 (create zones) is in progress, one step at a time.** Status, decisions and the next step are in §9.3.
+>
 > **Follow-ups from ID-13 (create event, PR #33):** `EventCreated` to ingestion (ID-23), `GET /events/{id}`, EF Core repositories + migration, and three team decisions. Details in §9.2.
 >
 > **Dashboard UI:** the Balsamiq mockup of the finished dashboard is the target design for every dashboard page (§1.4, `docs/architecture/design/balsamiq/`). The visual style (clean, minimal, like `material-dashboard.png`) is in §1.5, with a ready but unused stylesheet `wwwroot/css/theme.css`. Check both before building or changing a page.
@@ -79,7 +81,10 @@ CrowdControl viser et live heatmap over, hvor deltagere befinder sig til et even
 
 Konsekvenser for arkitekturen:
 
-- Ingestion-server afviser positioner uden for et aktivt events område og tidsrum, så de aldrig sendes til processing-server. Zoner oprettes i processing-server og kopieres til ingestion-server (med eventet), som slår op, hvilke zoner en position ligger i, og sender `sessionId`, position, `eventId` og zone-ID'er videre. Kapacitet og optælling håndteres kun i processing-server.
+- Ingestion-server rejects positions outside an active event's area and time span, so they are never sent to processing-server. It sends `sessionId`, the position and `eventId` on.
+- **Zones are handled only in processing-server (decided 2026-12-01).** Zones are created there, and processing-server alone decides which zones a position lies in (`Boundary.Contains` in the C# domain), and counts them and checks capacity. Ingestion-server does not need the zones.
+  - Until the cleanup is done, Java still looks up the zones (`Event.zonesContaining`, `FilteredPosition`) and sends `zoneIds` in `PositionReceived.v1`, where the field is required. C# ignores it.
+  - The cleanup is a breaking contract change and is not part of ID-25 (best with ID-26, agree with the Java developer): `PositionReceived.v2` without `zoneIds`, then remove the zone lookup from Java (`FilteredPosition`, `PosData`, `Event.zonesContaining`) and `ZoneIds` from the C# `PositionReceived`.
 - Sendeinterval og eventets sluttid skal kunne hentes af mobil-appen (via ingestion-server), da appen skal sende i det valgte interval og stoppe automatisk. Det kræver felter i `contracts/`.
 - Hver position har nøjagtighed i meter (`accuracy` fra Geolocation API), som sendes med hele vejen til processing-server, så upræcise positioner kan frasorteres før zone-optælling (ID-40).
 - Rå positioner persisteres ikke; kun aggregerede grid-celler gemmes, og de slettes automatisk efter 24 måneder (fast opbevaringstid, ikke konfigurerbar). Opbevaringstiden står som fast tekst på samtykkesiden.
@@ -133,7 +138,7 @@ int y = (int)Math.Floor((latitude - _minLat) / _cellSizeLat);
 - The grid covers the polygon's bounding box, so some cells lie fully or partly outside the polygon.
 - Cells fully outside never get positions: ingestion rejects positions outside the event's area, and a snapshot only contains cells with at least one position. Those cells are never sent or drawn.
 - Cells on the polygon's edge only count the positions that are inside the area. The edge looks stepped at the cell resolution (about 22 m); a smaller cell size gives a finer edge.
-- Zone counts do not depend on the grid at all: `PolygonHelper.IsInside` tests each position against the zone's exact polygon, whatever its shape.
+- Zone counts do not depend on the grid at all: `Boundary.Contains` (in the C# domain; it was `PolygonHelper.IsInside` before ID-25) tests each position against the zone's exact polygon, whatever its shape.
 
 **Alternatives considered:**
 
@@ -161,7 +166,7 @@ The team's Balsamiq mockup is the **target design for the finished dashboard**. 
 - **Counts are participants, not positions** ("Participants in event area: 812", "452 / 500 participants"). Today `count` is the number of positions (HeatmapSnapshot v2, decision 1 in §9).
 - **History needs zone counts over time**: Now, Peak and Peak at per zone and for the whole event, at a chosen moment. The fields of `HeatmapHistory` are still `TODO` (ID-37/38).
 - **A participant count for the whole event area**, not only per zone and per cell, in the live snapshot.
-- **Zones are created and edited in the Create/Edit Event window**, with optional max capacity and a computed "Notify at 90 %". `Zone` has no `Id` yet (§9.2).
+- **Zones are created and edited in the Create/Edit Event window**, with optional max capacity and a computed "Notify at 90 %". Creating zones is ID-25 (§9.3); capacity is ID-27.
 - **Settings has a "Default send interval"** that pre-fills new events. Not in `contracts/` or ID-29 today; a stored setting would need an endpoint.
 - **"Live – updated 3 s ago"** uses the snapshot's `timestamp` (decision 5 in §9).
 - **Read-only values shown in Settings** (90 %, 50 m, 24 months, the time zone, "next automatic deletion") must match the fixed values in the code; they are shown, not configured.
@@ -260,7 +265,8 @@ CrowdControl/
 │       │   ├── EventUpdated.v1.json
 │       │   └── EventDeleted.v1.json
 │       ├── rest/                    # request bodies for the REST APIs
-│       │   └── CreateEventRequest.v1.json   # POST /events (dashboard → C#, ID-13)
+│       │   ├── CreateEventRequest.v1.json   # POST /events (dashboard → C#, ID-13)
+│       │   └── CreateZoneRequest.v1.json    # POST /events/{eventId}/zones (dashboard → C#, ID-25)
 │       └── shared/
 │           └── common.v1.json       # GeoPoint, Polygon, Zone, Event (AMQP + REST)
 │
@@ -658,7 +664,7 @@ CI uses path filters: `processing-server/**` only builds the Api solution, `dash
 
 **Næste skridt**
 
-- [ ] **Fields in `contracts/`.** Mostly agreed in PR #9: `GET /events/{eventId}` (`EventInfo` with `endTime` and `sendIntervalSeconds` for the mobile app), `POST /positions`, `PositionReceived`, `EventCreated`/`EventUpdated` and `Event`/`Zone`/`Polygon` in `common.v1.json`. `POST /events` (ID-13) was added in PR #33, see §9.2. Still missing: the snapshot changes (HeatmapSnapshot v2 below), the dashboard's endpoints for editing/deleting events, creating/editing/deleting zones (ID-7, ID-8), `GET /events/{id}`, and listing events with status (ID-24), login and passwords (ID-30/31/32), and the fields of `HeatmapHistory` (still `TODO` in `processing-api.yaml`, ID-37/38).
+- [ ] **Fields in `contracts/`.** Mostly agreed in PR #9: `GET /events/{eventId}` (`EventInfo` with `endTime` and `sendIntervalSeconds` for the mobile app), `POST /positions`, `PositionReceived`, `EventCreated`/`EventUpdated` and `Event`/`Zone`/`Polygon` in `common.v1.json`. `POST /events` (ID-13) was added in PR #33, see §9.2. Still missing: the snapshot changes (HeatmapSnapshot v2 below), the dashboard's endpoints for editing/deleting events, editing/deleting zones (ID-34, ID-36; creating zones and `GET /events/{eventId}` were added for ID-25, §9.3), and listing events with status (ID-24), login and passwords (ID-30/31/32), and the fields of `HeatmapHistory` (still `TODO` in `processing-api.yaml`, ID-37/38).
 - [ ] Gør acceptkriterierne i `docs/architecture/analyse/krav/user-stories.md` målbare (SMART), fx tærsklen for upræcise positioner (ID-40).
 - [x] C1–C4 i drawio og klassediagram for hele systemet i PlantUML (`docs/architecture/design/`). Den gamle `c2.drawio`/`c2.png` og `class-diagram.drawio` er slettet. C4-diagrammerne bruger drawio's C4-elementer med ortogonale (90°) pile: personer `mxgraph.c4.person2` (#6b6477), softwaresystem #3c6bb3, containere #5b9bd5, komponenter #dae8fc, domæne #d5e8d4, eksterne systemer #999999. Planlagte dele tegnes stiplet grå (#eef1f6/#8c9ab3). Sekvens-, protokol- og klassediagrammer laves i PlantUML.
 - [ ] Seed arrangørkontoen via EF Core-migration (hashet kodeord fra konfiguration, ikke i repoet; flag for skift ved første login).
@@ -666,7 +672,7 @@ CI uses path filters: `processing-server/**` only builds the Api solution, `dash
 - [x] **Flyt dashboardet til egen mappe/solution (`dashboard/`), se afsnit 9.1.**
 - [x] **Moved main-db's host port from 5432 to 5434 (2026-10-29):** a PostgreSQL installed directly on Windows (e.g. the service `postgresql-x64-18`) also uses 5432, so the Api connected to it instead of docker's main-db and failed with `28P01: password authentication failed for user "crowdcontrol"`. Only the host port changed (`"5434:5432"` in `docker-compose.yml`, `Port=5434` in the Api's `appsettings.json`); the container port stays 5432, and event-db (5433) and ingestion are not affected. Merged in PR #29. **Everyone must run `docker compose up -d` once after pulling**, so main-db is recreated with the new port mapping; until then it still listens on 5432 and the Api (now on 5434) cannot connect. Check with `docker compose ps` that main-db shows `0.0.0.0:5434->5432`. The data in the volume is kept.
 - [ ] **Central package management:** add a `Directory.Packages.props` to both `processing-server/` and `dashboard/` (separate small PR), so `Microsoft.AspNetCore.*` versions (10.0.13 today) cannot drift apart between the two solutions.
-- [ ] **Open question: where does grid aggregation belong?** §3 says `CrowdControl.Domain` holds grid aggregation, but `GridAggregator` lives in `Application/MonitorEvent/`. Decide whether the aggregation rule moves to `Domain` (e.g. when history, ID-10, makes stored grid cells a domain concept) or whether §3 should be corrected.
+- [ ] **Open question: where does grid aggregation belong?** §3 says `CrowdControl.Domain` holds grid aggregation, but `GridAggregator` lives in `Application/MonitorEvent/`. Decide whether the aggregation rule moves to `Domain` (e.g. when history, ID-10, makes stored grid cells a domain concept) or whether §3 should be corrected. (The polygon geometry already moved to `Domain` in ID-25: `Boundary.Contains`.)
 - [ ] **Open question: the time check trusts the client's clock (ID-41).** `Event.accepts` (`ingestion-server/domain/.../Event.java`) checks the position's `timestamp` from the mobile app against the event's start and end time, not the server's clock. A client can send a timestamp inside the event even when the server's time is outside it, and the position is accepted. Options: check against the server's time when the position is received, or only accept a small difference between `timestamp` and the server's time (e.g. a few seconds plus the send interval). Requires a change in the domain and possibly in `contracts/` (what `timestamp` means), so agree on it in the team first.
 - [ ] **HeatmapSnapshot v2 (to-do, no deadline; best done once events and zones exist in the Api).** v1 deliberately describes the snapshot as the Api sends it today, so the dashboard move stayed a pure move. Reviewed on 2026-10-29: a lot is sent along the chain Java → Api → dashboard and never used.
 
@@ -678,14 +684,14 @@ CI uses path filters: `processing-server/**` only builds the Api solution, `dash
   | `sessionId` | No | `count` is the number of **positions**, not **participants**. With a 10 s send interval one person counts 6 times a minute. |
   | `timestamp` | No | Counts add up from when the Api started and are never reset, so after an hour the map shows "where people have ever been", not "where they are now". |
   | `eventId` | No | There is one global `GridAggregator("Positioner fra køen")` with its origin at (0, 0) (`Program.cs`), so all events are mixed together. |
-  | `zoneIds` | No | Java looks up the zones, but C# ignores them and computes them again with `PolygonHelper.IsInside`. Duplicate work, and the two sides can disagree. |
+  | `zoneIds` | No | Java looks up the zones, but C# ignores them and computes them again (`Boundary.Contains`). Decided: C# alone decides (decision 2 below); `zoneIds` is removed in `PositionReceived.v2`. |
   | `accuracy` | Yes | `ReceivePositionService` skips positions above `MaxAccuracyMeters` (50 m, fixed) before counting (ID-40). |
 
   *Api → dashboard (`HeatmapSnapshot.v1` over SignalR and `GET /heatmap`).* `map.js` only uses `cells`, `minLat`, `minLon`, `cellSizeLat` and `cellSizeLon`. `eventName` and `timestamp` are not shown. `zones` (`name`, `capacity`, `count`) has no UI yet: no zone counts, no 90 % notification, no marking when capacity is exceeded. Only `FakeHeatmapFeed` fills them in.
 
   *Decisions for v2* (`contracts/schemas/signalr/HeatmapSnapshot.v2.json`):
   1. **What does `count` mean?** Proposal: the number of distinct `sessionId`s within a time window (e.g. the last send interval or the last 60 s), so it means "participants right now". This is the most important decision, since it changes both cell and zone counts.
-  2. **Who decides which zones a position is in?** Either C# uses Java's `zoneIds` and drops `PolygonHelper`, or `zoneIds` is removed from `PositionReceived`. Section 1 says Java does it.
+  2. ~~**Who decides which zones a position is in?**~~ Decided 2026-12-01: processing-server alone (§1). `zoneIds` is removed from `PositionReceived` in v2, and Java stops looking up zones.
   3. **`eventId` in the snapshot and `zoneId` on each `ZoneCount`,** so the dashboard tells events and zones apart by ID instead of by name. Requires one aggregator per event.
   4. ~~**Threshold for `accuracy`**~~ Decided in ID-40: a fixed 50 m in C#. A value per event would need a field in `contracts/`.
   5. **Keep `timestamp` and `eventName`?** They are cheap and useful (e.g. "last updated at …"), but then the dashboard should show them.
@@ -731,13 +737,38 @@ The dashboard is its own container in C2, but it used to live in `CrowdControl.P
 **Follow-ups:**
 
 - [ ] **ID-23: publish `EventCreated`.** Today ingestion-server only learns about a new event via `GET /events/active` at its own startup. ID-13's last acceptance criterion ("Ingestion-serveren kender eventet") is met that way; without a restart needs an `IEventPublisher` port with a fake and a RabbitMQ adapter in C#, and a listener in Java's `adapter-rabbit-in`. The contract (`EventCreated.v1.json`, `messaging.yaml`) is already complete.
-- [ ] **`GET /events/{id}`** in `processing-api.yaml` and `EventsController`. The `Location` header from `POST /events` already points to it. Probably needed for ID-24 or ID-33.
+- [x] **`GET /events/{eventId}`** in `processing-api.yaml` and `EventsController` (done in ID-25, §9.3).
 - [ ] **EF Core repositories and a migration** for events (and later zones), then `Persistence:Mode` → `Database` (§4.1). `Event` and `Boundary` need a private parameterless constructor for EF Core, and `Zones`/`GeoPoints` are private fields behind read-only lists that EF must map.
-- [ ] **`Zone` has no `Id` yet** (ID-25). `EventMapping` sends `zones: []` until it does (`// TODO (ID-25)`).
+- [x] **`Zone` has an `Id`** and `EventMapping` sends the event's zones (done in ID-25, §9.3).
 - [ ] **Team decisions:**
   - Should "the end time must be in the future" be added to ID-13's acceptance criteria in `user-stories.md`?
   - Should validation messages to the dashboard be in Danish (user-facing text, §10) or English with the dashboard translating by key?
   - Should the keys in `errors` be camelCase like the JSON? Today they mix `Name`/`Area[1].Latitude` (DTO attributes) and `endTime` (domain). `SystemTextJsonValidationMetadataProvider` can switch the DTO keys to the JSON names.
+
+### 9.3 ID-25: create zones (in progress, started 2026-12-01)
+
+The roadmap is the team doc "Køreplan: ID-25 Opret zoner" (<https://claude.ai/artifact/2JkDpomS1xmYKFNy5cUf1i>). The user wants to go **one step at a time**: explain the step, get an OK, code only that step, explain what was done, and stop.
+
+| Step | What | Status |
+|---|---|---|
+| 0 | Fix `EditAsync`/`SaveAsync` so an event with zones can be saved again (§9.2) | Done, not committed yet |
+| 1 | Decisions (below) | Done |
+| 2 | Contract: `CreateZoneRequest.v1.json`, `POST /events/{eventId}/zones`, `GET /events/{eventId}` | Done, not committed yet. Nothing reads the new schema until the contract tests in step 4/5. |
+| 3 | Domain: `Zone` with ID and validation, `Boundary` containment, `Event.AddZone` rules | Done, not committed yet. `Zone(id, name, boundary, capacity?)` is immutable; `Boundary.Contains(GeoPoint)` (ray casting moved from the deleted `PolygonHelper`, on the edge = inside) and `Boundary.Contains(Boundary)` (corners + no crossing edges); `Event.AddZone` throws `ArgumentException` with ParamName `area`/`name`; `Event.Update` rejects an area that leaves a zone outside. `GridAggregator` uses `Boundary.Contains`. |
+| 4 | Application + Api: `EventService.AddZoneAsync`, `UpdateAsync`, controller, mapping (`Zones` in `EventMapping`), tests, `Events.http` | Done, not committed yet. `EventNotFoundException` (Application) → 404 ProblemDetails (title "Event not found"), also for `PUT /events/{id}`, which used to give 400. Routes use `{eventId:guid}`, so `/events/active` still works. Not tried over HTTP yet (Docker was not running): run requests 9–14 in `Events.http`. The dashboard got `Core/Ports/EventNotFoundException` and `Pages/EventNotFound.razor` (`/events/not-found`) for step 5; neither is used yet. |
+| 5 | Dashboard: port + adapter + fake, map drawing inside the event area, `ZonesPanel` on Edit Event | |
+
+**Decisions (agreed 2026-12-01):**
+
+1. **Own endpoint, one zone per call:** `POST /events/{eventId}/zones` returns 201 with `Zone` from `common.v1.json`. Zones are not sent in `POST`/`PUT /events`. ID-34/36 become `PUT`/`DELETE /events/{eventId}/zones/{zoneId}`.
+2. **"Inside the event area"** means every corner of the zone lies inside the event's polygon **and** no edge of the zone crosses an edge of the event's polygon. Checking only the corners would let a zone stick out of an L-shaped area. **Touching counts as inside:** a corner exactly on the area's edge, or a zone edge running along it, is accepted, so a zone may be as large as the whole event; only an edge that actually crosses out is rejected.
+3. **Zones may overlap** each other (e.g. a section in front of a stage inside a larger zone). A participant then counts in both. Remove the overlap part of the `TODO` in `Event.AddZone`.
+4. **Zone names are unique within an event, ignoring case** ("Hall A" and "hall a" are duplicates), because the snapshot only identifies zones by name today (`ZoneCount.Name`).
+5. **`EventService` gives the zone its ID** (`Guid.CreateVersion7()`) when it creates it; a zone is saved as part of its event and has no repository of its own.
+6. **Capacity waits for ID-27.** `CreateZoneRequest` has `additionalProperties: false`, so adding `capacity` later is a visible contract change.
+7. **Validation messages** are English from the domain, as in ID-13, until the open question in §9.2 is decided.
+8. **`GET /events/{eventId}`** is added in the same contract change, because the dashboard needs the event's area to draw zones inside it (step 5).
+9. **Zones are handled only in processing-server** (§1): `Boundary.Contains(GeoPoint)` in the C# domain is the one rule for "the position lies in the zone". Removing `zoneIds` and Java's zone lookup is a separate, breaking change outside ID-25.
 
 ---
 
