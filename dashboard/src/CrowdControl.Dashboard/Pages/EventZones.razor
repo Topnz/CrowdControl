@@ -1,0 +1,127 @@
+@page "/events/{EventId:guid}/zones"
+
+@* Zones of one event (ID-25). Temporary page: the mockup puts the zones in the Create/Edit Event
+   window (CLAUDE.md §1.4), but Edit Event is ID-33. When it is built, this content moves there as
+   a component. Step 5b: shows the event's area and zones and lets the user draw a new zone.
+   Saving the zone (name, "Gem", errors per field) comes in step 5c.
+   With fake data: /events/0193a5c4-7b2e-7c1a-9f00-000000000001/zones?feed=fake *@
+
+@using CrowdControl.Dashboard.Core.Contracts
+@using CrowdControl.Dashboard.Core.Ports
+@using CrowdControl.Dashboard.Services
+@inject IEventsApi EventsApi
+@inject MapService MapService
+@inject NavigationManager Navigation
+@implements IAsyncDisposable
+
+<PageTitle>Zoner</PageTitle>
+
+<h3>Zoner – @(currentEvent?.Name ?? "henter event …")</h3>
+
+@if (loadError != null)
+{
+    <p>@loadError</p>
+}
+
+<div id="map" style="height:400px; width:100%;"></div>
+
+<button @onclick="StartDrawingAsync" disabled="@(currentEvent == null || drawing)">Tegn zone</button>
+<button @onclick="FinishDrawingAsync" disabled="@(!drawing)">Færdig</button>
+<button @onclick="CancelDrawingAsync" disabled="@(!drawing && drawnArea == null)">Annullér</button>
+
+@if (drawing)
+{
+    <p>Klik zonens hjørner på kortet, og tryk "Færdig". @hint</p>
+}
+else if (drawnArea != null)
+{
+    <p>Zone med @drawnArea.Count hjørner tegnet.</p>
+}
+
+@code {
+    [Parameter]
+    public Guid EventId { get; set; }
+
+    private EventDto? currentEvent;
+    private List<GeoPointDto>? drawnArea;
+    private bool drawing;
+    private string? hint;
+    private string? loadError;
+    private bool initialized;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        // The map needs the <div id="map">, so it is created after the first render
+        await MapService.InitializeAsync();
+        MapService.PolygonCompleted += HandlePolygonCompleted;
+        initialized = true;
+
+        try
+        {
+            currentEvent = await EventsApi.GetEventAsync(EventId);
+        }
+        catch (EventNotFoundException)
+        {
+            Navigation.NavigateTo("/events/not-found");
+            return;
+        }
+        catch (HttpRequestException)
+        {
+            loadError = "Eventet kunne ikke hentes. Kører Api'et?";
+            StateHasChanged();
+            return;
+        }
+
+        await MapService.ShowEventAsync(currentEvent);
+        StateHasChanged();
+    }
+
+    private async Task StartDrawingAsync()
+    {
+        drawnArea = null;
+        hint = null;
+        drawing = true;
+        await MapService.StartPolygonDrawingAsync();
+    }
+
+    // map.js only finishes with at least 3 corners; the callback (HandlePolygonCompleted) has run
+    // when this returns, so "still drawing" means there were too few corners
+    private async Task FinishDrawingAsync()
+    {
+        await MapService.FinishPolygonDrawingAsync();
+        if (drawing)
+        {
+            hint = "En zone skal have mindst 3 hjørner.";
+        }
+    }
+
+    private async Task CancelDrawingAsync()
+    {
+        drawing = false;
+        drawnArea = null;
+        hint = null;
+        await MapService.CancelPolygonDrawingAsync();
+    }
+
+    private void HandlePolygonCompleted(List<GeoPointDto> area)
+    {
+        drawnArea = area;
+        drawing = false;
+        hint = null;
+        InvokeAsync(StateHasChanged);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (initialized)
+        {
+            MapService.PolygonCompleted -= HandlePolygonCompleted;
+            await MapService.DisposeAsync();
+        }
+    }
+}
