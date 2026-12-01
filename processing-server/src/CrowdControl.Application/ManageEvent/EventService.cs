@@ -36,17 +36,19 @@ public class EventService(IEventRepository eventRepository)
             throw new ArgumentException("End time must be in the future", nameof(endTime));
         }
 
-        if (await eventRepository.GetEventAsync(id) == null)
+        Event? existingEvent = await eventRepository.GetEventAsync(id);
+        if (existingEvent == null)
         {
             throw new ArgumentException("Event does not exist");
         }
 
+        // The existing event is changed instead of replaced by a new one, so it keeps its zones.
+        // SaveAsync is only for new events (it assigns the ID), so a change goes through UpdateAsync.
         Boundary boundary = new Boundary(geoPoints);
-        Event newEvent = new Event(name, startTime, endTime, sendInterval, boundary);
-        newEvent.AssignId(id);
-        await eventRepository.SaveAsync(newEvent, ct);
-        
-        return newEvent;
+        existingEvent.Update(name, startTime, endTime, sendInterval, boundary);
+        await eventRepository.UpdateAsync(existingEvent, ct);
+
+        return existingEvent;
     }
     
     public Task<IReadOnlyList<Event>> GetActiveAsync(CancellationToken ct)

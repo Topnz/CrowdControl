@@ -106,6 +106,50 @@ public class EventServiceTests
         Assert.DoesNotContain(ended, active);
     }
 
+    [Fact]
+    public async Task EditAsync_ExistingEvent_UpdatesItAndKeepsIdAndZones()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+        Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Triangle(), CancellationToken.None);
+        Zone zone = new Zone { Name = "Orange Scene", Boundary = new Boundary(Triangle()) };
+        created.AddZone(zone);
+
+        Event edited = await _service.EditAsync(created.Id, "Roskilde 2026", start.AddDays(1), start.AddDays(2), 30, Triangle(), CancellationToken.None);
+
+        Assert.Same(created, edited);
+        Assert.Equal("Roskilde 2026", edited.Name);
+        Assert.Equal(30, edited.SendInterval);
+        Assert.Same(zone, Assert.Single(edited.Zones));
+        Assert.Same(edited, Assert.Single(_repository.Saved));
+        Assert.Equal(1, _repository.UpdateCount);
+    }
+
+    [Fact]
+    public async Task EditAsync_UnknownId_ThrowsAndSavesNothing()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.EditAsync(Guid.NewGuid(), "Roskilde", start, start.AddHours(12), 10, Triangle(), CancellationToken.None));
+
+        Assert.Empty(_repository.Saved);
+        Assert.Equal(0, _repository.UpdateCount);
+    }
+
+    [Fact]
+    public async Task EditAsync_EndBeforeStart_ThrowsAndKeepsTheEventAsItWas()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+        Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Triangle(), CancellationToken.None);
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.EditAsync(created.Id, "Renamed", start, start.AddHours(-1), 10, Triangle(), CancellationToken.None));
+
+        Assert.Equal("Roskilde", created.Name);
+        Assert.Equal(start.AddHours(12), created.EndTime);
+        Assert.Equal(0, _repository.UpdateCount);
+    }
+
     private static List<GeoPoint> Triangle()
     {
         return new List<GeoPoint>
