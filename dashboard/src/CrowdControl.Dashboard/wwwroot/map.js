@@ -332,11 +332,27 @@ window.polygonDrawing = (function () {
         previewLine = null;
     }
 
+    function removeLastPoint() {
+        if(points.length === 0)
+            return
+
+        points.pop()
+        const marker = markers.pop()
+        
+
+        if (marker && drawingLayer) {
+            drawingLayer.removeLayer(marker);
+        }
+
+        updatePolygon()
+    }
+
     return {
         startDrawing,
         changePolygonDrawing,
         finishDrawing,
-        cancelDrawing
+        cancelDrawing,
+        removeLastPoint
     };
 
 })();
@@ -363,3 +379,7 @@ window.finishPolygonDrawing = function () {
 window.cancelPolygonDrawing = function () {
     window.polygonDrawing.cancelDrawing();
 };
+
+window.removeLastPoint = function () {
+    window.polygonDrawing.removeLastPoint();
+}

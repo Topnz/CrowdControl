@@ -69,6 +69,13 @@ public sealed class EfEventRepository(MainDbContext db) : IEventRepository
         return record?.ToDomain();
     }
 
+    // One DELETE run directly in the database; the cascades on the foreign keys remove the
+    // perimeter, zones, zone boundaries and all history of the deleted events
+    public Task<int> DeleteEndedBeforeAsync(DateTime cutoff, CancellationToken ct)
+    {
+        return db.Events.Where(e => e.EndTime < cutoff).ExecuteDeleteAsync(ct);
+    }
+
     // Split queries, so the corners of the perimeter and of every zone are not multiplied together
     private static IQueryable<EventRecord> WithChildren(IQueryable<EventRecord> events)
     {

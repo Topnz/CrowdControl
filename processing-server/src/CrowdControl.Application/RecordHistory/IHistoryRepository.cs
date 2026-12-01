@@ -10,7 +10,7 @@ public interface IHistoryRepository
 
     /// <summary>
     /// Deletes event and zone history entries with a timestamp before <paramref name="cutoff"/>.
-    /// Events and zones are kept (ID-37 lists past events).
+    /// Events that ended more than 24 months ago are deleted through IEventRepository.DeleteEndedBeforeAsync.
     /// </summary>
     /// <returns>The number of deleted entries (event and zone entries together).</returns>
     Task<int> DeleteOlderThanAsync(DateTime cutoff, CancellationToken ct);

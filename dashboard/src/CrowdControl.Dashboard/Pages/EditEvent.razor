@@ -25,6 +25,8 @@
 
 <button @onclick="() => SaveEventBtn()"> Save Event </button>
 
+<button @onclick="() => RemoveLastPointbtn()"> Remove Last Point </button>
+
 @foreach(ZoneDto zone in Zones)
 {
     <div> @zone.Name </div>
@@ -157,5 +159,10 @@
         this.polygon = polygon;
 
         InvokeAsync(StateHasChanged);
+    }
+
+    private void RemoveLastPointbtn()
+    {
+        MapService.RemoveLastPointAsync();
     }
 }

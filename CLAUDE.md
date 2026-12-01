@@ -16,7 +16,9 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 >
 > **In this sprint, not started (decided 2026-12-01):** publish `EventCreated` to ingestion (ID-23), so ingestion knows new events without a restart (§9.2).
 >
-> **ID-25 (create zones) is merged (PR #37, 2026-12-01)**, and its diagrams and tests are on the branch `docs/ID-25-diagrams-tests` (§9.3, "Diagrams and tests"). Left: run the written system test `docs/architecture/test/system-test-id25.md` against the real Api and fill in the results. The follow-ups for Edit Event (ID-33) after the merge with main are in §9.3 ("After the merge with Edit Event"); tell whoever owns `EditEvent.razor`.
+> **ID-39: events are now deleted completely 24 months after they ended (PR #42, 2026-12-01).** This replaces the earlier team decision to keep events forever (§9.4), so tell the team: past events disappear from the history list (ID-37) after 24 months. Not tried against a real main-db yet. To try it, insert an event with SQL whose `end_time` is more than 24 months ago (`POST /events` rejects an end time in the past), add a zone and a history entry, restart the Api, and check that the event, its zones and history are gone and the log says `Slettede 1 events …`.
+>
+> **ID-25 (create zones) is merged (PR #37, 2026-12-01)**, and so are its diagrams and tests (PR #43, §9.3 "Diagrams and tests"). Left: run the written system test `docs/architecture/test/system-test-id25.md` against the real Api and fill in the results. The follow-ups for Edit Event (ID-33) after the merge with main are in §9.3 ("After the merge with Edit Event"); tell whoever owns `EditEvent.razor`.
 >
 > **Follow-ups from ID-13 (create event, PR #33):** three team decisions. Details in §9.2.
 >
@@ -28,7 +30,7 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 > - Dashboard (9.1): a status message instead of a crash when the Api is down.
 > - Central package management (`Directory.Packages.props`, see §9).
 >
-> Machine state: the .NET 10 SDK, Docker Desktop and `gh` (logged in as iMannys) are installed. Docker's `bin` folder may be missing from the PATH of an older terminal; restart the terminal or IDE. The Windows service `postgresql-x64-18` is stopped and set to Manual; since main-db moved to port 5434 it no longer conflicts, so it can be started again if needed.
+> Machine state (Windows machine): the .NET 10 SDK, Docker Desktop and `gh` (logged in as iMannys) are installed. Docker's `bin` folder may be missing from the PATH of an older terminal; restart the terminal or IDE. The Windows service `postgresql-x64-18` is stopped and set to Manual; since main-db moved to port 5434 it no longer conflicts, so it can be started again if needed.
 
 ---
 
@@ -97,7 +99,7 @@ Konsekvenser for arkitekturen:
   - The cleanup is a breaking contract change and is not part of ID-25 (best with ID-26, agree with the Java developer): `PositionReceived.v2` without `zoneIds`, then remove the zone lookup from Java (`FilteredPosition`, `PosData`, `Event.zonesContaining`) and `ZoneIds` from the C# `PositionReceived`.
 - Sendeinterval og eventets sluttid skal kunne hentes af mobil-appen (via ingestion-server), da appen skal sende i det valgte interval og stoppe automatisk. Det kræver felter i `contracts/`.
 - Hver position har nøjagtighed i meter (`accuracy` fra Geolocation API), som sendes med hele vejen til processing-server, så upræcise positioner kan frasorteres før zone-optælling (ID-40).
-- Raw positions are not persisted. Only participant counts per event and zone at a timestamp are stored (history entries, §1.4, not grid cells), and they are deleted automatically after 24 months (fast opbevaringstid, ikke konfigurerbar). Opbevaringstiden står som fast tekst på samtykkesiden.
+- Raw positions are not persisted. Only participant counts per event and zone at a timestamp are stored (history entries, §1.4, not grid cells), and they are deleted automatically after 24 months (fast opbevaringstid, ikke konfigurerbar). An event is deleted completely, with its zones, 24 months after it ended (§9.4). Opbevaringstiden står som fast tekst på samtykkesiden.
 
 ### 1.1 Begreber
 
@@ -801,7 +803,7 @@ The roadmap is the team doc "Køreplan: ID-25 Opret zoner" (<https://claude.ai/a
 - `EditEvent.razor` never assigns `area`, so "Save Event" sends `Area = null` and gets a 400. It also uses `IEventFeed` (`async void`), so errors are lost; `IEventsApi.GetEventAsync` returns the same event with 404 handling.
 - `map.js` `changePolygonDrawing` is not called yet and has three bugs: `polygonPoints.foreach` (should be `forEach`), `window.polygondrawing` (should be `polygonDrawing`) and `onMapClickMarker`, which does not exist.
 
-**Diagrams and tests (2026-12-01, branch `docs/ID-25-diagrams-tests`).**
+**Diagrams and tests (2026-12-01, PR #43).**
 - **Diagrams (Danish, §10):**
   - new: `ssd/ssd-opret-zone.puml`, `sekvensdiagrammer/sd-opret-zone.puml`, `kommunikationsprotokol/protocol-opret-zone.puml` and `c4/c4-processing-opret-zone.drawio`;
   - updated: C2, both C3s, `c4-processing-aggregering.drawio` (`PolygonHelper` removed) and `klassediagram-system.puml`.
@@ -829,7 +831,7 @@ main-db follows the GR diagram (§1.4): `organizers`, `events`, `event_perimeter
 - `history_entries.timestamp` and `zone_history_entries.timestamp` have an index for ID-39's delete query.
 - `MainDbModelTests` fail when a configuration changes without a new migration.
 
-**ID-39 delete job (done 2026-12-01):** `DeleteExpiredHistoryService` (Application) deletes event and zone history entries older than 24 months through `IHistoryRepository.DeleteOlderThanAsync` (EF: `ExecuteDeleteAsync`). `ExpiredHistoryCleaner` (Api) runs it at startup and then once a day. Entries exactly 24 months old are kept. **Events and zones are never deleted** (team decision): they are needed for history playback, where participants in the zones and the event area are replayed over time (ID-37/38).
+**ID-39 delete job (done 2026-12-01):** `DeleteExpiredHistoryService` (Application) deletes event and zone history entries older than 24 months through `IHistoryRepository.DeleteOlderThanAsync` (EF: `ExecuteDeleteAsync`). `ExpiredHistoryCleaner` (Api) runs it at startup and then once a day. Entries exactly 24 months old are kept. **Events that ended more than 24 months ago are deleted completely (decided 2026-12-01, replaces the earlier decision to keep them):** the same service calls `IEventRepository.DeleteEndedBeforeAsync`, and `ON DELETE CASCADE` removes the event's perimeter, zones, zone boundaries and history. The age counts from `end_time`, so a long event is not deleted while it is still within 24 months of its end. Until an event is deleted, it and its zones are kept for history playback (ID-37/38). This job is the only code that deletes events; the endpoint for deleting an event (ID-35) is not made yet.
 
 **Not done:** seeding the organizer account. Zones created with `POST /events/{eventId}/zones` (ID-25, §9.3) are stored through `UpdateAsync`, so real events now get `zone_history_entries`.
 
