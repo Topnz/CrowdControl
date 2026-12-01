@@ -13,4 +13,11 @@ public interface IEventRepository
     Task<IReadOnlyList<Event>> GetActiveAsync(DateTime now, CancellationToken ct);
 
     Task<Event?> GetEventAsync(Guid id);
+
+    /// <summary>
+    /// Deletes every event that ended before <paramref name="cutoff"/>, with its area, zones and
+    /// history (ID-39). In main-db the zones and history go with it through ON DELETE CASCADE.
+    /// </summary>
+    /// <returns>The number of deleted events.</returns>
+    Task<int> DeleteEndedBeforeAsync(DateTime cutoff, CancellationToken ct);
 }

@@ -70,4 +70,24 @@ public sealed class InMemoryEventRepository : IEventRepository
     {
         return Task.FromResult(_events.GetValueOrDefault(id));
     }
+
+    // The zones live inside the Event object, so they go with it. The event's history is in
+    // InMemoryHistoryRepository and is removed there by its timestamp, which is before the end time.
+    public Task<int> DeleteEndedBeforeAsync(DateTime cutoff, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        lock (_lock)
+        {
+            List<Guid> expired = _events.Values
+                .Where(storedEvent => storedEvent.EndTime < cutoff)
+                .Select(storedEvent => storedEvent.Id)
+                .ToList();
+            foreach (Guid id in expired)
+            {
+                _events.TryRemove(id, out _);
+            }
+            return Task.FromResult(expired.Count);
+        }
+    }
 }
