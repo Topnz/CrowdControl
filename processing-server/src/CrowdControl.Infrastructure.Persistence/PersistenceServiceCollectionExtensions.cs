@@ -1,4 +1,5 @@
 using CrowdControl.Application.ManageEvent;
+using CrowdControl.Application.RecordHistory;
 using CrowdControl.Infrastructure.Persistence.InMemory;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -44,5 +45,6 @@ public static class PersistenceServiceCollectionExtensions
     private static void AddInMemoryRepositories(IServiceCollection services)
     {
         services.AddSingleton<IEventRepository, InMemoryEventRepository>();
+        services.AddSingleton<IHistoryRepository, InMemoryHistoryRepository>();
     }
 }

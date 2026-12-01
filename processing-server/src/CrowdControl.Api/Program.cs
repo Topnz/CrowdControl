@@ -3,6 +3,7 @@ using CrowdControl.Api.Hubs;
 using CrowdControl.Application;
 using CrowdControl.Application.ManageEvent;
 using CrowdControl.Application.MonitorEvent;
+using CrowdControl.Application.RecordHistory;
 using CrowdControl.Infrastructure.Messaging;
 using CrowdControl.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -68,6 +69,9 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
 builder.Services.AddSingleton(new GridAggregator("Positioner fra køen"));
 builder.Services.AddSingleton<LatestHeatmap>();
 builder.Services.AddHostedService<HeatmapBroadcaster>();
+builder.Services.AddSingleton<ParticipantCounter>();
+builder.Services.AddScoped<RecordHistoryService>();
+builder.Services.AddHostedService<HistoryRecorder>();
 builder.Services.AddSingleton<IReceivePositionUseCase, ReceivePositionService>();
 builder.Services.AddScoped<EventService>();
 // Offline runs without RabbitMQ (fake messaging comes later)

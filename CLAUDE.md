@@ -80,7 +80,7 @@ Konsekvenser for arkitekturen:
 - Ingestion-server afviser positioner uden for et aktivt events område og tidsrum, så de aldrig sendes til processing-server. Zoner oprettes i processing-server og kopieres til ingestion-server (med eventet), som slår op, hvilke zoner en position ligger i, og sender `sessionId`, position, `eventId` og zone-ID'er videre. Kapacitet og optælling håndteres kun i processing-server.
 - Sendeinterval og eventets sluttid skal kunne hentes af mobil-appen (via ingestion-server), da appen skal sende i det valgte interval og stoppe automatisk. Det kræver felter i `contracts/`.
 - Hver position har nøjagtighed i meter (`accuracy` fra Geolocation API), som sendes med hele vejen til processing-server, så upræcise positioner kan frasorteres før zone-optælling (ID-40).
-- Rå positioner persisteres ikke; kun aggregerede grid-celler gemmes, og de slettes automatisk efter 24 måneder (fast opbevaringstid, ikke konfigurerbar). Opbevaringstiden står som fast tekst på samtykkesiden.
+- Raw positions are not persisted. Only participant counts per event and zone at a timestamp are stored (history entries, §1.4, not grid cells), and they are deleted automatically after 24 months (fast opbevaringstid, ikke konfigurerbar). Opbevaringstiden står som fast tekst på samtykkesiden.
 
 ### 1.1 Begreber
 
@@ -140,13 +140,28 @@ int y = (int)Math.Floor((latitude - _minLat) / _cellSizeLat);
   - An irregular polygon has no natural centre. For a long or L-shaped area, rings around a centre fit the shape worse than squares, and polar cells stick out of the polygon just as much.
   - Distances in metres need a projection from latitude/longitude.
 - **Sending each cell's centre (latitude/longitude) instead of its indices:** **keep the indices.**
-  - `(x, y)` is the cell's identity. History (ID-10, ID-38) stores aggregated cells and plays them back over time, which needs an exact key to sum and compare on. Doubles have rounding problems when finding "the same cell" in two snapshots.
+  - `(x, y)` is the cell's identity. Doubles have rounding problems when finding "the same cell" in two snapshots. (This point used to argue that history stores cells; it does not, see §1.4.)
   - The server counts in indices anyway; the snapshot shows the grid as it is.
   - The client can compute a cell's centre or corners in one line (`minLon + (x + 0.5) * cellSizeLon`, see `map.js`). If that becomes a burden, `HeatmapSnapshot.v2` can send the centre as well as the indices.
 - **Renaming `x`/`y` to `column`/`row`:** the contract describes them as "Column index" and "Row index", but renaming the JSON fields breaks the contract. Do it in `HeatmapSnapshot.v2` together with `eventId` and `zoneId` (section 9), so there is one breaking change instead of two. Until then `GridCell` and the DTOs keep `X`/`Y`, so the Application model, the DTOs and the contract use the same names. Local loop variables can be named `column`/`row` (as in `FakeHeatmapFeed`).
 - **A rotated grid:** if an event area lies at an angle (rows of stalls and stages not aligned north/south), the grid can be rotated along the polygon's main axis, with the angle sent in the snapshot (`rotation`). The cells stay equal-area squares. Only worth doing if it actually looks wrong on the map.
 
 Changing the aggregation or the snapshot affects `GridAggregator`, the contract (a new version), both sets of DTOs and history, so agree on it first.
+
+### 1.4 History is stored as participant counts, not grid cells (team decision, recorded 2026-12-01)
+
+**Grid cells are not stored in the database.** History (ID-37, ID-38, ID-39) consists of "snapshots" (history entries): the number of participants in an event, and in each of its zones, at a given timestamp.
+
+- **`HistoryEntry`**: a weak entity of `Event`. Key: the event's key + `timestamp`. Attribute: `participantCount`.
+- **`ZoneHistoryEntry`**: a weak entity of `Zone`. Key: the zone's key + `timestamp`. Attribute: `participantCount`.
+- ID-38 plays these counts back over time. ID-39 deletes history entries older than 24 months.
+- Do **not** suggest storing grid cells (`x`, `y`, `count`) or a `cell` attribute on `HistoryEntry`. Earlier text in this file that says history stores grid cells is outdated.
+- **The live heatmap keeps grid cells** (ID-17): `GridAggregator` and the snapshot over SignalR still use them. Only the database stores counts instead of cells.
+- **`participantCount` is the number of distinct participants** inside the event (`HistoryEntry`) or a zone (`ZoneHistoryEntry`) at a timestamp, not the number of positions. A participant is counted once per window by `sessionId`.
+- **`sessionId` is never persisted.** It may only live in memory in processing-server while counting; main-db only gets `participant_count`.
+- **`PositionReceived` stays as it is (checked 2026-12-01).** Every field is used: `eventId` and `zoneIds` for the history FKs, `latitude`/`longitude` for the live grid, `sessionId` for distinct counting, `accuracy` for the 50 m filter (ID-40) and `timestamp` for the window. The gap is in C#: `ReceivePositionService` ignores `eventId`, `zoneIds` and `sessionId` today.
+
+The EER and GR diagrams for main-db (made for ID-39) follow this model: `Organizer`, `Event` (natural key `name` + `startTime` as `{PPK}` in the EER, since EER only lists natural keys), `Zone` (weak, `name {PPK}`), `HistoryEntry` and `ZoneHistoryEntry`. Surrogate keys such as `event_id` are only introduced when mapping to the relational schema/GR diagram.
 
 ---
 
@@ -618,7 +633,7 @@ CI uses path filters: `processing-server/**` only builds the Api solution, `dash
 - [x] **Flyt dashboardet til egen mappe/solution (`dashboard/`), se afsnit 9.1.**
 - [x] **Moved main-db's host port from 5432 to 5434 (2026-10-29):** a PostgreSQL installed directly on Windows (e.g. the service `postgresql-x64-18`) also uses 5432, so the Api connected to it instead of docker's main-db and failed with `28P01: password authentication failed for user "crowdcontrol"`. Only the host port changed (`"5434:5432"` in `docker-compose.yml`, `Port=5434` in the Api's `appsettings.json`); the container port stays 5432, and event-db (5433) and ingestion are not affected. Merged in PR #29. **Everyone must run `docker compose up -d` once after pulling**, so main-db is recreated with the new port mapping; until then it still listens on 5432 and the Api (now on 5434) cannot connect. Check with `docker compose ps` that main-db shows `0.0.0.0:5434->5432`. The data in the volume is kept.
 - [ ] **Central package management:** add a `Directory.Packages.props` to both `processing-server/` and `dashboard/` (separate small PR), so `Microsoft.AspNetCore.*` versions (10.0.13 today) cannot drift apart between the two solutions.
-- [ ] **Open question: where does grid aggregation belong?** §3 says `CrowdControl.Domain` holds grid aggregation, but `GridAggregator` lives in `Application/MonitorEvent/`. Decide whether the aggregation rule moves to `Domain` (e.g. when history, ID-10, makes stored grid cells a domain concept) or whether §3 should be corrected.
+- [ ] **Open question: where does grid aggregation belong?** §3 says `CrowdControl.Domain` holds grid aggregation, but `GridAggregator` lives in `Application/MonitorEvent/`. Decide whether the aggregation rule moves to `Domain` (history does not store grid cells, see §1.4) or whether §3 should be corrected.
 - [ ] **Open question: the time check trusts the client's clock (ID-41).** `Event.accepts` (`ingestion-server/domain/.../Event.java`) checks the position's `timestamp` from the mobile app against the event's start and end time, not the server's clock. A client can send a timestamp inside the event even when the server's time is outside it, and the position is accepted. Options: check against the server's time when the position is received, or only accept a small difference between `timestamp` and the server's time (e.g. a few seconds plus the send interval). Requires a change in the domain and possibly in `contracts/` (what `timestamp` means), so agree on it in the team first.
 - [ ] **HeatmapSnapshot v2 (to-do, no deadline; best done once events and zones exist in the Api).** v1 deliberately describes the snapshot as the Api sends it today, so the dashboard move stayed a pure move. Reviewed on 2026-10-29: a lot is sent along the chain Java → Api → dashboard and never used.
 
@@ -636,7 +651,7 @@ CI uses path filters: `processing-server/**` only builds the Api solution, `dash
   *Api → dashboard (`HeatmapSnapshot.v1` over SignalR and `GET /heatmap`).* `map.js` only uses `cells`, `minLat`, `minLon`, `cellSizeLat` and `cellSizeLon`. `eventName` and `timestamp` are not shown. `zones` (`name`, `capacity`, `count`) has no UI yet: no zone counts, no 90 % notification, no marking when capacity is exceeded. Only `FakeHeatmapFeed` fills them in.
 
   *Decisions for v2* (`contracts/schemas/signalr/HeatmapSnapshot.v2.json`):
-  1. **What does `count` mean?** Proposal: the number of distinct `sessionId`s within a time window (e.g. the last send interval or the last 60 s), so it means "participants right now". This is the most important decision, since it changes both cell and zone counts.
+  1. ~~**What does `count` mean?**~~ Decided (2026-12-01, §1.4): the number of distinct participants (`sessionId`s) at a timestamp, for the event and each zone. The window length is still open.
   2. **Who decides which zones a position is in?** Either C# uses Java's `zoneIds` and drops `PolygonHelper`, or `zoneIds` is removed from `PositionReceived`. Section 1 says Java does it.
   3. **`eventId` in the snapshot and `zoneId` on each `ZoneCount`,** so the dashboard tells events and zones apart by ID instead of by name. Requires one aggregator per event.
   4. ~~**Threshold for `accuracy`**~~ Decided in ID-40: a fixed 50 m in C#. A value per event would need a field in `contracts/`.
