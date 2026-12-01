@@ -1,5 +1,6 @@
 using CrowdControl.Application.ManageEvent;
 using CrowdControl.Application.RecordHistory;
+using CrowdControl.Infrastructure.Persistence.Database;
 using CrowdControl.Infrastructure.Persistence.InMemory;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -29,16 +30,21 @@ public static class PersistenceServiceCollectionExtensions
                 AddInMemoryRepositories(services);
                 break;
             case "Database":
-                // EF Core repositories are registered here once they exist, e.g.:
-                // services.AddScoped<IEventRepository, EfEventRepository>();
-                throw new InvalidOperationException(
-                    "Persistence:Mode 'Database' has no EF Core repositories yet. Use 'InMemory'.");
+                AddDatabaseRepositories(services);
+                break;
             default:
                 throw new InvalidOperationException(
                     $"Unknown Persistence:Mode '{mode}'. Use 'InMemory' or 'Database'.");
         }
 
         return services;
+    }
+
+    // Scoped like MainDbContext: one DbContext per request or per HistoryRecorder tick
+    private static void AddDatabaseRepositories(IServiceCollection services)
+    {
+        services.AddScoped<IEventRepository, EfEventRepository>();
+        services.AddScoped<IHistoryRepository, EfHistoryRepository>();
     }
 
     // Kept in memory for the lifetime of the Api, so data is lost on restart

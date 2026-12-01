@@ -312,7 +312,7 @@ Alle har de samme konfigurationer ved den grønne startknap. De ligger i git og 
 - **VS Code:** `.vscode/launch.json` + `tasks.json` (de eneste filer i `.vscode/`, der er i git). Compounds `Alt – lokal` og `Alt – LAN` starter ingestion, Api og dashboard sammen. They build the Api once first (preLaunchTask) and start it with the built output; the dashboard builds itself, since the two solutions no longer share any project.
 - **Dashboard** (`Dashboard – …`, port 5111) is a standalone static site and the only way to open the dashboard; the Api serves REST + SignalR only. It calls the Api via `ApiBaseUrl` in `wwwroot/appsettings.json` (`http://{host}:5262`, `{host}` = the host name the dashboard was opened on). The Api allows the dashboard's origin via CORS (`Dashboard:Origins`; all origins in Development/Offline).
 - **Fake data:** the dashboard uses `FakeHeatmapFeed` when it is opened with `?feed=fake` (http://localhost:5111/?feed=fake), and the real Api otherwise. `Dashboard – offline` opens that address (`launchUrl`), so it runs without the Api and docker. The launch profile's environment cannot make this choice: .NET 10 fixes a standalone WebAssembly app's environment at build time (`WasmApplicationEnvironmentName`, written into `dotnet.js`), so `ASPNETCORE_ENVIRONMENT` never reaches the browser and `IsEnvironment(...)` in the dashboard's `Program.cs` is always `Development` during development.
-- **Storage in the Api:** `Persistence:Mode` in the Api's `appsettings.json` chooses the repositories. `InMemory` (the default today, in all three modes) keeps events in memory, so they are lost when the Api restarts. `Database` is for the EF Core repositories and fails at startup until they exist (§9.2). `MainDbContext` and `Database.Migrate()` are registered in both modes. Manual requests for the event endpoints are in `processing-server/src/CrowdControl.Api/Events.http`.
+- **Storage in the Api:** `Persistence:Mode` in the Api's `appsettings.json` chooses the repositories. `InMemory` (the default today, in all three modes) keeps events in memory, so they are lost when the Api restarts. `Database` uses the EF Core repositories (`EfEventRepository`, `EfHistoryRepository`) against main-db (§9.3). `MainDbContext` and `Database.Migrate()` are registered in both modes, so the tables are created in main-db either way. Manual requests for the event endpoints are in `processing-server/src/CrowdControl.Api/Events.http`.
 - Links are printed at startup by `bootstrap/…/startup/` (Java) and `Api/StartupLinks.cs` (C#: the Api's address and the dashboard's, each also per LAN IP, plus the fake-data link). The dashboard's dev server (`WebAssembly.DevServer`) cannot be extended and only prints `Now listening on`, which is why the Api prints the dashboard's links. New applications must print their link too.
 
 ---
@@ -698,12 +698,29 @@ The dashboard is its own container in C2, but it used to live in `CrowdControl.P
 
 - [ ] **ID-23: publish `EventCreated`.** Today ingestion-server only learns about a new event via `GET /events/active` at its own startup. ID-13's last acceptance criterion ("Ingestion-serveren kender eventet") is met that way; without a restart needs an `IEventPublisher` port with a fake and a RabbitMQ adapter in C#, and a listener in Java's `adapter-rabbit-in`. The contract (`EventCreated.v1.json`, `messaging.yaml`) is already complete.
 - [ ] **`GET /events/{id}`** in `processing-api.yaml` and `EventsController`. The `Location` header from `POST /events` already points to it. Probably needed for ID-24 or ID-33.
-- [ ] **EF Core repositories and a migration** for events (and later zones), then `Persistence:Mode` → `Database` (§4.1). `Event` and `Boundary` need a private parameterless constructor for EF Core, and `Zones`/`GeoPoints` are private fields behind read-only lists that EF must map.
-- [ ] **`Zone` has no `Id` yet** (ID-25). `EventMapping` sends `zones: []` until it does (`// TODO (ID-25)`).
+- [x] **EF Core repositories and a migration** for events, zones and history (2026-12-01, §9.3). Still open: switching the default `Persistence:Mode` to `Database`.
+- [ ] **`Zone` has an `Id` now, but no endpoint creates zones** (ID-25). `EventMapping` still sends `zones: []` (`// TODO (ID-25)`).
 - [ ] **Team decisions:**
   - Should "the end time must be in the future" be added to ID-13's acceptance criteria in `user-stories.md`?
   - Should validation messages to the dashboard be in Danish (user-facing text, §10) or English with the dashboard translating by key?
   - Should the keys in `errors` be camelCase like the JSON? Today they mix `Name`/`Area[1].Latitude` (DTO attributes) and `endTime` (domain). `SystemTextJsonValidationMetadataProvider` can switch the DTO keys to the JSON names.
+
+### 9.3 EF Core mapping of the GR diagram (2026-12-01)
+
+main-db follows the GR diagram (§1.4): `organizers`, `events`, `event_perimeters`, `zones`, `zone_boundaries`, `history_entries`, `zone_history_entries`. Migration `InitialGrSchema` in `Infrastructure.Persistence/Migrations/`.
+
+**Decisions:**
+
+- **The Event aggregate is stored through persistence records** (`Infrastructure.Persistence/Entities/`: `EventRecord`, `EventPerimeterRecord`, `ZoneRecord`, `ZoneBoundaryRecord`), mapped to and from the domain in `EventRecordMapping`. Reason: the corners' order needs a real `corner_no` column, which the domain should not know about, and the domain needs no EF constructors. `HistoryEntry`, `ZoneHistoryEntry` and `Organizer` are flat and mapped directly.
+- **PKs are named `id`** (snake_case of `Id`); FKs are `event_id`/`zone_id`.
+- **Alternate keys are unique indexes**, not `HasAlternateKey`, since EF Core never lets alternate key values change and name/start time can be edited (ID-33). A duplicate (name, start time) gives a 400 in both `Database` and `InMemory` mode.
+- **Compositions cascade:** deleting an event deletes its perimeter, zones and history; deleting a zone deletes its boundary and history.
+- **Corners are updated in place by number** when an event is edited, so EF Core updates rows instead of deleting and inserting the same key.
+- **Editing an event never deletes zones.** `EventService.EditAsync` builds a new `Event` without zones, so the repository only adds or updates zones; deleting zones is ID-36.
+- `history_entries.timestamp` and `zone_history_entries.timestamp` have an index for ID-39's delete query.
+- `MainDbModelTests` fail when a configuration changes without a new migration.
+
+**Not done:** seeding the organizer account, the ID-39 delete job, and switching the default `Persistence:Mode` to `Database`. Positions for an event that is not in main-db (e.g. ingestion's demo event) make `HistoryRecorder` log an FK error and drop that window.
 
 ---
 
