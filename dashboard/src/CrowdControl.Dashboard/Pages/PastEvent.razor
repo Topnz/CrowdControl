@@ -1,0 +1,24 @@
+@page "/Past-Event"
+
+@inject IJSRuntime JS
+@inject CrowdControl.Dashboard.Services.MapService MapService
+
+@inject NavigationManager Navigation
+
+<PageTitle>Past Event</PageTitle>
+
+
+<div id="map" style="height:400px; width:100%;"></div>
+
+
+@code {
+    private bool initialized;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            initialized = true;
+        }
+    }
+}

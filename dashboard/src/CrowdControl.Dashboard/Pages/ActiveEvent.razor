@@ -1,0 +1,35 @@
+@page "/Active-Event"
+
+@inject IJSRuntime JS
+@inject CrowdControl.Dashboard.Services.MapService MapService
+@implements IAsyncDisposable
+
+@inject NavigationManager Navigation
+
+<PageTitle>Active event</PageTitle>
+
+
+<div id="map" style="height:400px; width:100%;"></div>
+
+
+@code {
+    private bool initialized;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await MapService.InitializeAsync();
+            MapService.AddHeatmapFeed();
+            initialized = true;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (initialized)
+        {
+            await MapService.DisposeAsync();
+        }
+    }
+}
