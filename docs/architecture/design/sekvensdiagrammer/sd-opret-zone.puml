@@ -1,0 +1,126 @@
+@startuml sd-opret-zone
+!include ../../styles/astah-style.iuml
+title SD: Opret zone (ID-25)
+
+actor "Arrangør" as A
+box "Dashboard (Blazor WebAssembly)" #FFFFFF
+    participant "EventZones.razor" as Page
+    participant "MapService" as Map
+    participant "map.js\n(Leaflet)" as JS
+    participant "HttpEventsApi\n(IEventsApi)" as Http
+end box
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "EventsController" as Ctrl
+    participant "EventService" as Svc
+    participant "EfEventRepository\n(IEventRepository)" as Repo
+    participant ":Event" as Ev
+    participant "Boundary" as B
+    participant "Zone" as Z
+end box
+
+== Vis zoner ==
+A -> Page : åbner /events/{eventId}/zones
+Page -> Map : InitializeAsync()
+Map -> JS : initMap(dotNetReference)
+Page -> Http : GetEventAsync(eventId)
+Http -> Ctrl : GET /events/{eventId}
+Ctrl -> Svc : GetEventAsync(eventId)
+Svc -> Repo : GetEventAsync(eventId)
+alt eventet findes
+    Repo --> Svc : event
+    Svc --> Ctrl : event
+    Ctrl -> Ctrl : event.ToDto() (EventMapping, med zoner)
+    Ctrl --> Http : 200 EventDto
+    Http --> Page : EventDto
+    Page -> Map : ShowEventAsync(event)
+    Map -> JS : showEvent(area, zones)
+    JS -> JS : tegner område (gråt) og zoner (blå)\nog zoomer til området (fitBounds)
+    Page --> A : kort og liste over zoner
+else eventet findes ikke
+    Repo --> Svc : null
+    Svc -->x Ctrl : EventNotFoundException
+    Ctrl --> Http : 404 ProblemDetails ("Event not found")
+    Http -->x Page : EventNotFoundException
+    Page --> A : navigerer til /events/not-found
+end
+
+== Tegn zone ==
+A -> Page : klikker "Tegn zone"
+Page -> Map : StartPolygonDrawingAsync()
+Map -> JS : startPolygonDrawing()
+loop for hvert hjørne
+    A -> JS : klikker på kortet
+    JS -> JS : gemmer hjørnet og tegner polygonen
+end
+A -> Page : klikker "Færdig"
+Page -> Map : FinishPolygonDrawingAsync()
+Map -> JS : finishPolygonDrawing()
+alt mindst 3 hjørner
+    JS -> Map : OnPolygonCompleted(hjørner)\n(første hjørne gentages ikke)
+    Map -> Page : PolygonCompleted(hjørner)
+    Page --> A : "Zone med N hjørner tegnet" + navnefelt
+else færre end 3 hjørner
+    Page --> A : "En zone skal have mindst 3 hjørner."
+end
+
+== Gem zone ==
+A -> Page : skriver navn og klikker "Gem zone"
+Page -> Http : CreateZoneAsync(eventId, CreateZoneRequestDto(name, area))
+Http -> Ctrl : POST /events/{eventId}/zones
+alt DTO'en er ugyldig (tomt navn, færre end 3 punkter, koordinat uden for område)
+    Ctrl --> Http : 400 ValidationProblem (nøgle "Name" / "Area")
+else DTO'en er gyldig
+    Ctrl -> Svc : AddZoneAsync(eventId, name, area.ToDomain())
+    Svc -> Repo : GetEventAsync(eventId)
+    alt eventet findes ikke
+        Repo --> Svc : null
+        Svc -->x Ctrl : EventNotFoundException
+        Ctrl --> Http : 404 ProblemDetails ("Event not found")
+    else eventet findes
+        Repo --> Svc : event
+        Svc -> B : new Boundary(geoPoints)
+        alt kanterne krydser hinanden
+            B -->x Svc : ArgumentException("area")
+        else
+            Svc -> Z : new Zone(Guid.CreateVersion7(), name, boundary)
+            Svc -> Ev : AddZone(zone)
+            Ev -> B : Perimeter.Contains(zone.Boundary)
+            note right of B
+              Alle hjørner inde (kanten tæller som inde)
+              og ingen kant krydser eventets kant.
+            end note
+            alt zonen ligger ikke inden for området
+                Ev -->x Svc : ArgumentException("area")
+            else navnet er optaget (uden forskel på store og små bogstaver)
+                Ev -->x Svc : ArgumentException("name")
+            else
+                Ev -> Ev : tilføjer zonen
+                Svc -> Repo : UpdateAsync(event)
+                Svc --> Ctrl : zone
+                Ctrl --> Http : 201 ZoneDto\nLocation: /events/{eventId}/zones/{zoneId}
+            end
+        end
+        opt ArgumentException
+            Svc -->x Ctrl : ArgumentException(ParamName)
+            Ctrl --> Http : 400 ValidationProblem (nøgle = ParamName)
+        end
+    end
+end
+
+alt 201 Created
+    Http --> Page : ZoneDto
+    Page -> Page : currentEvent.Zones.Add(zone)
+    Page -> Map : CancelPolygonDrawingAsync()
+    Page -> Map : ShowEventAsync(event)
+    Map -> JS : showEvent(area, zones)
+    Page --> A : zonen er blå på kortet og i listen,\n"Zonen "navn" er oprettet."
+else 400
+    Http -> Http : nøgler normaliseres ("Name" → "name")
+    Http -->x Page : ApiValidationException(errors)
+    Page --> A : dansk fejl ved navnefeltet ("name")\neller under kortet ("area"); tegningen bevares
+else 404
+    Http -->x Page : EventNotFoundException
+    Page --> A : navigerer til /events/not-found
+end
+
+@enduml

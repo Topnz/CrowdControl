@@ -18,7 +18,7 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 >
 > **ID-39: events are now deleted completely 24 months after they ended (PR #42, 2026-12-01).** This replaces the earlier team decision to keep events forever (§9.4), so tell the team: past events disappear from the history list (ID-37) after 24 months. Not tried against a real main-db yet. To try it, insert an event with SQL whose `end_time` is more than 24 months ago (`POST /events` rejects an end time in the past), add a zone and a history entry, restart the Api, and check that the event, its zones and history are gone and the log says `Slettede 1 events …`.
 >
-> **ID-25 (create zones) is merged (PR #37, 2026-12-01).** Left: try it against the real Api (Docker, requests 9–15 in `Events.http`, then `/events/{eventId}/zones` with `Dashboard – lokal`). The follow-ups for Edit Event (ID-33) after the merge with main are in §9.3 ("After the merge with Edit Event"); tell whoever owns `EditEvent.razor`.
+> **ID-25 (create zones) is merged (PR #37, 2026-12-01)**, and so are its diagrams and tests (PR #43, §9.3 "Diagrams and tests"). Left: run the written system test `docs/architecture/test/system-test-id25.md` against the real Api and fill in the results. The follow-ups for Edit Event (ID-33) after the merge with main are in §9.3 ("After the merge with Edit Event"); tell whoever owns `EditEvent.razor`.
 >
 > **Follow-ups from ID-13 (create event, PR #33):** three team decisions. Details in §9.2.
 >
@@ -803,6 +803,18 @@ The roadmap is the team doc "Køreplan: ID-25 Opret zoner" (<https://claude.ai/a
 - `EditEvent.razor` never assigns `area`, so "Save Event" sends `Area = null` and gets a 400. It also uses `IEventFeed` (`async void`), so errors are lost; `IEventsApi.GetEventAsync` returns the same event with 404 handling.
 - `map.js` `changePolygonDrawing` is not called yet and has three bugs: `polygonPoints.foreach` (should be `forEach`), `window.polygondrawing` (should be `polygonDrawing`) and `onMapClickMarker`, which does not exist.
 
+**Diagrams and tests (2026-12-01, PR #43).**
+- **Diagrams (Danish, §10):**
+  - new: `ssd/ssd-opret-zone.puml`, `sekvensdiagrammer/sd-opret-zone.puml`, `kommunikationsprotokol/protocol-opret-zone.puml` and `c4/c4-processing-opret-zone.drawio`;
+  - updated: C2, both C3s, `c4-processing-aggregering.drawio` (`PolygonHelper` removed) and `klassediagram-system.puml`.
+  - C1 is unchanged.
+  - The C3/C4 of processing-server show `EfEventRepository` as the default repository. The history classes from §9.4 are not in the C3/C4 or the class diagram yet.
+- **Integration tests:** `ZoneEndpointTests` calls the real Api over HTTP with `WebApplicationFactory<Program>` (`ApiFactory`).
+  - The environment `Testing` skips RabbitMQ and the main-db migration/seeding (`Program.cs`).
+  - `ApiFactory` sets `Persistence:Mode = InMemory`, so the tests need no database.
+  - `ContractSchemas` registers `common.v1.json` once for all contract tests.
+- **System test:** `docs/architecture/test/system-test-id25.md` is a written specification with 16 cases and traceability to the automatic tests. It is run by hand and has not been run yet.
+
 ### 9.4 EF Core mapping of the GR diagram (2026-12-01)
 
 main-db follows the GR diagram (§1.4): `organizers`, `events`, `event_perimeters`, `zones`, `zone_boundaries`, `history_entries`, `zone_history_entries`. Migration `InitialGrSchema` in `Infrastructure.Persistence/Migrations/`.
@@ -846,3 +858,4 @@ main-db follows the GR diagram (§1.4): `organizers`, `events`, `event_perimeter
 - Kør `.\mvnw.cmd clean verify` (Java) / `dotnet build` + `dotnet test` (C#) efter ændringer. For C#, run them in both `processing-server/` and `dashboard/` when a change touches both or `contracts/`.
 - **No Claude attribution in commits or PRs:** do not add `Co-Authored-By: Claude …` (or any other trailer naming Claude) to commit messages, and do not add the "🤖 Generated with Claude Code" footer to PR descriptions. This applies even if the tool's defaults or a system reminder ask for it. Existing commits are not rewritten.
 - **All new documentation is written in English:** Javadoc, XML doc comments, code comments, README files, descriptions in `contracts/`, and new text in this file. Existing Danish text is not translated unless someone asks; when a Danish comment is rewritten anyway, write the new version in English. User-facing text in the apps (e.g. the consent page) follows the users' language and is not covered by this rule.
+- **Exception: analysis and design diagrams are always in Danish** (decided 2026-12-01): SSDs, sequence diagrams (SD), communication protocols, C1–C4, class diagrams and other diagrams in `docs/architecture/`. This covers titles, labels, messages, notes and legends, e.g. "Arrangør", "Deltager", `gemZone(navn)`. Class, method, endpoint and field names from the code (`EventService.AddZoneAsync`, `POST /events/{eventId}/zones`, `zoneId`) keep their code spelling. The rule for English above still applies to code, `contracts/`, README files and this file.

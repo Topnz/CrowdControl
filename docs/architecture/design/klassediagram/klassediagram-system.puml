@@ -165,7 +165,12 @@ package "processing-server (C#)" {
       + Longitude : double {-180..180}
     }
     class "Boundary" as CBoundary {
+      + GeoPoints : IReadOnlyList<GeoPoint>
       + Boundary(points : IEnumerable<GeoPoint>)
+      + Contains(point : GeoPoint) : bool
+      + Contains(other : Boundary) : bool
+      - {static} HasCrossingEdges(points) : bool
+      - {static} SegmentsCross(p1, p2, q1, q2) : bool
     }
     class "Event" as CEvent {
       + Id : Guid
@@ -174,12 +179,15 @@ package "processing-server (C#)" {
       + EndTime : DateTime
       + SendInterval : int
       + Event(name, startTime, endTime, sendInterval, perimeter)
+      + Update(name, startTime, endTime, sendInterval, perimeter) : void
       + AssignId(id : Guid) : void
-      + AddZone(zone : Zone) : bool
+      + AddZone(zone : Zone) : void
     }
     class "Zone" as CZone {
+      + Id : Guid
       + Name : string
       + Capacity : int?
+      + Zone(id, name, boundary, capacity = null)
     }
     class "Position" as CPosition {
       + Timestamp : DateTime
@@ -208,11 +216,19 @@ package "processing-server (C#)" {
     }
     class EventService {
       + CreateAsync(name, startTime, endTime, sendInterval, geoPoints, ct) : Task<Event>
+      + EditAsync(id, name, startTime, endTime, sendInterval, geoPoints, ct) : Task<Event>
+      + GetEventAsync(eventId : Guid, ct : CancellationToken) : Task<Event>
+      + AddZoneAsync(eventId : Guid, name : string, geoPoints, ct) : Task<Zone>
       + GetActiveAsync(ct : CancellationToken) : Task<IReadOnlyList<Event>>
     }
     interface IEventRepository {
       + SaveAsync(eventToSave : Event, ct : CancellationToken) : Task
+      + UpdateAsync(eventToUpdate : Event, ct : CancellationToken) : Task
+      + GetEventAsync(id : Guid) : Task<Event?>
       + GetActiveAsync(now : DateTime, ct : CancellationToken) : Task<IReadOnlyList<Event>>
+    }
+    class "EventNotFoundException" as CEventNotFound <<exception>> {
+      + EventId : Guid
     }
     class PositionReceived <<record>> {
       SessionId : Guid
@@ -225,6 +241,7 @@ package "processing-server (C#)" {
     }
     class GridAggregator {
       - _eventName : string
+      - _zones : IReadOnlyList<Zone>
       - _minLat : double
       - _minLon : double
       - _cellSizeLat : double
@@ -253,9 +270,6 @@ package "processing-server (C#)" {
       + Capacity : int?
       + Count : int
     }
-    class PolygonHelper <<static>> {
-      + {static} IsInside(corners : IReadOnlyList<GeoPoint>, point : GeoPoint) : bool
-    }
   }
 
   package "CrowdControl.Infrastructure.Messaging" as cmsg {
@@ -277,8 +291,19 @@ package "processing-server (C#)" {
 
   package "CrowdControl.Infrastructure.Persistence" as cpers {
     class MainDbContext
+    class EfEventRepository {
+      - db : MainDbContext
+      + SaveAsync(eventToSave : Event, ct) : Task
+      + UpdateAsync(eventToUpdate : Event, ct) : Task
+      + GetEventAsync(id : Guid) : Task<Event?>
+      + GetActiveAsync(now : DateTime, ct) : Task<IReadOnlyList<Event>>
+    }
     class InMemoryEventRepository {
       - _events : ConcurrentDictionary<Guid, Event>
+      + SaveAsync(eventToSave : Event, ct) : Task
+      + UpdateAsync(eventToUpdate : Event, ct) : Task
+      + GetEventAsync(id : Guid) : Task<Event?>
+      + GetActiveAsync(now : DateTime, ct) : Task<IReadOnlyList<Event>>
     }
     class PersistenceServiceCollectionExtensions <<static>> {
       + {static} AddPersistence(...) : IServiceCollection
@@ -291,13 +316,27 @@ package "processing-server (C#)" {
     }
     class EventsController {
       + CreateEvent(request : CreateEventRequestDto, ct) : Task<ActionResult<EventDto>>
+      + EditEvent(id : Guid, request : EditEventRequestDto, ct) : Task<ActionResult<EventDto>>
+      + GetEvent(eventId : Guid, ct) : Task<ActionResult<EventDto>>
+      + CreateZone(eventId : Guid, request : CreateZoneRequestDto, ct) : Task<ActionResult<ZoneDto>>
       + GetActiveEvents(ct : CancellationToken) : Task<ActionResult<List<EventDto>>>
+      - EventNotFound(exception : EventNotFoundException) : ObjectResult
     }
     class "CreateEventRequestDto" as ApiCreateEventRequestDto {
       + Name : string
       + StartTime : DateTimeOffset
       + EndTime : DateTimeOffset
       + SendIntervalSeconds : int
+    }
+    class "EditEventRequestDto" as ApiEditEventRequestDto {
+      + Id : Guid
+      + Name : string
+      + StartTime : DateTimeOffset
+      + EndTime : DateTimeOffset
+      + SendIntervalSeconds : int
+    }
+    class "CreateZoneRequestDto" as ApiCreateZoneRequestDto {
+      + Name : string
     }
     class "EventDto" as ApiEventDto {
       + EventId : Guid
@@ -316,6 +355,9 @@ package "processing-server (C#)" {
     }
     class EventMapping <<static>> {
       + {static} ToDto(source : Event) : EventDto
+    }
+    class ZoneMapping <<static>> {
+      + {static} ToDto(zone : Zone) : ZoneDto
     }
     class GeoPointMapping <<static>> {
       + {static} ToDomain(dto : GeoPointDto) : GeoPoint
@@ -358,14 +400,53 @@ package "dashboard (C#)" {
       + StartAsync(ct : CancellationToken) : Task
       + DisposeAsync() : ValueTask
     }
-    interface ICreateEventFeed {
+    interface IEventFeed {
       + CreateEvent(request : CreateEventRequestDto, ct : CancellationToken) : void
+      + EditEvent(request : EditEventRequestDto, ct : CancellationToken) : void
+      + GetEvent(id : Guid, ct : CancellationToken) : Task<EventDto?>
+    }
+    interface IEventsApi {
+      + GetEventAsync(eventId : Guid, ct : CancellationToken) : Task<EventDto>
+      + CreateZoneAsync(eventId : Guid, request : CreateZoneRequestDto, ct : CancellationToken) : Task<ZoneDto>
+    }
+    class "EventNotFoundException" as DashEventNotFound <<exception>> {
+      + EventId : Guid
+    }
+    class ApiValidationException <<exception>> {
+      + Errors : IReadOnlyDictionary<string, string[]>
+      + For(field : string) : IReadOnlyList<string>
     }
     class "CreateEventRequestDto" as DashCreateEventRequestDto {
       + Name : string
       + StartTime : DateTimeOffset
       + EndTime : DateTimeOffset
       + SendIntervalSeconds : int
+    }
+    class "EditEventRequestDto" as DashEditEventRequestDto {
+      + Id : Guid
+      + Name : string
+      + StartTime : DateTimeOffset
+      + EndTime : DateTimeOffset
+      + SendIntervalSeconds : int
+    }
+    class "EventDto" as DashEventDto {
+      + EventId : Guid
+      + Name : string
+      + StartTime : DateTime
+      + EndTime : DateTime
+      + SendIntervalSeconds : int
+    }
+    class "ZoneDto" as DashZoneDto {
+      + ZoneId : Guid
+      + Name : string
+    }
+    class "CreateZoneRequestDto" as DashCreateZoneRequestDto {
+      + Name : string
+    }
+    class ValidationProblemDto {
+      + Title : string?
+      + Status : int?
+      + Errors : Dictionary<string, string[]>
     }
     class "GeoPointDto" as DashGeoPointDto {
       + Latitude : double
@@ -407,11 +488,20 @@ package "dashboard (C#)" {
     }
     class ServiceCollectionExtensions <<static>> {
       + {static} AddHeatmapFeed(api : ApiAddress, useFake : Func<IServiceProvider, bool>) : IServiceCollection
+      + {static} AddEventsApi(api : ApiAddress, useFake : Func<IServiceProvider, bool>) : IServiceCollection
     }
-    class CreateEventFeed {
+    class EventFeed {
       - _api : ApiAddress
       - _httpClient : HttpClient
-      + CreateEvent(request : CreateEventRequestDto, ct : CancellationToken) : void
+    }
+    class HttpEventsApi {
+      - _api : ApiAddress
+      - _httpClient : HttpClient
+      + {static} NormalizeKeys(errors) : IReadOnlyDictionary<string, string[]>
+    }
+    class FakeEventsApi {
+      + {static} DemoEventId : Guid
+      - _events : List<EventDto>
     }
   }
 
@@ -420,6 +510,7 @@ package "dashboard (C#)" {
       - _mapInitialized : bool
       + PolygonCompleted : event Action<List<GeoPointDto>>
       + InitializeAsync() : Task
+      + ShowEventAsync(eventToShow : EventDto) : Task
       + DisposeAsync() : ValueTask
       + StartPolygonDrawingAsync() : Task
       + FinishPolygonDrawingAsync() : Task
@@ -428,6 +519,11 @@ package "dashboard (C#)" {
     }
     class Home <<razor>>
     class CreateEvent <<razor>>
+    class EditEvent <<razor>>
+    class EventZones <<razor>> {
+      + EventId : Guid
+    }
+    class EventNotFound <<razor>>
   }
 }
 
@@ -479,12 +575,13 @@ CEvent "1" *-- "0..*" CZone : Zones
 CZone "1" *-- "1" CBoundary : Boundary
 CPosition --> "1" CGeoPoint
 HistoryEntry --> "1" CEvent
+CEvent ..> CBoundary : Contains(zonens område)
 
 ' --- C#: application, infrastructure and api
 CReceive ..|> IReceivePositionUseCase
 CReceive --> GridAggregator
 GridAggregator --> "0..*" CZone
-GridAggregator ..> PolygonHelper
+GridAggregator ..> CBoundary : Contains(punkt)
 GridAggregator *-- "0..*" GridCell
 GridAggregator *-- "0..*" ZoneCount
 GridAggregator ..> HeatmapSnapshot : <<create>>
@@ -506,13 +603,25 @@ LatestHeatmap --> "0..1" ApiSnapshotDto : Snapshot
 HeatmapController --> LatestHeatmap
 EventService --> IEventRepository
 EventService ..> CEvent : <<create>>
+EventService ..> CZone : <<create>>
+EventService ..> CEventNotFound : <<throws>>
 InMemoryEventRepository ..|> IEventRepository
+EfEventRepository ..|> IEventRepository
+EfEventRepository --> MainDbContext : db
 EventsController --> EventService
 EventsController ..> ApiCreateEventRequestDto
+EventsController ..> ApiEditEventRequestDto
+EventsController ..> ApiCreateZoneRequestDto
 EventsController ..> EventMapping : ToDto()
+EventsController ..> ZoneMapping : ToDto()
 EventsController ..> GeoPointMapping : ToDomain()
+EventsController ..> CEventNotFound : 404
 EventMapping ..> ApiEventDto : <<create>>
+EventMapping ..> ZoneMapping
+ZoneMapping ..> ApiZoneDto : <<create>>
 ApiCreateEventRequestDto *-- "3..*" ApiGeoPointDto : Area
+ApiEditEventRequestDto *-- "3..*" ApiGeoPointDto : Area
+ApiCreateZoneRequestDto *-- "3..*" ApiGeoPointDto : Area
 ApiEventDto *-- "3..*" ApiGeoPointDto : Area
 ApiEventDto *-- "0..*" ApiZoneDto : Zones
 ApiZoneDto *-- "3..*" ApiGeoPointDto : Area
@@ -529,11 +638,33 @@ ServiceCollectionExtensions ..> FakeHeatmapFeed : <<create>>
 Home --> MapService
 MapService --> IHeatmapFeed
 DashCreateEventRequestDto *-- "3..*" DashGeoPointDto : Area
-ICreateEventFeed ..> DashCreateEventRequestDto
-CreateEventFeed ..|> ICreateEventFeed
-CreateEventFeed --> ApiAddress
+DashEditEventRequestDto *-- "3..*" DashGeoPointDto : Area
+DashEventDto *-- "3..*" DashGeoPointDto : Area
+DashEventDto *-- "0..*" DashZoneDto : Zones
+DashZoneDto *-- "3..*" DashGeoPointDto : Area
+DashCreateZoneRequestDto *-- "3..*" DashGeoPointDto : Area
+IEventFeed ..> DashCreateEventRequestDto
+IEventFeed ..> DashEditEventRequestDto
+EventFeed ..|> IEventFeed
+EventFeed --> ApiAddress
 CreateEvent --> MapService
-CreateEvent --> ICreateEventFeed
+CreateEvent --> IEventFeed
+EditEvent --> MapService
+EditEvent --> IEventFeed
+IEventsApi ..> DashEventDto
+IEventsApi ..> DashCreateZoneRequestDto
+IEventsApi ..> DashEventNotFound : <<throws>>
+IEventsApi ..> ApiValidationException : <<throws>>
+HttpEventsApi ..|> IEventsApi
+HttpEventsApi --> ApiAddress
+HttpEventsApi ..> ValidationProblemDto : læser 400
+FakeEventsApi ..|> IEventsApi
+ServiceCollectionExtensions ..> HttpEventsApi : <<create>>
+ServiceCollectionExtensions ..> FakeEventsApi : <<create>>
+EventZones --> MapService
+EventZones --> IEventsApi
+EventZones ..> EventNotFound : navigerer ved 404
+MapService ..> DashEventDto
 
 note "Java -> RabbitMQ -> C#: PosData serialiseres til JSON\nog læses som PositionReceived (samme felter).\nIngen kodeafhængighed - kontrakten er\ncontracts/schemas/rabbitMQ/PositionReceived.v1.json" as N1
 PosData .. N1
@@ -546,6 +677,13 @@ N2 .. DashSnapshotDto
 note "Dashboard -> POST /events -> Api: CreateEventRequestDto\nexists on both sides with no code dependency.\nThe contract is\ncontracts/schemas/rest/CreateEventRequest.v1.json" as N3
 DashCreateEventRequestDto .. N3
 N3 .. ApiCreateEventRequestDto
+
+note "Dashboard -> POST /events/{eventId}/zones -> Api: CreateZoneRequestDto\nfindes på begge sider uden kodeafhængighed.\nKontrakten er contracts/schemas/rest/CreateZoneRequest.v1.json.\nSvaret (201) er Zone i contracts/schemas/shared/common.v1.json" as N5
+DashCreateZoneRequestDto .. N5
+N5 .. ApiCreateZoneRequestDto
+
+note "Boundary: mindst 3 hjørner, og kanterne må ikke krydse hinanden.\nContains(punkt): på kanten tæller som inde.\nContains(område): alle hjørner inde og ingen kant krydser ud.\nEvent.AddZone: zonen skal ligge i Perimeter, navnet er unikt\nuden forskel på store og små bogstaver, og zoner må overlappe." as N6
+CBoundary .. N6
 
 note "Api -> GET /events/active -> ingestion-server: the Api's EventDto\nis read as Java's EventDto record. No code dependency.\nThe contract is Event in contracts/schemas/shared/common.v1.json" as N4
 ApiEventDto .. N4

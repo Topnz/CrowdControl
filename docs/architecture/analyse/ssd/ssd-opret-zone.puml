@@ -1,0 +1,49 @@
+@startuml ssd-opret-zone
+!include ../../styles/astah-style.iuml
+title SSD: Opret zone (ID-25, UC4 Administrér zone)
+
+actor "Arrangør" as A
+participant ":CrowdControl" as S
+
+note over A, S
+  Forudsætning: eventet er oprettet (ID-13).
+  Login (ID-30) er ikke lavet endnu.
+end note
+
+A -> S : visZoner(eventId)
+alt eventet findes
+    S --> A : eventets navn, område og zoner (kort og liste)
+else eventet findes ikke
+    S --> A : "Eventet findes ikke"
+end
+
+loop for hver zone arrangøren vil oprette
+    A -> S : startTegning()
+    loop for hvert hjørne
+        A -> S : tilføjHjørne(position)
+    end
+    A -> S : afslutTegning()
+    alt mindst 3 hjørner
+        S --> A : "Zone med N hjørner tegnet"
+    else færre end 3 hjørner
+        S --> A : "En zone skal have mindst 3 hjørner."
+    end
+
+    A -> S : gemZone(navn)
+    alt zonen er gyldig
+        S --> A : zonen vises på kortet og i listen,\n"Zonen "navn" er oprettet."
+    else navnet er optaget (uden forskel på store og små bogstaver)
+        S --> A : "Der findes allerede en zone med det navn."
+    else zonen ligger ikke inden for eventets område,\neller dens kanter krydser hinanden
+        S --> A : "Zonen skal ligge inden for eventets område,\nog dens kanter må ikke krydse hinanden. Tegn den igen."
+    else eventet er slettet i mellemtiden
+        S --> A : "Eventet findes ikke"
+    end
+end
+
+note right of S
+  Zoner må overlappe hinanden.
+  En zone må gå helt ud til eventets kant.
+end note
+
+@enduml

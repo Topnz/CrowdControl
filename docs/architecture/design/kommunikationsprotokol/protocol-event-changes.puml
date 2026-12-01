@@ -23,8 +23,8 @@ group Planned: publish the new event (ID-23)
     MQ ->> Ing : 5.1: AMQP basic.deliver JSON EventCreated(...)
 end
 
-group Planned: edit/delete events (ID-33, ID-35) and zones (ID-25, ID-34, ID-36)
-    Dash -> Proc : 6: Edit or delete an event, or create, edit or delete a zone\n(endpoints not agreed yet)
+group Planned: edit/delete events (ID-33, ID-35) and zones (ID-34, ID-36)
+    Dash -> Proc : 6: Edit or delete an event, or edit or delete a zone\n(endpoints not agreed yet; opret zone: protocol-opret-zone.puml)
     alt event or zone changed
         Proc ->> MQ : 6.1: AMQP basic.publish("event-changes", "event.updated")\nJSON EventUpdated(eventId, name, startTime, endTime, sendIntervalSeconds, area, zones)
         MQ ->> Ing : 6.2: AMQP basic.deliver JSON EventUpdated(...)
