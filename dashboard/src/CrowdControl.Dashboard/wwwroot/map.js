@@ -1,6 +1,7 @@
 let map;
 let mapDotNetReference
 let heatLayer;
+let selectedMarker = null;
 
 window.initMap = function (dotnetReference) {
     mapDotNetReference = dotnetReference
@@ -79,10 +80,82 @@ window.polygonDrawing = (function () {
         map.on('mousemove', onMouseMove);
     }
 
+    function changePolygonDrawing(mapInstance, polygonPoints, dotNetRef) {
+        map = mapInstance;
+        dotNetReference = dotNetRef;
+
+        clearDrawing();
+
+        drawingLayer = L.featureGroup().addTo(map);
+
+        points = [];
+        markers = [];
+
+        polygonPoints.foreach(point => {
+            points.push({
+                latitude: point.latitude,
+                longitude: point.longitude
+            });
+
+            const marker = L.circleMarker(
+                [point.latitude, point.longitude],
+                {
+                    radius: 5,
+                    color: '#2563eb',
+                    fillColor: '#ffffff',
+                    fillOpacity: 1
+                }
+            );
+
+            marker.addTo(drawingLayer);
+            markers.push(marker);
+        });
+
+        const coordinates = polygonPoints.map(p => [
+            p.latitude,
+            p.longitude
+        ]);
+
+        L.polygon(coordinates, {
+            color: '#2563eb',
+            weight: 2,
+            fillColor: '#3b82f6',
+            fillOpacity: 0.2
+        }).addTo(drawingLayer);
+
+        isDrawing = true;
+
+        map.on('click', onMapClickMarker);
+        map.on('mousemove', onMouseMove);
+    }
+    
+
     function onMapClick(e) {
         if (!isDrawing) return;
 
         const point = e.latlng;
+        
+        if(selectedMarker !== null) {
+            const index = markers.indexOf(selectedMarker);
+
+            if (index !== -1) {
+                selectedMarker.setLatLng(point);
+                points[index] = {
+                    latitude: point.lat,
+                    longitude: point.lng
+                };
+            }
+
+            selectedMarker.setStyle({
+                color: '#2563eb',
+                fillColor: '#ffffff'
+            });
+
+            selectedMarker = null;
+
+            updatePolygon();
+            return;
+        }
 
         points.push({
             latitude: point.lat,
@@ -98,6 +171,27 @@ window.polygonDrawing = (function () {
         });
 
         marker.addTo(drawingLayer);
+
+        marker.on('click', function (e) {
+            L.DomEvent.stopPropagation(e);
+
+            // Deselect previously selected marker
+            if (selectedMarker) {
+                selectedMarker.setStyle({
+                    color: '#2563eb',
+                    fillColor: '#ffffff'
+                });
+            }
+
+            selectedMarker = marker;
+
+            // Highlight selected marker
+            marker.setStyle({
+                color: '#ef4444',
+                fillColor: '#ef4444'
+            });
+        });
+        
         markers.push(marker);
 
         updatePolygon();
@@ -203,10 +297,16 @@ window.polygonDrawing = (function () {
         if (drawingLayer) {
             drawingLayer.clearLayers();
         }
+
+        points = [];
+        markers = [];
+        polygon = null;
+        previewLine = null;
     }
 
     return {
         startDrawing,
+        changePolygonDrawing,
         finishDrawing,
         cancelDrawing
     };
@@ -219,6 +319,14 @@ window.startPolygonDrawing = function () {
         mapDotNetReference
     );
 };
+
+window.changePolygonDrawing = function (polygonPoints) {
+    window.polygondrawing.changePolygonDrawing(
+        map,
+        polygonPoints,
+        mapDotNetReference
+    )
+}
 
 window.finishPolygonDrawing = function () {
     return window.polygonDrawing.finishDrawing();

@@ -1,0 +1,162 @@
+@page "/edit-event/{eventId:Guid}"
+
+@using CrowdControl.Dashboard.Adapters
+@using CrowdControl.Dashboard.Core.Contracts;
+@using CrowdControl.Dashboard.Core.Ports
+@inject IJSRuntime JS
+@inject IEventFeed EventFeed
+@inject CrowdControl.Dashboard.Services.MapService MapService
+
+@inject NavigationManager Navigation
+@implements IAsyncDisposable
+
+<PageTitle>EditEvent</PageTitle>
+
+<input type="text" placeholder="navn på event" @bind="name"/>
+<input type="datetime-local" placeholder="et eller andet" @bind="startTime"/>
+<input type="datetime-local" placeholder="noget trejde" @bind="endTime"/>
+<input type="number" placeholder="noget trejde" @bind="sendInterval"/>
+
+<div id="map" style="height:400px; width:100%;"></div>
+
+<button @onclick="() => DrawZoneBtn()"> Draw zone</button>
+
+<button @onclick="() => ClearBtn()"> Clear </button>
+
+<button @onclick="() => SaveEventBtn()"> Save Event </button>
+
+@foreach(ZoneDto zone in Zones)
+{
+    <div> @zone.Name </div>
+}
+
+<input type="text" placeholder="navn på zone" @bind="zoneName"/>
+<input type="text" placeholder="capacitet på zone" @bind="zoneCapacity"/>
+
+<button @onclick="() => AddZoneBtn()"> Add zone </button>
+
+@code {
+    [Parameter]
+    public Guid eventId { get; set;}
+
+    private EventDto? eventa;
+
+    private string? zoneName;
+
+    private string? zoneCapacity;
+
+    private string? name;
+
+    private DateTimeOffset? startTime;
+
+    private DateTimeOffset? endTime;
+
+    private int? sendInterval;
+
+    private List<GeoPointDto>? area;
+
+    private List<GeoPointDto>? polygon;
+
+    public List<ZoneDto>? Zones;
+
+    private bool initialized;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await MapService.InitializeAsync();
+            MapService.PolygonCompleted += HandlePolygonCompleted;
+            await StartDrawing();
+
+            initialized = true;
+
+            eventa = await EventFeed.GetEvent(eventId);
+            setEventData();
+        }
+    }
+
+    private void setEventData()
+    {
+        name = eventa.Name;
+        startTime = eventa.StartTime;
+        endTime = eventa.EndTime;
+        sendInterval = eventa.SendIntervalSeconds;
+        polygon = eventa.Area;
+        Zones = eventa.Zones;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (initialized)
+        {
+            await MapService.DisposeAsync();
+            MapService.PolygonCompleted -= HandlePolygonCompleted;
+        }
+    }
+
+    private async Task DrawZoneBtn()
+    {
+        await FinishDrawing();
+        if(name == null || sendInterval == null || sendInterval < 1 || startTime == null || endTime == null || polygon == null)
+        {
+            Console.WriteLine(name);
+            Console.WriteLine(sendInterval);
+            Console.WriteLine(startTime);
+            Console.WriteLine(endTime);
+            Console.WriteLine(polygon);
+            Console.WriteLine("Cannot create event");
+            return;
+        }
+    }
+
+    private async Task ClearBtn()
+    {
+        await CancelDrawing();
+    }
+
+    private async Task SaveEventBtn()
+    {
+        EditEventRequestDto newEvent = new EditEventRequestDto()
+        {
+            Id=eventId,
+            Name=name,
+            StartTime=startTime.Value,
+            EndTime=endTime.Value,
+            SendIntervalSeconds=sendInterval.Value,
+            Area=area,
+            Zones=Zones
+        };
+
+        EventFeed.EditEvent(newEvent,new CancellationToken());
+
+        Navigation.NavigateTo("/");
+    }
+
+    private async Task AddZoneBtn()
+    {
+        Zones.Add(new ZoneDto{ZoneId=Guid.NewGuid(),Name=zoneName,Area=polygon});
+        polygon = null;
+    }
+    private async Task StartDrawing()
+    {
+        await MapService.StartPolygonDrawingAsync();
+    }
+
+    private async Task FinishDrawing()
+    {
+        await MapService.FinishPolygonDrawingAsync();
+    }
+
+    private async Task CancelDrawing()
+    {
+        await MapService.CancelPolygonDrawingAsync();
+    }
+
+    private void HandlePolygonCompleted(List<GeoPointDto> polygon)
+    {
+        this.polygon = polygon;
+
+        InvokeAsync(StateHasChanged);
+    }
+}

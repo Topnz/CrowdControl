@@ -68,6 +68,23 @@ public class EventsController(EventService eventService) : ControllerBase
         }
     }
 
+    [HttpGet("{id}")]
+    public async Task<ActionResult<EventDto>> GetEvent(Guid id, CancellationToken ct)
+    {
+        try
+        {
+            Event getEvent = await eventService.GetEventAsync(id,ct);
+
+            return Ok(getEvent.ToDto());
+        }
+        catch (ArgumentException exception)
+        {
+            ModelStateDictionary errors = new ModelStateDictionary();
+            errors.AddModelError(exception.ParamName ?? string.Empty, MessageWithoutParameterName(exception));
+            return ValidationProblem(errors);
+        }
+    }
+
     // ArgumentException.Message ends with " (Parameter 'endTime')" (and for
     // ArgumentOutOfRangeException also "Actual value was …"). The parameter is already the key
     // in "errors", so only the text before it is kept.

@@ -29,11 +29,23 @@ public class EventFeed : IEventFeed
     }
     public async void EditEvent(EditEventRequestDto editEventRequestDto, CancellationToken cancellationToken = default)
     {
-        Console.WriteLine("Got new event");
+        Console.WriteLine("Editing event");
         var response = await _httpClient.PutAsJsonAsync(
             _api.Resolve($"/events/{editEventRequestDto.Id}"),
             editEventRequestDto,
             cancellationToken
         );
+    }
+
+    public async Task<EventDto?> GetEvent(Guid id, CancellationToken cancellationToken = default)
+    {
+        Console.WriteLine("Getting event");
+
+        var response = await _httpClient.GetFromJsonAsync<EventDto>(
+            _api.Resolve($"/events/{id}"),
+            cancellationToken
+        );
+
+        return response;
     }
 }

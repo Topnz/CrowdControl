@@ -36,7 +36,7 @@ public class EventService(IEventRepository eventRepository)
             throw new ArgumentException("End time must be in the future", nameof(endTime));
         }
 
-        if (await eventRepository.GetEventAsync(id) == null)
+        if (await GetEventAsync(id, ct) == null)
         {
             throw new ArgumentException("Event does not exist");
         }
@@ -47,6 +47,20 @@ public class EventService(IEventRepository eventRepository)
         await eventRepository.SaveAsync(newEvent, ct);
         
         return newEvent;
+    }
+
+    public async Task<Event> GetEventAsync(Guid id, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        if (await eventRepository.GetEventAsync(id) == null)
+        {
+            return null;
+        }
+        else
+        {
+            return await eventRepository.GetEventAsync(id);   
+        }
     }
     
     public Task<IReadOnlyList<Event>> GetActiveAsync(CancellationToken ct)
