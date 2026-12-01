@@ -1,4 +1,6 @@
 using CrowdControl.Application.ManageEvent;
+using CrowdControl.Application.RecordHistory;
+using CrowdControl.Infrastructure.Persistence.Database;
 using CrowdControl.Infrastructure.Persistence.InMemory;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -10,28 +12,28 @@ public static class PersistenceServiceCollectionExtensions
 {
     /// <summary>
     /// Registers MainDbContext (used for migrations) and the repositories chosen by the setting
-    /// "Persistence:Mode": "InMemory" (default) or "Database".
+    /// "Persistence:Mode": "Database" (default, main-db) or "InMemory".
     /// </summary>
     public static IServiceCollection AddPersistence(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("MainDb")
-            ?? throw new InvalidOperationException("Connection string 'MainDb' mangler.");
+        // docker's main-db by default (appsettings.json); a hosted database such as Neon when
+        // ConnectionStrings:MainDb is set in user secrets or as an environment variable
+        var connectionString = MainDbConnectionString.Normalize(configuration.GetConnectionString("MainDb")
+            ?? throw new InvalidOperationException("Connection string 'MainDb' mangler."));
 
         services.AddDbContext<MainDbContext>(options => options
             .UseNpgsql(connectionString)
             .UseSnakeCaseNamingConvention());
 
-        string mode = configuration["Persistence:Mode"] ?? "InMemory";
+        string mode = configuration["Persistence:Mode"] ?? "Database";
         switch (mode)
         {
             case "InMemory":
                 AddInMemoryRepositories(services);
                 break;
             case "Database":
-                // EF Core repositories are registered here once they exist, e.g.:
-                // services.AddScoped<IEventRepository, EfEventRepository>();
-                throw new InvalidOperationException(
-                    "Persistence:Mode 'Database' has no EF Core repositories yet. Use 'InMemory'.");
+                AddDatabaseRepositories(services);
+                break;
             default:
                 throw new InvalidOperationException(
                     $"Unknown Persistence:Mode '{mode}'. Use 'InMemory' or 'Database'.");
@@ -40,9 +42,17 @@ public static class PersistenceServiceCollectionExtensions
         return services;
     }
 
+    // Scoped like MainDbContext: one DbContext per request or per HistoryRecorder tick
+    private static void AddDatabaseRepositories(IServiceCollection services)
+    {
+        services.AddScoped<IEventRepository, EfEventRepository>();
+        services.AddScoped<IHistoryRepository, EfHistoryRepository>();
+    }
+
     // Kept in memory for the lifetime of the Api, so data is lost on restart
     private static void AddInMemoryRepositories(IServiceCollection services)
     {
         services.AddSingleton<IEventRepository, InMemoryEventRepository>();
+        services.AddSingleton<IHistoryRepository, InMemoryHistoryRepository>();
     }
 }
