@@ -16,6 +16,8 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 >
 > **In this sprint, not started (decided 2026-12-01):** publish `EventCreated` to ingestion (ID-23), so ingestion knows new events without a restart (§9.2).
 >
+> **ID-39: events are now deleted completely 24 months after they ended (PR #42, 2026-12-01).** This replaces the earlier team decision to keep events forever (§9.4), so tell the team: past events disappear from the history list (ID-37) after 24 months. Not tried against a real main-db yet. To try it, insert an event with SQL whose `end_time` is more than 24 months ago (`POST /events` rejects an end time in the past), add a zone and a history entry, restart the Api, and check that the event, its zones and history are gone and the log says `Slettede 1 events …`.
+>
 > **ID-25 (create zones) is merged (PR #37, 2026-12-01).** Left: try it against the real Api (Docker, requests 9–15 in `Events.http`, then `/events/{eventId}/zones` with `Dashboard – lokal`). The follow-ups for Edit Event (ID-33) after the merge with main are in §9.3 ("After the merge with Edit Event"); tell whoever owns `EditEvent.razor`.
 >
 > **Follow-ups from ID-13 (create event, PR #33):** three team decisions. Details in §9.2.
@@ -28,7 +30,7 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 > - Dashboard (9.1): a status message instead of a crash when the Api is down.
 > - Central package management (`Directory.Packages.props`, see §9).
 >
-> Machine state: the .NET 10 SDK, Docker Desktop and `gh` (logged in as iMannys) are installed. Docker's `bin` folder may be missing from the PATH of an older terminal; restart the terminal or IDE. The Windows service `postgresql-x64-18` is stopped and set to Manual; since main-db moved to port 5434 it no longer conflicts, so it can be started again if needed.
+> Machine state (Windows machine): the .NET 10 SDK, Docker Desktop and `gh` (logged in as iMannys) are installed. Docker's `bin` folder may be missing from the PATH of an older terminal; restart the terminal or IDE. The Windows service `postgresql-x64-18` is stopped and set to Manual; since main-db moved to port 5434 it no longer conflicts, so it can be started again if needed.
 
 ---
 
