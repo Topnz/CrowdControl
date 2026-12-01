@@ -38,6 +38,18 @@ public class MapService : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Draws the event's area and zones and zooms the map to the area (showEvent in map.js).
+    /// Call it again after a zone is created to redraw the zones.
+    /// </summary>
+    public async Task ShowEventAsync(EventDto eventToShow)
+    {
+        if (_mapInitialized)
+        {
+            await _js.InvokeVoidAsync("showEvent", eventToShow.Area, eventToShow.Zones);
+        }
+    }
+
     public async void AddHeatmapFeed()
     {
         _feed.SnapshotReceived += RenderAsync;

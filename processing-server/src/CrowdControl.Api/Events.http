@@ -1,4 +1,5 @@
-# Manual tests of POST /events and GET /events/active (ID-13).
+# Manual tests of POST /events, GET /events/active (ID-13), GET /events/{eventId} and
+# POST /events/{eventId}/zones (ID-25).
 # Start "Api – lokal" first, then run each request with the green arrow (Rider) or
 # "Send Request" (VS Code with the REST Client extension).
 # The valid events end in December 2026; move the dates forward if they have passed, because
@@ -138,3 +139,96 @@ Content-Type: application/json
 ### 8. Active events -> 200 with the events from 1 and 7 (empty again after an Api restart)
 GET {{baseUrl}}/events/active
 Accept: application/json
+
+# ---------------------------------------------------------------------------------------------
+# Zones (ID-25) and GET /events/{eventId}.
+# Run request 1 first and paste the eventId from its response here (Rider and VS Code use
+# different syntax for passing values between requests, so it is copied by hand):
+@eventId = 00000000-0000-0000-0000-000000000000
+
+### 9. One event with its zones -> 200 (or 404 with the placeholder ID above)
+GET {{baseUrl}}/events/{{eventId}}
+Accept: application/json
+
+### 10. Zone inside the event from request 1 -> 201, Location: /events/{eventId}/zones/{zoneId}
+POST {{baseUrl}}/events/{{eventId}}/zones
+Content-Type: application/json
+
+{
+  "name": "Orange Scene",
+  "area": [
+    { "latitude": 55.6160, "longitude": 12.0720 },
+    { "latitude": 55.6180, "longitude": 12.0720 },
+    { "latitude": 55.6180, "longitude": 12.0760 },
+    { "latitude": 55.6160, "longitude": 12.0760 }
+  ]
+}
+
+### 11. Same name in other letters -> 400, key "name" (names are unique ignoring case)
+POST {{baseUrl}}/events/{{eventId}}/zones
+Content-Type: application/json
+
+{
+  "name": "orange scene",
+  "area": [
+    { "latitude": 55.6160, "longitude": 12.0800 },
+    { "latitude": 55.6180, "longitude": 12.0800 },
+    { "latitude": 55.6180, "longitude": 12.0840 }
+  ]
+}
+
+### 12. Zone sticking out of the event (latitude 55.6250 is north of it) -> 400, key "area"
+POST {{baseUrl}}/events/{{eventId}}/zones
+Content-Type: application/json
+
+{
+  "name": "Parkering",
+  "area": [
+    { "latitude": 55.6190, "longitude": 12.0720 },
+    { "latitude": 55.6250, "longitude": 12.0720 },
+    { "latitude": 55.6250, "longitude": 12.0760 }
+  ]
+}
+
+### 13. The whole event area as a zone -> 201 (touching the edge counts as inside)
+POST {{baseUrl}}/events/{{eventId}}/zones
+Content-Type: application/json
+
+{
+  "name": "Hele pladsen",
+  "area": [
+    { "latitude": 55.6150, "longitude": 12.0700 },
+    { "latitude": 55.6200, "longitude": 12.0700 },
+    { "latitude": 55.6200, "longitude": 12.0850 },
+    { "latitude": 55.6150, "longitude": 12.0850 }
+  ]
+}
+
+### 14. Unknown event -> 404 (ProblemDetails, title "Event not found")
+POST {{baseUrl}}/events/3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90/zones
+Content-Type: application/json
+
+{
+  "name": "Orange Scene",
+  "area": [
+    { "latitude": 55.6160, "longitude": 12.0720 },
+    { "latitude": 55.6180, "longitude": 12.0720 },
+    { "latitude": 55.6180, "longitude": 12.0760 }
+  ]
+}
+
+### 15. Zone shaped like a bow tie (two edges cross) -> 400 with errors.area
+# The same four corners as "Hele pladsen", with the last two swapped. An event's area is
+# checked the same way (POST/PUT /events).
+POST {{baseUrl}}/events/{{eventId}}/zones
+Content-Type: application/json
+
+{
+  "name": "Sløjfe",
+  "area": [
+    { "latitude": 55.6150, "longitude": 12.0700 },
+    { "latitude": 55.6200, "longitude": 12.0700 },
+    { "latitude": 55.6150, "longitude": 12.0850 },
+    { "latitude": 55.6200, "longitude": 12.0850 }
+  ]
+}

@@ -49,6 +49,57 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/ActiveEvent'
+  /events/{eventId}:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      summary: Get one event with its zones
+      description: Used by the dashboard to show an event's area and zones, e.g. to draw new zones inside the area (ID-25). The Location header from POST /events points here.
+      operationId: getEvent
+      responses:
+        '200':
+          description: The event
+          content:
+            application/json:
+              schema:
+                $ref: '../schemas/shared/common.v1.json#/$defs/Event'
+        '404':
+          $ref: '#/components/responses/EventNotFound'
+  /events/{eventId}/zones:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    post:
+      summary: Create a zone in an event (ID-25)
+      description: Creates one zone per call. Zones may overlap each other. Capacity is not part of this version (ID-27).
+      operationId: createZone
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/rest/CreateZoneRequest.v1.json'
+      responses:
+        '201':
+          description: The zone created. It is also part of the event in GET /events/{eventId} and GET /events/active from now on.
+          headers:
+            Location:
+              description: The link to the new zone, /events/{eventId}/zones/{zoneId}. Editing and deleting it (ID-34, ID-36) will use this path.
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: '../schemas/shared/common.v1.json#/$defs/Zone'
+        '400':
+          description: "Name empty, fewer than 3 points, the zone does not lie inside the event's area (every corner inside and no edge crossing the area's edges), or the event already has a zone with that name (ignoring case)."
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                description: ProblemDetails
+        '404':
+          $ref: '#/components/responses/EventNotFound'
   /heatmap:
     get:
       summary: Get the current heatmap snapshot (called by the dashboard)
@@ -77,6 +128,23 @@ paths:
               schema:
                 $ref: '#/components/schemas/HeatmapHistory'
 components:
+  parameters:
+    EventId:
+      name: eventId
+      in: path
+      required: true
+      description: The event's ID (eventId in Event)
+      schema:
+        type: string
+        format: uuid
+  responses:
+    EventNotFound:
+      description: No event with that ID
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            description: ProblemDetails
   schemas:
     ActiveEvent:
       description: Kommende og aktive events inkl. zoner (samme form som EventCreated/EventUpdated).

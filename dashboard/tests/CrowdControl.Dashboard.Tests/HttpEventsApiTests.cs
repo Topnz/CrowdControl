@@ -1,0 +1,132 @@
+using System.Net;
+using System.Text;
+using CrowdControl.Dashboard.Adapters;
+using CrowdControl.Dashboard.Core.Contracts;
+using CrowdControl.Dashboard.Core.Ports;
+
+namespace CrowdControl.Dashboard.Tests;
+
+/// <summary>
+/// HttpEventsApi turns the Api's answers into DTOs or exceptions. The Api is replaced by a
+/// stub HttpMessageHandler that returns a fixed answer and remembers the request, so no server runs.
+/// </summary>
+public class HttpEventsApiTests
+{
+    private static readonly ApiAddress Api = new ApiAddress(new Uri("http://localhost:5262"));
+    private static readonly Guid EventId = new Guid("0193a5c4-7b2e-7c1a-9f00-000000000001");
+
+    [Fact]
+    public async Task GetEventAsync_200_ReturnsTheEvent()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.OK,
+            "{\"eventId\":\"0193a5c4-7b2e-7c1a-9f00-000000000001\",\"name\":\"Roskilde\",\"startTime\":\"2026-12-01T10:00:00Z\","
+            + "\"endTime\":\"2026-12-03T22:00:00Z\",\"sendIntervalSeconds\":10,\"area\":[],\"zones\":[]}");
+
+        EventDto result = await CreateApi(handler).GetEventAsync(EventId);
+
+        Assert.Equal("Roskilde", result.Name);
+        Assert.Equal(HttpMethod.Get, handler.Request!.Method);
+        Assert.Equal($"http://localhost:5262/events/{EventId}", handler.Request.RequestUri!.ToString());
+    }
+
+    [Fact]
+    public async Task GetEventAsync_404_ThrowsEventNotFound()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.NotFound,
+            "{\"title\":\"Event not found\",\"status\":404}", "application/problem+json");
+
+        EventNotFoundException exception = await Assert.ThrowsAsync<EventNotFoundException>(
+            () => CreateApi(handler).GetEventAsync(EventId));
+
+        Assert.Equal(EventId, exception.EventId);
+    }
+
+    [Fact]
+    public async Task CreateZoneAsync_201_ReturnsTheZoneAndSendsCamelCase()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.Created,
+            "{\"zoneId\":\"0193a5c4-7b2e-7c1a-9f00-000000000002\",\"name\":\"Orange Scene\",\"area\":[]}");
+
+        ZoneDto zone = await CreateApi(handler).CreateZoneAsync(EventId, Request());
+
+        Assert.Equal("Orange Scene", zone.Name);
+        Assert.Equal(HttpMethod.Post, handler.Request!.Method);
+        Assert.Equal($"http://localhost:5262/events/{EventId}/zones", handler.Request.RequestUri!.ToString());
+        Assert.Contains("\"name\":\"Orange Scene\"", handler.RequestBody);
+        Assert.Contains("\"latitude\":", handler.RequestBody);
+    }
+
+    // The Api mixes "Name"/"Area[1].Latitude" (DTO attributes) and "name"/"area" (domain); the
+    // adapter gives them a lower-case first letter in every part and merges the messages
+    [Fact]
+    public async Task CreateZoneAsync_400_ThrowsValidationWithNormalizedKeys()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.BadRequest,
+            "{\"title\":\"One or more validation errors occurred.\",\"status\":400,\"errors\":{"
+            + "\"Name\":[\"The Name field is required.\"],"
+            + "\"name\":[\"The event already has a zone named \\\"X\\\"\"],"
+            + "\"Area[1].Latitude\":[\"Out of range\"],"
+            + "\"area\":[\"The zone must lie inside the event's area\"]}}",
+            "application/problem+json");
+
+        ApiValidationException exception = await Assert.ThrowsAsync<ApiValidationException>(
+            () => CreateApi(handler).CreateZoneAsync(EventId, Request()));
+
+        Assert.Equal(2, exception.For("name").Count);
+        Assert.Equal(["The zone must lie inside the event's area"], exception.For("area"));
+        Assert.Equal(["Out of range"], exception.For("area[1].latitude"));
+        Assert.Empty(exception.For("Name"));
+    }
+
+    [Fact]
+    public async Task CreateZoneAsync_404_ThrowsEventNotFound()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.NotFound, "{}", "application/problem+json");
+
+        await Assert.ThrowsAsync<EventNotFoundException>(() => CreateApi(handler).CreateZoneAsync(EventId, Request()));
+    }
+
+    [Fact]
+    public async Task CreateZoneAsync_500_ThrowsHttpRequestException()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.InternalServerError, "");
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => CreateApi(handler).CreateZoneAsync(EventId, Request()));
+    }
+
+    private static HttpEventsApi CreateApi(StubHandler handler)
+    {
+        return new HttpEventsApi(Api, new HttpClient(handler));
+    }
+
+    private static CreateZoneRequestDto Request()
+    {
+        return new CreateZoneRequestDto
+        {
+            Name = "Orange Scene",
+            Area =
+            [
+                new GeoPointDto { Latitude = 55.616, Longitude = 12.072 },
+                new GeoPointDto { Latitude = 55.618, Longitude = 12.072 },
+                new GeoPointDto { Latitude = 55.618, Longitude = 12.076 }
+            ]
+        };
+    }
+
+    private sealed class StubHandler(HttpStatusCode status, string body, string mediaType = "application/json") : HttpMessageHandler
+    {
+        public HttpRequestMessage? Request { get; private set; }
+        public string RequestBody { get; private set; } = "";
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Request = request;
+            if (request.Content != null)
+            {
+                RequestBody = await request.Content.ReadAsStringAsync(cancellationToken);
+            }
+
+            return new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, mediaType) };
+        }
+    }
+}

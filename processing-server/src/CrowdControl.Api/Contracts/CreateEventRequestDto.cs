@@ -18,5 +18,4 @@ public class CreateEventRequestDto
     public required int SendIntervalSeconds { get; set; }
     [Required, MinLength(3)] 
     public required List<GeoPointDto> Area { get; set; }
-    public required List<ZoneDto> Zones { get; set; }
 }

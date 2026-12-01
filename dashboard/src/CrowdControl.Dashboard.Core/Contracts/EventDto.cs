@@ -1,4 +1,9 @@
 namespace CrowdControl.Dashboard.Core.Contracts;
+
+/// <summary>
+/// An event with its area and zones, as the Api returns it (GET /events/{eventId}). Written by
+/// hand against Event in contracts/schemas/shared/common.v1.json. The times are UTC.
+/// </summary>
 public class EventDto
 {
     public required Guid EventId { get; init; }

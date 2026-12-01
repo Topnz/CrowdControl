@@ -16,8 +16,9 @@ public static class EventMapping
             Area = source.Perimeter.GeoPoints
                 .Select(geoPoint => geoPoint.ToDto())
                 .ToList(),
-            // TODO (ID-25): Implement zones
-            Zones = []
+            Zones = source.Zones
+                .Select(zone => zone.ToDto())
+                .ToList()
         };
         
         return eventDto;

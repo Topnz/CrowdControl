@@ -1,0 +1,248 @@
+@page "/events/{EventId:guid}/zones"
+
+@* Zones of one event (ID-25). Temporary page: the mockup puts the zones in the Create/Edit Event
+   window (CLAUDE.md §1.4), but Edit Event is ID-33. When it is built, this content moves there as
+   a component. Shows the event's area and zones, lets the user draw a new zone, name it and save
+   it with IEventsApi. Capacity (ID-27), edit (ID-34) and delete (ID-36) come later.
+   With fake data: /events/0193a5c4-7b2e-7c1a-9f00-000000000001/zones?feed=fake *@
+
+@using CrowdControl.Dashboard.Core.Contracts
+@using CrowdControl.Dashboard.Core.Ports
+@using CrowdControl.Dashboard.Services
+@inject IEventsApi EventsApi
+@inject MapService MapService
+@inject NavigationManager Navigation
+@implements IAsyncDisposable
+
+<PageTitle>Zoner</PageTitle>
+
+<h3>Zoner – @(currentEvent?.Name ?? "henter event …")</h3>
+
+@if (loadError != null)
+{
+    <p>@loadError</p>
+}
+
+<div id="map" style="height:400px; width:100%;"></div>
+
+@foreach (string message in areaErrors)
+{
+    <p style="color:#f44335">@message</p>
+}
+
+<button @onclick="StartDrawingAsync" disabled="@(currentEvent == null || drawing || saving)">Tegn zone</button>
+<button @onclick="FinishDrawingAsync" disabled="@(!drawing)">Færdig</button>
+<button @onclick="CancelDrawingAsync" disabled="@((!drawing && drawnArea == null) || saving)">Annullér</button>
+
+@if (drawing)
+{
+    <p>Klik zonens hjørner på kortet, og tryk "Færdig". @hint</p>
+}
+else if (drawnArea != null)
+{
+    <p>Zone med @drawnArea.Count hjørner tegnet. Giv den et navn, og gem den.</p>
+
+    <label>
+        Navn
+        <input type="text" @bind="zoneName" @bind:event="oninput" disabled="@saving" />
+    </label>
+    @foreach (string message in nameErrors)
+    {
+        <p style="color:#f44335">@message</p>
+    }
+
+    <button @onclick="SaveZoneAsync" disabled="@(string.IsNullOrWhiteSpace(zoneName) || saving)">
+        @(saving ? "Gemmer …" : "Gem zone")
+    </button>
+}
+
+@foreach (string message in otherErrors)
+{
+    <p style="color:#f44335">@message</p>
+}
+
+@if (statusMessage != null)
+{
+    <p>@statusMessage</p>
+}
+
+@if (currentEvent != null)
+{
+    <h4>Zoner i eventet</h4>
+    @if (currentEvent.Zones.Count == 0)
+    {
+        <p>Eventet har ingen zoner endnu.</p>
+    }
+    else
+    {
+        <table>
+            <thead>
+                <tr><th>Navn</th></tr>
+            </thead>
+            <tbody>
+                @foreach (ZoneDto zone in currentEvent.Zones)
+                {
+                    <tr><td>@zone.Name</td></tr>
+                }
+            </tbody>
+        </table>
+    }
+}
+
+@code {
+    [Parameter]
+    public Guid EventId { get; set; }
+
+    private EventDto? currentEvent;
+    private List<GeoPointDto>? drawnArea;
+    private string zoneName = "";
+    private bool drawing;
+    private bool saving;
+    private bool initialized;
+    private string? hint;
+    private string? loadError;
+    private string? statusMessage;
+    private IReadOnlyList<string> nameErrors = [];
+    private IReadOnlyList<string> areaErrors = [];
+    private IReadOnlyList<string> otherErrors = [];
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        // The map needs the <div id="map">, so it is created after the first render
+        await MapService.InitializeAsync();
+        MapService.PolygonCompleted += HandlePolygonCompleted;
+        initialized = true;
+
+        try
+        {
+            currentEvent = await EventsApi.GetEventAsync(EventId);
+        }
+        catch (EventNotFoundException)
+        {
+            Navigation.NavigateTo("/events/not-found");
+            return;
+        }
+        catch (HttpRequestException)
+        {
+            loadError = "Eventet kunne ikke hentes. Kører Api'et?";
+            StateHasChanged();
+            return;
+        }
+
+        await MapService.ShowEventAsync(currentEvent);
+        StateHasChanged();
+    }
+
+    private async Task StartDrawingAsync()
+    {
+        ClearMessages();
+        drawnArea = null;
+        drawing = true;
+        await MapService.StartPolygonDrawingAsync();
+    }
+
+    // map.js only finishes with at least 3 corners; the callback (HandlePolygonCompleted) has run
+    // when this returns, so "still drawing" means there were too few corners
+    private async Task FinishDrawingAsync()
+    {
+        await MapService.FinishPolygonDrawingAsync();
+        if (drawing)
+        {
+            hint = "En zone skal have mindst 3 hjørner.";
+        }
+    }
+
+    private async Task CancelDrawingAsync()
+    {
+        ClearMessages();
+        drawing = false;
+        drawnArea = null;
+        await MapService.CancelPolygonDrawingAsync();
+    }
+
+    private void HandlePolygonCompleted(List<GeoPointDto> area)
+    {
+        drawnArea = area;
+        drawing = false;
+        hint = null;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async Task SaveZoneAsync()
+    {
+        if (currentEvent == null || drawnArea == null || string.IsNullOrWhiteSpace(zoneName))
+        {
+            return;
+        }
+
+        ClearMessages();
+        saving = true;
+        try
+        {
+            ZoneDto createdZone = await EventsApi.CreateZoneAsync(EventId,
+                new CreateZoneRequestDto { Name = zoneName.Trim(), Area = drawnArea });
+
+            // The returned zone is the server's version, so the event is not fetched again
+            currentEvent.Zones.Add(createdZone);
+            await MapService.CancelPolygonDrawingAsync();
+            await MapService.ShowEventAsync(currentEvent);
+
+            statusMessage = $"Zonen \"{createdZone.Name}\" er oprettet.";
+            drawnArea = null;
+            zoneName = "";
+        }
+        catch (ApiValidationException exception)
+        {
+            // The drawing and the name are kept, so only the field with the error has to change
+            nameErrors = Translate(exception.For("name"), "Der findes allerede en zone med det navn.");
+            areaErrors = Translate(exception.For("area"), "Zonen skal ligge inden for eventets område, og dens kanter må ikke krydse hinanden. Tegn den igen.");
+            otherErrors = exception.Errors
+                .Where(error => error.Key != "name" && error.Key != "area")
+                .SelectMany(error => error.Value)
+                .ToList();
+        }
+        catch (EventNotFoundException)
+        {
+            Navigation.NavigateTo("/events/not-found");
+        }
+        catch (HttpRequestException)
+        {
+            statusMessage = "Zonen kunne ikke gemmes. Prøv igen.";
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    // The Api's messages are English (CLAUDE.md §9.3, decision 7), but users read Danish. The page
+    // already prevents an empty name and fewer than 3 corners, so "name" in practice means the name
+    // is taken and "area" that the zone is outside the event or its edges cross. Other keys keep the Api's text.
+    private static IReadOnlyList<string> Translate(IReadOnlyList<string> messages, string danishMessage)
+    {
+        return messages.Count == 0 ? [] : [danishMessage];
+    }
+
+    private void ClearMessages()
+    {
+        hint = null;
+        statusMessage = null;
+        nameErrors = [];
+        areaErrors = [];
+        otherErrors = [];
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (initialized)
+        {
+            MapService.PolygonCompleted -= HandlePolygonCompleted;
+            await MapService.DisposeAsync();
+        }
+    }
+}
