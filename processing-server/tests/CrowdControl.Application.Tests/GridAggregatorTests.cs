@@ -54,6 +54,37 @@ public class GridAggregatorTests
         Assert.Equal(0, zone.Count);
     }
 
+    // Zones may overlap (ID-25, decision 3), so a participant in the overlap counts in both
+    [Fact]
+    public void Add_PositionWhereTwoZonesOverlap_CountsInBothZones()
+    {
+        DateTime start = new DateTime(2026, 7, 1, 10, 0, 0, DateTimeKind.Utc);
+        Event testEvent = new Event("Test-event", start, start.AddHours(12), 10, Rectangle(0, 0.01, 0, 0.01));
+        testEvent.AddZone(new Zone(Guid.NewGuid(), "Foran scenen", Rectangle(0, 0.005, 0, 0.005)));
+        testEvent.AddZone(new Zone(Guid.NewGuid(), "Hele pladsen", Rectangle(0, 0.008, 0, 0.008)));
+        GridAggregator aggregator = new GridAggregator(testEvent);
+
+        aggregator.Add(0.002, 0.002);
+        aggregator.Add(0.007, 0.007);
+
+        HeatmapSnapshot snapshot = aggregator.GetSnapshot();
+        Assert.Equal(1, snapshot.Zones.Single(zone => zone.Name == "Foran scenen").Count);
+        Assert.Equal(2, snapshot.Zones.Single(zone => zone.Name == "Hele pladsen").Count);
+    }
+
+    // A position exactly on a zone's edge counts as inside (Boundary.Contains, ID-25 decision 2)
+    [Fact]
+    public void Add_PositionOnTheZonesEdge_CountsInZone()
+    {
+        GridAggregator aggregator = new GridAggregator(CreateTestEvent());
+
+        aggregator.Add(0.005, 0.0025);
+
+        HeatmapSnapshot snapshot = aggregator.GetSnapshot();
+        ZoneCount zone = Assert.Single(snapshot.Zones);
+        Assert.Equal(1, zone.Count);
+    }
+
     [Fact]
     public void Reset_ClearsCellsAndZoneCounts()
     {

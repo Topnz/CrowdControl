@@ -27,18 +27,15 @@ public class EventContractTests
     static EventContractTests()
     {
         // CreateEventRequest refers to ../shared/common.v1.json, which is resolved through the
-        // registry by its $id, so common.v1.json is registered first.
-        JsonSchema common = JsonSchema.FromText(File.ReadAllText(Path.Combine(ContractsFolder, "common.v1.json")));
-        SchemaRegistry.Global.Register(common);
+        // registry by its $id, so common.v1.json is registered first (once, see ContractSchemas).
+        ContractSchemas.EnsureCommonRegistered();
 
         RequestSchema = JsonSchema.FromText(File.ReadAllText(Path.Combine(ContractsFolder, "CreateEventRequest.v1.json")));
-        EventSchema = JsonSchema.FromText(
-            """{ "$ref": "https://crowdcontrol.dk/schemas/shared/common.v1.json#/$defs/Event" }""");
+        EventSchema = ContractSchemas.Common("Event");
 
         // POST /events/{eventId}/zones (ID-25): the request and the 201 response (Zone)
         ZoneRequestSchema = JsonSchema.FromText(File.ReadAllText(Path.Combine(ContractsFolder, "CreateZoneRequest.v1.json")));
-        ZoneSchema = JsonSchema.FromText(
-            """{ "$ref": "https://crowdcontrol.dk/schemas/shared/common.v1.json#/$defs/Zone" }""");
+        ZoneSchema = ContractSchemas.Common("Zone");
     }
 
     [Fact]

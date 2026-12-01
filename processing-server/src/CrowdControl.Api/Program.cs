@@ -70,8 +70,9 @@ builder.Services.AddSingleton<LatestHeatmap>();
 builder.Services.AddHostedService<HeatmapBroadcaster>();
 builder.Services.AddSingleton<IReceivePositionUseCase, ReceivePositionService>();
 builder.Services.AddScoped<EventService>();
-// Offline runs without RabbitMQ (fake messaging comes later)
-if (!builder.Environment.IsEnvironment("Offline"))
+// Offline runs without RabbitMQ (fake messaging comes later). So do the integration tests
+// (environment "Testing", WebApplicationFactory), which also skip main-db below.
+if (!builder.Environment.IsEnvironment("Offline") && !builder.Environment.IsEnvironment("Testing"))
     builder.Services.AddRabbitMqMessaging(builder.Configuration);
 
 var app = builder.Build();
@@ -91,3 +92,8 @@ app.MapHub<HeatmapHub>("/hubs/heatmap");
 StartupLinks.PrintOnStarted(app);
 
 app.Run();
+
+// Lets the integration tests start the Api with WebApplicationFactory<Program>
+public partial class Program
+{
+}
