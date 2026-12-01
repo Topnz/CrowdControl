@@ -10,17 +10,22 @@ not by CI. The automatic tests below it are listed in the traceability table at 
 | Acceptance criteria | AC1: the organizer can create one or more zones for an event. AC2: each zone can get a name. AC3: the zones are drawn inside the event's area on the map. |
 | Decisions tested | §9.3 in `CLAUDE.md`: 2 (inside = corners inside and no edge crossing out; the edge counts as inside), 3 (zones may overlap), 4 (unique names ignoring case), 10 (edges must not cross) |
 | Diagrams | `analyse/ssd/ssd-opret-zone.puml`, `design/sekvensdiagrammer/sd-opret-zone.puml`, `design/kommunikationsprotokol/protocol-opret-zone.puml`, `design/c4/c4-processing-opret-zone.drawio` |
-| Out of scope | Zone counts on the live overview (ID-26), capacity (ID-27), editing and deleting zones (ID-34, ID-36), storing zones in main-db (EF Core, §9.2) |
+| Out of scope | Zone counts on the live overview (ID-26), capacity (ID-27), editing and deleting zones (ID-34, ID-36) |
 
 ## 1. Setup
 
 1. Docker Desktop is running. Start `Infrastructure (docker compose)` and check with
-   `docker compose ps` that main-db shows `0.0.0.0:5434->5432`.
+   `docker compose ps` that main-db shows `0.0.0.0:5434->5432`. Preferably use the local
+   main-db, so the test events do not end up in the team's Neon database: the Api logs
+   `main-db: localhost:5434/maindb` at startup. If it logs a `neon.tech` host, the
+   `ConnectionStrings:MainDb` user secret points to Neon (README, "Hosted main-db (Neon)").
 2. Start `Api – lokal` (Rider, `processing-server/`). The Api listens on `http://localhost:5262`.
 3. Start `Dashboard – lokal` (Rider, `dashboard/`). The dashboard runs on `http://localhost:5111`.
 4. Create the test event with request **1** in `processing-server/src/CrowdControl.Api/Events.http`
    ("Roskilde Festival", a rectangle). If its end time has passed, move the dates forward.
-   Copy `eventId` from the response into `@eventId` at request 9.
+   Copy `eventId` from the response into `@eventId` at request 9. If the event already exists
+   from an earlier run, the Api answers 400 ("An event with this name and start time already
+   exists"); then take its `eventId` from request 8 (`GET /events/active`).
 5. For TC-07, also create the L-shaped event below (same file, a new request, or any HTTP client)
    and note its `eventId`:
 
@@ -46,8 +51,9 @@ not by CI. The automatic tests below it are listed in the traceability table at 
 6. Open `http://localhost:5111/events/{eventId}/zones` with the rectangle's ID. The page has no
    link in the menu yet; it moves into Edit Event with ID-33.
 
-The Api keeps events in memory (`Persistence:Mode = InMemory`), so everything is lost when the
-Api restarts. Repeat steps 4–5 after a restart.
+The Api stores events and zones in main-db (`Persistence:Mode = Database`, the default). With
+`Seed:DemoData` an empty main-db also gets demo events; they do not affect these tests. To start
+again from an empty database, run `docker compose down -v` and repeat the setup.
 
 ## 2. Test cases
 
@@ -70,7 +76,7 @@ Text in quotes is the exact Danish text the page shows.
 | TC-12 Unknown event | Open `http://localhost:5111/events/3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90/zones`. | The page "Eventet findes ikke" with "Eventet er måske blevet slettet, eller linket er forkert." and a link "Tilbage til forsiden". | – | |
 | TC-13 Api down when loading | Stop the Api. Reload the zone page. | "Eventet kunne ikke hentes. Kører Api'et?" The page does not crash. | – | |
 | TC-14 Api down when saving | Start the Api and repeat setup steps 4 and 6. Draw a zone. Stop the Api. Click "Gem zone". | "Zonen kunne ikke gemmes. Prøv igen." The drawn zone is kept. | – | |
-| TC-15 Known limitation: memory only | Start the Api again and open the page with the old `eventId`. | "Eventet findes ikke": events and zones are lost on restart until the EF Core repositories exist (§9.2). This is expected today, not a fault. | – | |
+| TC-15 Zones survive an Api restart | Start the Api again and open the page with the same `eventId`. | The event and all its zones are shown, with the same names; they are stored in main-db. | AC1 | |
 | TC-16 Ingestion-server sees the zones | With the Api running and zones created, run request **8** (`GET /events/active`) in `Events.http`. | The event has its zones in `zones` with `zoneId`, `name` and `area`. Ingestion-server reads this list at its own startup. | – | |
 
 Tested by: ______________________ Date: ____________ Commit: ____________

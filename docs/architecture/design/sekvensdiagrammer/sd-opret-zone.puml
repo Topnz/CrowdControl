@@ -12,7 +12,7 @@ end box
 box "Processing-server (ASP.NET Core)" #FFFFFF
     participant "EventsController" as Ctrl
     participant "EventService" as Svc
-    participant "InMemoryEventRepository\n(IEventRepository)" as Repo
+    participant "EfEventRepository\n(IEventRepository)" as Repo
     participant ":Event" as Ev
     participant "Boundary" as B
     participant "Zone" as Z

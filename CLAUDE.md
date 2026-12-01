@@ -16,7 +16,7 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 >
 > **In this sprint, not started (decided 2026-12-01):** publish `EventCreated` to ingestion (ID-23), so ingestion knows new events without a restart (§9.2).
 >
-> **ID-25 (create zones) is merged (PR #37, 2026-12-01).** Left: try it against the real Api (Docker, requests 9–15 in `Events.http`, then `/events/{eventId}/zones` with `Dashboard – lokal`). The follow-ups for Edit Event (ID-33) after the merge with main are in §9.3 ("After the merge with Edit Event"); tell whoever owns `EditEvent.razor`.
+> **ID-25 (create zones) is merged (PR #37, 2026-12-01)**, and its diagrams and tests are on the branch `docs/ID-25-diagrams-tests` (§9.3, "Diagrams and tests"). Left: run the written system test `docs/architecture/test/system-test-id25.md` against the real Api and fill in the results. The follow-ups for Edit Event (ID-33) after the merge with main are in §9.3 ("After the merge with Edit Event"); tell whoever owns `EditEvent.razor`.
 >
 > **Follow-ups from ID-13 (create event, PR #33):** three team decisions. Details in §9.2.
 >
@@ -800,6 +800,18 @@ The roadmap is the team doc "Køreplan: ID-25 Opret zoner" (<https://claude.ai/a
 - Main sent zones inside `POST`/`PUT /events` (`required Zones` in the request DTOs). That broke the build and the contract, and the Api never read them, so the field was removed. Zones are created with `POST /events/{eventId}/zones` (decision 1): `EditEvent.razor`'s "Add zone" only adds to a local list and saves nothing. It can use `IEventsApi.CreateZoneAsync`, or the content of `EventZones.razor` can move into Edit Event as a component.
 - `EditEvent.razor` never assigns `area`, so "Save Event" sends `Area = null` and gets a 400. It also uses `IEventFeed` (`async void`), so errors are lost; `IEventsApi.GetEventAsync` returns the same event with 404 handling.
 - `map.js` `changePolygonDrawing` is not called yet and has three bugs: `polygonPoints.foreach` (should be `forEach`), `window.polygondrawing` (should be `polygonDrawing`) and `onMapClickMarker`, which does not exist.
+
+**Diagrams and tests (2026-12-01, branch `docs/ID-25-diagrams-tests`).**
+- **Diagrams (Danish, §10):**
+  - new: `ssd/ssd-opret-zone.puml`, `sekvensdiagrammer/sd-opret-zone.puml`, `kommunikationsprotokol/protocol-opret-zone.puml` and `c4/c4-processing-opret-zone.drawio`;
+  - updated: C2, both C3s, `c4-processing-aggregering.drawio` (`PolygonHelper` removed) and `klassediagram-system.puml`.
+  - C1 is unchanged.
+  - The C3/C4 of processing-server show `EfEventRepository` as the default repository. The history classes from §9.4 are not in the C3/C4 or the class diagram yet.
+- **Integration tests:** `ZoneEndpointTests` calls the real Api over HTTP with `WebApplicationFactory<Program>` (`ApiFactory`).
+  - The environment `Testing` skips RabbitMQ and the main-db migration/seeding (`Program.cs`).
+  - `ApiFactory` sets `Persistence:Mode = InMemory`, so the tests need no database.
+  - `ContractSchemas` registers `common.v1.json` once for all contract tests.
+- **System test:** `docs/architecture/test/system-test-id25.md` is a written specification with 16 cases and traceability to the automatic tests. It is run by hand and has not been run yet.
 
 ### 9.4 EF Core mapping of the GR diagram (2026-12-01)
 

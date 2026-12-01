@@ -291,6 +291,13 @@ package "processing-server (C#)" {
 
   package "CrowdControl.Infrastructure.Persistence" as cpers {
     class MainDbContext
+    class EfEventRepository {
+      - db : MainDbContext
+      + SaveAsync(eventToSave : Event, ct) : Task
+      + UpdateAsync(eventToUpdate : Event, ct) : Task
+      + GetEventAsync(id : Guid) : Task<Event?>
+      + GetActiveAsync(now : DateTime, ct) : Task<IReadOnlyList<Event>>
+    }
     class InMemoryEventRepository {
       - _events : ConcurrentDictionary<Guid, Event>
       + SaveAsync(eventToSave : Event, ct) : Task
@@ -599,6 +606,8 @@ EventService ..> CEvent : <<create>>
 EventService ..> CZone : <<create>>
 EventService ..> CEventNotFound : <<throws>>
 InMemoryEventRepository ..|> IEventRepository
+EfEventRepository ..|> IEventRepository
+EfEventRepository --> MainDbContext : db
 EventsController --> EventService
 EventsController ..> ApiCreateEventRequestDto
 EventsController ..> ApiEditEventRequestDto
