@@ -9,25 +9,29 @@ namespace CrowdControl.Infrastructure.Persistence.Database;
 /// <summary>Stores events in main-db (Persistence:Mode = Database).</summary>
 public sealed class EfEventRepository(MainDbContext db) : IEventRepository
 {
-    /// <summary>
-    /// A new event (no ID yet) gets its ID here and is inserted. An event that already has an ID
-    /// (EventService.EditAsync) updates the stored event.
-    /// </summary>
+    /// <summary>Inserts a new event and assigns its ID. Fails for an event that already has an ID.</summary>
     public async Task SaveAsync(Event eventToSave, CancellationToken ct)
     {
-        if (eventToSave.Id == Guid.Empty)
-        {
-            eventToSave.AssignId(Guid.CreateVersion7());
-            db.Events.Add(eventToSave.ToRecord());
-        }
-        else
-        {
-            EventRecord record = await WithChildren(db.Events)
-                .SingleOrDefaultAsync(e => e.Id == eventToSave.Id, ct)
-                ?? throw new ArgumentException("Event not found", nameof(eventToSave));
-            record.CopyFrom(eventToSave);
-        }
+        eventToSave.AssignId(Guid.CreateVersion7());
+        db.Events.Add(eventToSave.ToRecord());
+        await SaveChangesAsync(ct);
+    }
 
+    /// <summary>
+    /// Copies an already saved event onto the stored rows (EventService.EditAsync and AddZoneAsync).
+    /// Zones are added or updated, never deleted (see EventRecordMapping.CopyFrom).
+    /// </summary>
+    public async Task UpdateAsync(Event eventToUpdate, CancellationToken ct)
+    {
+        EventRecord record = await WithChildren(db.Events)
+            .SingleOrDefaultAsync(e => e.Id == eventToUpdate.Id, ct)
+            ?? throw new InvalidOperationException($"Event {eventToUpdate.Id} has not been saved.");
+        record.CopyFrom(eventToUpdate);
+        await SaveChangesAsync(ct);
+    }
+
+    private async Task SaveChangesAsync(CancellationToken ct)
+    {
         try
         {
             await db.SaveChangesAsync(ct);

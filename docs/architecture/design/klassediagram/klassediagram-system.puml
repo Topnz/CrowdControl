@@ -64,6 +64,13 @@ package "ingestion-server (Java)" {
     interface RateLimiter {
       + allow(sessionId : SessionId) : boolean
     }
+    interface SyncActiveEventsUseCase {
+      + sync() : int
+    }
+    class SyncActiveEventsService
+    interface ActiveEventSource {
+      + fetchActiveEvents() : List<Event>
+    }
     class OutsideActiveEventException
     class RateLimitExceededException
   }
@@ -101,6 +108,31 @@ package "ingestion-server (Java)" {
     class MessagingConfig
   }
 
+  package "adapter-processing-client" as jproc {
+    class ProcessingActiveEventSource {
+      - restClient : RestClient
+      + fetchActiveEvents() : List<Event>
+    }
+    class EventMapper <<static>> {
+      + {static} toDomain(dto : EventDto) : Event
+    }
+    class "EventDto" as JEventDto <<record>> {
+      eventId : UUID
+      name : String
+      startTime : Instant
+      endTime : Instant
+      sendIntervalSeconds : int
+    }
+    class "ZoneDto" as JZoneDto <<record>> {
+      zoneId : UUID
+      name : String
+    }
+    class "GeoPointDto" as JGeoPointDto <<record>> {
+      latitude : double
+      longitude : double
+    }
+  }
+
   package "adapter-in-memory" as jmem {
     class InMemoryActiveEventRepository {
       - activeEvents : Map<UUID, Event>
@@ -110,12 +142,16 @@ package "ingestion-server (Java)" {
       - minInterval : Duration
     }
     class LoggingPositionPublisher
+    class EmptyActiveEventSource
     class DemoEventSeeder
   }
 
   package "bootstrap" as jboot {
     class IngestionServerApplication
     class UseCaseConfig
+    class ActiveEventSync {
+      + run(args : ApplicationArguments) : void
+    }
     class MobileAppLinks
     class LocalLinkPrinter
     class CloudflareTunnel
@@ -125,18 +161,20 @@ package "ingestion-server (Java)" {
 package "processing-server (C#)" {
   package "CrowdControl.Domain" as cdomain {
     class "GeoPoint" as CGeoPoint {
-      + Latitude : double
-      + Longitude : double
+      + Latitude : double {-90..90}
+      + Longitude : double {-180..180}
     }
     class "Boundary" as CBoundary {
-      + AddGeoPoint(point : GeoPoint) : void
-      + AddGeoPoints(points : IEnumerable<GeoPoint>) : void
+      + Boundary(points : IEnumerable<GeoPoint>)
     }
     class "Event" as CEvent {
+      + Id : Guid
       + Name : string
       + StartTime : DateTime
       + EndTime : DateTime
       + SendInterval : int
+      + Event(name, startTime, endTime, sendInterval, perimeter)
+      + AssignId(id : Guid) : void
       + AddZone(zone : Zone) : bool
     }
     class "Zone" as CZone {
@@ -165,7 +203,17 @@ package "processing-server (C#)" {
     interface IReceivePositionUseCase {
       + HandleAsync(position : PositionReceived, ct : CancellationToken) : Task
     }
-    class "ReceivePositionService" as CReceive
+    class "ReceivePositionService" as CReceive {
+      + {static} MaxAccuracyMeters : double = 50
+    }
+    class EventService {
+      + CreateAsync(name, startTime, endTime, sendInterval, geoPoints, ct) : Task<Event>
+      + GetActiveAsync(ct : CancellationToken) : Task<IReadOnlyList<Event>>
+    }
+    interface IEventRepository {
+      + SaveAsync(eventToSave : Event, ct : CancellationToken) : Task
+      + GetActiveAsync(now : DateTime, ct : CancellationToken) : Task<IReadOnlyList<Event>>
+    }
     class PositionReceived <<record>> {
       SessionId : Guid
       EventId : Guid
@@ -181,6 +229,8 @@ package "processing-server (C#)" {
       - _minLon : double
       - _cellSizeLat : double
       - _cellSizeLon : double
+      + GridAggregator(monitoredEvent : Event, cellSizeLat, cellSizeLon)
+      + GridAggregator(eventName : string, cellSizeLat, cellSizeLon)
       + Add(latitude : double, longitude : double) : void
       + GetSnapshot() : HeatmapSnapshot
       + Reset() : void
@@ -227,6 +277,9 @@ package "processing-server (C#)" {
 
   package "CrowdControl.Infrastructure.Persistence" as cpers {
     class MainDbContext
+    class InMemoryEventRepository {
+      - _events : ConcurrentDictionary<Guid, Event>
+    }
     class PersistenceServiceCollectionExtensions <<static>> {
       + {static} AddPersistence(...) : IServiceCollection
     }
@@ -235,6 +288,38 @@ package "processing-server (C#)" {
   package "CrowdControl.Api" as capi {
     class HeatmapController {
       + GetSnapshot() : ActionResult<HeatmapSnapshotDto>
+    }
+    class EventsController {
+      + CreateEvent(request : CreateEventRequestDto, ct) : Task<ActionResult<EventDto>>
+      + GetActiveEvents(ct : CancellationToken) : Task<ActionResult<List<EventDto>>>
+    }
+    class "CreateEventRequestDto" as ApiCreateEventRequestDto {
+      + Name : string
+      + StartTime : DateTimeOffset
+      + EndTime : DateTimeOffset
+      + SendIntervalSeconds : int
+    }
+    class "EventDto" as ApiEventDto {
+      + EventId : Guid
+      + Name : string
+      + StartTime : DateTime
+      + EndTime : DateTime
+      + SendIntervalSeconds : int
+    }
+    class "ZoneDto" as ApiZoneDto {
+      + ZoneId : Guid
+      + Name : string
+    }
+    class "GeoPointDto" as ApiGeoPointDto {
+      + Latitude : double
+      + Longitude : double
+    }
+    class EventMapping <<static>> {
+      + {static} ToDto(source : Event) : EventDto
+    }
+    class GeoPointMapping <<static>> {
+      + {static} ToDomain(dto : GeoPointDto) : GeoPoint
+      + {static} ToDto(geoPoint : GeoPoint) : GeoPointDto
     }
     class HeatmapHub
     class HeatmapBroadcaster
@@ -273,6 +358,19 @@ package "dashboard (C#)" {
       + StartAsync(ct : CancellationToken) : Task
       + DisposeAsync() : ValueTask
     }
+    interface ICreateEventFeed {
+      + CreateEvent(request : CreateEventRequestDto, ct : CancellationToken) : void
+    }
+    class "CreateEventRequestDto" as DashCreateEventRequestDto {
+      + Name : string
+      + StartTime : DateTimeOffset
+      + EndTime : DateTimeOffset
+      + SendIntervalSeconds : int
+    }
+    class "GeoPointDto" as DashGeoPointDto {
+      + Latitude : double
+      + Longitude : double
+    }
     class "HeatmapSnapshotDto" as DashSnapshotDto {
       + EventName : string
       + Timestamp : DateTime
@@ -310,15 +408,26 @@ package "dashboard (C#)" {
     class ServiceCollectionExtensions <<static>> {
       + {static} AddHeatmapFeed(api : ApiAddress, useFake : Func<IServiceProvider, bool>) : IServiceCollection
     }
+    class CreateEventFeed {
+      - _api : ApiAddress
+      - _httpClient : HttpClient
+      + CreateEvent(request : CreateEventRequestDto, ct : CancellationToken) : void
+    }
   }
 
   package "CrowdControl.Dashboard" as dui {
     class MapService {
       - _mapInitialized : bool
+      + PolygonCompleted : event Action<List<GeoPointDto>>
       + InitializeAsync() : Task
       + DisposeAsync() : ValueTask
+      + StartPolygonDrawingAsync() : Task
+      + FinishPolygonDrawingAsync() : Task
+      + CancelPolygonDrawingAsync() : Task
+      + OnPolygonCompleted(coordinates : List<GeoPointDto>) : Task
     }
     class Home <<razor>>
+    class CreateEvent <<razor>>
   }
 }
 
@@ -347,12 +456,25 @@ InMemoryActiveEventRepository ..|> ActiveEventRepository
 InMemoryRateLimiter ..|> RateLimiter
 DemoEventSeeder --> ActiveEventRepository
 UseCaseConfig ..> ReceivePositionService : <<create>>
+SyncActiveEventsService ..|> SyncActiveEventsUseCase
+SyncActiveEventsService --> ActiveEventSource
+SyncActiveEventsService --> ActiveEventRepository
+ProcessingActiveEventSource ..|> ActiveEventSource
+ProcessingActiveEventSource ..> EventMapper
+EmptyActiveEventSource ..|> ActiveEventSource
+EventMapper ..> JEventDto
+EventMapper ..> JEvent : <<create>>
+JEventDto *-- "3..*" JGeoPointDto : area
+JEventDto *-- "0..*" JZoneDto : zones
+JZoneDto *-- "3..*" JGeoPointDto : area
+UseCaseConfig ..> SyncActiveEventsService : <<create>>
+ActiveEventSync --> SyncActiveEventsUseCase
 LocalLinkPrinter --> MobileAppLinks
 CloudflareTunnel --> MobileAppLinks
 
 ' --- C#: domain
 CBoundary "1" o-- "3..*" CGeoPoint
-CEvent "1" *-- "1" CBoundary : Perimiter
+CEvent "1" *-- "1" CBoundary : Perimeter
 CEvent "1" *-- "0..*" CZone : Zones
 CZone "1" *-- "1" CBoundary : Boundary
 CPosition --> "1" CGeoPoint
@@ -382,6 +504,18 @@ ApiSnapshotDto *-- "0..*" ApiCellDto : Cells
 ApiSnapshotDto *-- "0..*" ApiZoneCountDto : Zones
 LatestHeatmap --> "0..1" ApiSnapshotDto : Snapshot
 HeatmapController --> LatestHeatmap
+EventService --> IEventRepository
+EventService ..> CEvent : <<create>>
+InMemoryEventRepository ..|> IEventRepository
+EventsController --> EventService
+EventsController ..> ApiCreateEventRequestDto
+EventsController ..> EventMapping : ToDto()
+EventsController ..> GeoPointMapping : ToDomain()
+EventMapping ..> ApiEventDto : <<create>>
+ApiCreateEventRequestDto *-- "3..*" ApiGeoPointDto : Area
+ApiEventDto *-- "3..*" ApiGeoPointDto : Area
+ApiEventDto *-- "0..*" ApiZoneDto : Zones
+ApiZoneDto *-- "3..*" ApiGeoPointDto : Area
 
 ' --- C#: dashboard (Core <- Adapters <- Dashboard)
 DashSnapshotDto *-- "0..*" DashCellDto : Cells
@@ -394,6 +528,12 @@ ServiceCollectionExtensions ..> SignalRHeatmapFeed : <<create>>
 ServiceCollectionExtensions ..> FakeHeatmapFeed : <<create>>
 Home --> MapService
 MapService --> IHeatmapFeed
+DashCreateEventRequestDto *-- "3..*" DashGeoPointDto : Area
+ICreateEventFeed ..> DashCreateEventRequestDto
+CreateEventFeed ..|> ICreateEventFeed
+CreateEventFeed --> ApiAddress
+CreateEvent --> MapService
+CreateEvent --> ICreateEventFeed
 
 note "Java -> RabbitMQ -> C#: PosData serialiseres til JSON\nog læses som PositionReceived (samme felter).\nIngen kodeafhængighed - kontrakten er\ncontracts/schemas/rabbitMQ/PositionReceived.v1.json" as N1
 PosData .. N1
@@ -402,5 +542,13 @@ N1 .. PositionReceived
 note "Api -> SignalR/REST -> dashboard: the two sets of DTOs\nare separate copies with no code dependency.\nThe contract is\ncontracts/schemas/signalr/HeatmapSnapshot.v1.json" as N2
 ApiSnapshotDto .. N2
 N2 .. DashSnapshotDto
+
+note "Dashboard -> POST /events -> Api: CreateEventRequestDto\nexists on both sides with no code dependency.\nThe contract is\ncontracts/schemas/rest/CreateEventRequest.v1.json" as N3
+DashCreateEventRequestDto .. N3
+N3 .. ApiCreateEventRequestDto
+
+note "Api -> GET /events/active -> ingestion-server: the Api's EventDto\nis read as Java's EventDto record. No code dependency.\nThe contract is Event in contracts/schemas/shared/common.v1.json" as N4
+ApiEventDto .. N4
+N4 .. JEventDto
 
 @enduml

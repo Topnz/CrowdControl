@@ -1,6 +1,8 @@
 let map;
 let mapDotNetReference
 let heatLayer;
+let eventLayer;
+let selectedMarker = null;
 
 window.initMap = function (dotnetReference) {
     mapDotNetReference = dotnetReference
@@ -15,6 +17,8 @@ window.initMap = function (dotnetReference) {
         attribution: '&copy; OpenStreetMap contributors'
     }).addTo(map);
 
+    // Added before the heatmap, so the event's area and zones lie under the heatmap's dots
+    eventLayer = L.layerGroup().addTo(map);
     heatLayer = L.layerGroup().addTo(map);
 };
 
@@ -23,7 +27,41 @@ window.disposeMap = function () {
         map.remove();
         map = null;
         heatLayer = null;
+        eventLayer = null;
     }
+};
+
+// Draws an event's area (grey outline) and its zones (blue, with the name) and zooms the map to
+// the area. Called again after a zone is created, so the layer is cleared first. Both are
+// non-interactive, so a click on them reaches the map, where polygonDrawing listens while a
+// zone is being drawn. area and zones are GeoPointDto lists and ZoneDtos (camelCase).
+window.showEvent = function (area, zones) {
+    if (!map || !eventLayer) return;
+    eventLayer.clearLayers();
+
+    const toLatLngs = points => points.map(point => [point.latitude, point.longitude]);
+
+    const areaPolygon = L.polygon(toLatLngs(area), {
+        interactive: false,
+        color: '#737373',
+        weight: 2,
+        dashArray: '6 4',
+        fillColor: '#737373',
+        fillOpacity: 0.05
+    }).addTo(eventLayer);
+
+    for (const zone of zones) {
+        L.polygon(toLatLngs(zone.area), {
+            interactive: false,
+            color: '#1a73e8',
+            weight: 2,
+            fillColor: '#1a73e8',
+            fillOpacity: 0.15
+        }).bindTooltip(zone.name, { permanent: true, direction: 'center' })
+          .addTo(eventLayer);
+    }
+
+    map.fitBounds(areaPolygon.getBounds(), { padding: [20, 20] });
 };
 
 // Draws a HeatmapSnapshotDto: one dot per grid cell in the middle of the cell, coloured by count
@@ -79,10 +117,82 @@ window.polygonDrawing = (function () {
         map.on('mousemove', onMouseMove);
     }
 
+    function changePolygonDrawing(mapInstance, polygonPoints, dotNetRef) {
+        map = mapInstance;
+        dotNetReference = dotNetRef;
+
+        clearDrawing();
+
+        drawingLayer = L.featureGroup().addTo(map);
+
+        points = [];
+        markers = [];
+
+        polygonPoints.foreach(point => {
+            points.push({
+                latitude: point.latitude,
+                longitude: point.longitude
+            });
+
+            const marker = L.circleMarker(
+                [point.latitude, point.longitude],
+                {
+                    radius: 5,
+                    color: '#2563eb',
+                    fillColor: '#ffffff',
+                    fillOpacity: 1
+                }
+            );
+
+            marker.addTo(drawingLayer);
+            markers.push(marker);
+        });
+
+        const coordinates = polygonPoints.map(p => [
+            p.latitude,
+            p.longitude
+        ]);
+
+        L.polygon(coordinates, {
+            color: '#2563eb',
+            weight: 2,
+            fillColor: '#3b82f6',
+            fillOpacity: 0.2
+        }).addTo(drawingLayer);
+
+        isDrawing = true;
+
+        map.on('click', onMapClickMarker);
+        map.on('mousemove', onMouseMove);
+    }
+    
+
     function onMapClick(e) {
         if (!isDrawing) return;
 
         const point = e.latlng;
+        
+        if(selectedMarker !== null) {
+            const index = markers.indexOf(selectedMarker);
+
+            if (index !== -1) {
+                selectedMarker.setLatLng(point);
+                points[index] = {
+                    latitude: point.lat,
+                    longitude: point.lng
+                };
+            }
+
+            selectedMarker.setStyle({
+                color: '#2563eb',
+                fillColor: '#ffffff'
+            });
+
+            selectedMarker = null;
+
+            updatePolygon();
+            return;
+        }
 
         points.push({
             latitude: point.lat,
@@ -98,6 +208,27 @@ window.polygonDrawing = (function () {
         });
 
         marker.addTo(drawingLayer);
+
+        marker.on('click', function (e) {
+            L.DomEvent.stopPropagation(e);
+
+            // Deselect previously selected marker
+            if (selectedMarker) {
+                selectedMarker.setStyle({
+                    color: '#2563eb',
+                    fillColor: '#ffffff'
+                });
+            }
+
+            selectedMarker = marker;
+
+            // Highlight selected marker
+            marker.setStyle({
+                color: '#ef4444',
+                fillColor: '#ef4444'
+            });
+        });
+        
         markers.push(marker);
 
         updatePolygon();
@@ -157,18 +288,9 @@ window.polygonDrawing = (function () {
         map.off('click', onMapClick);
         map.off('mousemove', onMouseMove);
 
-        // Close polygon
+        // The corners in the order they were clicked. The first corner is not repeated at the end:
+        // Polygon in contracts/schemas/shared/common.v1.json is closed automatically.
         const coordinates = [...points];
-
-        const first = coordinates[0];
-        const last = coordinates[coordinates.length - 1];
-
-        if (
-            first.latitude !== last.latitude ||
-            first.longitude !== last.longitude
-        ) {
-            coordinates.push({ ...first });
-        }
 
         // Send coordinates to C#
         await dotNetReference.invokeMethodAsync(
@@ -203,10 +325,16 @@ window.polygonDrawing = (function () {
         if (drawingLayer) {
             drawingLayer.clearLayers();
         }
+
+        points = [];
+        markers = [];
+        polygon = null;
+        previewLine = null;
     }
 
     return {
         startDrawing,
+        changePolygonDrawing,
         finishDrawing,
         cancelDrawing
     };
@@ -219,6 +347,14 @@ window.startPolygonDrawing = function () {
         mapDotNetReference
     );
 };
+
+window.changePolygonDrawing = function (polygonPoints) {
+    window.polygondrawing.changePolygonDrawing(
+        map,
+        polygonPoints,
+        mapDotNetReference
+    )
+}
 
 window.finishPolygonDrawing = function () {
     return window.polygonDrawing.finishDrawing();

@@ -16,7 +16,7 @@ public class EventRecordMappingTests
     {
         Event original = CreateEvent(Square(0));
         original.AssignId(Guid.NewGuid());
-        Zone zone = new Zone { Name = "Scene A", Capacity = 500, Boundary = Square(0.001) };
+        Zone zone = new Zone(Guid.NewGuid(), "Scene A", ZoneSquare(), 500);
         original.AddZone(zone);
 
         Event restored = original.ToRecord().ToDomain();
@@ -80,7 +80,7 @@ public class EventRecordMappingTests
     {
         Event source = CreateEvent(Square(0));
         source.AssignId(Guid.NewGuid());
-        source.AddZone(new Zone { Name = "Scene A", Boundary = Square(0.001) });
+        source.AddZone(new Zone(Guid.NewGuid(), "Scene A", ZoneSquare()));
         EventRecord record = source.ToRecord();
 
         Event edited = CreateEvent(Square(0));
@@ -99,6 +99,15 @@ public class EventRecordMappingTests
         new GeoPoint { Latitude = 55 + offset, Longitude = 12.01 + offset },
         new GeoPoint { Latitude = 55.01 + offset, Longitude = 12.01 + offset },
         new GeoPoint { Latitude = 55.01 + offset, Longitude = 12 + offset }
+    ]);
+
+    // Inside Square(0), since Event.AddZone rejects a zone outside the event's area
+    private static Boundary ZoneSquare() => new Boundary(
+    [
+        new GeoPoint { Latitude = 55.002, Longitude = 12.002 },
+        new GeoPoint { Latitude = 55.002, Longitude = 12.005 },
+        new GeoPoint { Latitude = 55.005, Longitude = 12.005 },
+        new GeoPoint { Latitude = 55.005, Longitude = 12.002 }
     ]);
 
     private static Boundary Triangle() => new Boundary(

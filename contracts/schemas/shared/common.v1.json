@@ -16,7 +16,7 @@
     },
     "Polygon": {
       "type": "array",
-      "description": "Hjørnerne i et område i den rækkefølge, de er tegnet. Polygonen lukkes automatisk, så første hjørne gentages ikke til sidst.",
+      "description": "Hjørnerne i et område i den rækkefølge, de er tegnet. Polygonen lukkes automatisk, så første hjørne gentages ikke til sidst. The edges must not cross each other (no bow tie); the Api answers 400 with the key \"area\" otherwise.",
       "items": { "$ref": "#/$defs/GeoPoint" },
       "minItems": 3
     },

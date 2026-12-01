@@ -26,8 +26,9 @@ note right of Ing : Gælder alle HTTP-kald
 
 Ing -> Proc : 9: HTTP GET /events/active
 Proc --> Ing : 10: HTTP 200 JSON List<Event(eventId, name, startTime, endTime,\nsendIntervalSeconds, area, zones)>
+note right of Ing : 9–10 at startup
 Proc ->> MQ : 11: AMQP basic.publish("event-changes", "event.<type>") JSON Event / EventDeleted(eventId)
 MQ ->> Ing : 11.1: AMQP basic.deliver(deliveryTag) JSON Event / EventDeleted(eventId)
-note over Ing, Proc : 9–11.1 er planlagt (ID-35)
+note over Ing, Proc : 11–11.1 are planned (ID-23). The dashboard's POST /events is in protocol-event-changes.
 
 @enduml

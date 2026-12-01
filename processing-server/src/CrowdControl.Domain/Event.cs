@@ -14,6 +14,38 @@ public class Event
     public Event(string name, DateTime startTime, DateTime endTime,
         int sendInterval, Boundary perimeter)
     {
+        Validate(name, startTime, endTime, sendInterval, perimeter);
+        Name = name;
+        StartTime = startTime;
+        EndTime = endTime;
+        SendInterval = sendInterval;
+        Perimeter = perimeter;
+    }
+
+    /// <summary>
+    /// Changes the event's name, time span, send interval and area (ID-33). The ID and the zones
+    /// are kept. The same rules as the constructor apply, and nothing is changed if one fails.
+    /// </summary>
+    public void Update(string name, DateTime startTime, DateTime endTime,
+        int sendInterval, Boundary perimeter)
+    {
+        Validate(name, startTime, endTime, sendInterval, perimeter);
+        // The zones must stay inside the event's area (ID-25). "area" is the field's name in the
+        // JSON, so the 400 points at the right field.
+        if (_zones.Any(zone => !perimeter.Contains(zone.Boundary)))
+        {
+            throw new ArgumentException("The new area must contain all of the event's zones", "area");
+        }
+        Name = name;
+        StartTime = startTime;
+        EndTime = endTime;
+        SendInterval = sendInterval;
+        Perimeter = perimeter;
+    }
+
+    private static void Validate(string name, DateTime startTime, DateTime endTime,
+        int sendInterval, Boundary perimeter)
+    {
         if (string.IsNullOrWhiteSpace(name))
         {
             throw new ArgumentException("Event name must not be empty", nameof(name));
@@ -27,13 +59,8 @@ public class Event
             throw new ArgumentException("Send interval must be greater than 0", nameof(sendInterval));
         }
         ArgumentNullException.ThrowIfNull(perimeter);
-        Name = name;
-        StartTime = startTime;
-        EndTime = endTime;
-        SendInterval = sendInterval;
-        Perimeter = perimeter;
     }
-    
+
     public void AssignId(Guid id)
     {
         if (Id != Guid.Empty)
@@ -43,19 +70,27 @@ public class Event
         Id = id;
     }
     
-    public bool AddZone(Zone zone)
+    /// <summary>
+    /// Adds a zone to the event (ID-25). The zone must lie inside the event's area (touching the
+    /// edge is allowed), and its name must be unique within the event, ignoring case. Zones may
+    /// overlap each other. Throws <see cref="ArgumentException"/> with ParamName "area" or "name",
+    /// the fields' names in the JSON, so the 400 points at the right field.
+    /// </summary>
+    public void AddZone(Zone zone)
     {
-        // TODO (ID-25): check that the zone lies inside the perimeter and does not overlap other zones
-        if (true)
+        ArgumentNullException.ThrowIfNull(zone);
+
+        if (!Perimeter.Contains(zone.Boundary))
         {
-            _zones.Add(zone);
-            return true;
+            throw new ArgumentException("The zone must lie inside the event's area", "area");
         }
-        else
+        // The snapshot identifies zones by name (ZoneCount.Name), so two zones with the same name
+        // could not be told apart on the dashboard
+        if (_zones.Any(existing => string.Equals(existing.Name, zone.Name, StringComparison.OrdinalIgnoreCase)))
         {
-            return false;
+            throw new ArgumentException($"The event already has a zone named \"{zone.Name}\"", "name");
         }
+
+        _zones.Add(zone);
     }
-
-
 }

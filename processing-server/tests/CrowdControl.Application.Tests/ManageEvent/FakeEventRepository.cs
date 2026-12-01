@@ -1,36 +1,38 @@
 using CrowdControl.Application.ManageEvent;
 using CrowdControl.Domain;
-using Xunit.Sdk;
 
 namespace CrowdControl.Application.Tests.ManageEvent;
 
 /// <summary>
 /// Test fake of IEventRepository. Application.Tests must not reference Persistence, so the
-/// in-memory repository from there is not used. Like the real repositories, it assigns the ID
-/// when an event is saved.
+/// in-memory repository from there is not used. It behaves like the real repositories:
+/// SaveAsync assigns the ID and only accepts new events, and UpdateAsync only accepts saved ones.
 /// </summary>
 internal sealed class FakeEventRepository : IEventRepository
 {
     public List<Event> Saved { get; } = [];
 
+    public int UpdateCount { get; private set; }
+
     public Task SaveAsync(Event eventToSave, CancellationToken ct)
     {
-        if (eventToSave.Id==Guid.Empty)
+        // Throws InvalidOperationException for an event that already has an ID, like the real ones
+        eventToSave.AssignId(Guid.NewGuid());
+        Saved.Add(eventToSave);
+        return Task.CompletedTask;
+    }
+
+    public Task UpdateAsync(Event eventToUpdate, CancellationToken ct)
+    {
+        int index = Saved.FindIndex(storedEvent => storedEvent.Id == eventToUpdate.Id);
+        if (index == -1)
         {
-            eventToSave.AssignId(Guid.NewGuid());
-            Saved.Add(eventToSave);
-            return Task.CompletedTask;
+            throw new InvalidOperationException($"Event {eventToUpdate.Id} has not been saved.");
         }
-        else
-        {
-            int index = Saved.FindIndex(e => e.Id == eventToSave.Id);
-            if(index == -1)
-            {
-                throw new ArgumentException("Event not found", nameof(eventToSave.Id));
-            }
-            Saved[index] = eventToSave;
-            return Task.CompletedTask;
-        }
+
+        Saved[index] = eventToUpdate;
+        UpdateCount++;
+        return Task.CompletedTask;
     }
 
     public Task<IReadOnlyList<Event>> GetActiveAsync(DateTime now, CancellationToken ct)
@@ -41,6 +43,6 @@ internal sealed class FakeEventRepository : IEventRepository
 
     public Task<Event?> GetEventAsync(Guid id)
     {
-        return Task.FromResult(Saved.FirstOrDefault(e => e.Id == id));
+        return Task.FromResult(Saved.FirstOrDefault(storedEvent => storedEvent.Id == id));
     }
 }

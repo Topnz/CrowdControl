@@ -90,6 +90,165 @@ public class EventTests
         Assert.Throws<InvalidOperationException>(() => newEvent.AssignId(Guid.NewGuid()));
     }
 
+    [Fact]
+    public void Update_ValidValues_ChangesDetailsAndKeepsIdAndZones()
+    {
+        Event existingEvent = new Event("Roskilde", Start, End, 10, Triangle());
+        Guid id = Guid.NewGuid();
+        existingEvent.AssignId(id);
+        Zone zone = new Zone(Guid.NewGuid(), "Orange Scene", Triangle());
+        existingEvent.AddZone(zone);
+        Boundary newPerimeter = Square();
+
+        existingEvent.Update("Roskilde 2026", Start.AddDays(1), End.AddDays(1), 30, newPerimeter);
+
+        Assert.Equal("Roskilde 2026", existingEvent.Name);
+        Assert.Equal(Start.AddDays(1), existingEvent.StartTime);
+        Assert.Equal(End.AddDays(1), existingEvent.EndTime);
+        Assert.Equal(30, existingEvent.SendInterval);
+        Assert.Same(newPerimeter, existingEvent.Perimeter);
+        Assert.Equal(id, existingEvent.Id);
+        Assert.Same(zone, Assert.Single(existingEvent.Zones));
+    }
+
+    // Validation happens before anything is assigned, so a failed update leaves the event as it was
+    [Fact]
+    public void Update_EndBeforeStart_ThrowsAndChangesNothing()
+    {
+        Event existingEvent = new Event("Roskilde", Start, End, 10, Triangle());
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(
+            () => existingEvent.Update("Renamed", Start, Start.AddHours(-1), 30, Square()));
+
+        Assert.Equal("endTime", exception.ParamName);
+        Assert.Equal("Roskilde", existingEvent.Name);
+        Assert.Equal(End, existingEvent.EndTime);
+        Assert.Equal(10, existingEvent.SendInterval);
+        Assert.Equal(3, existingEvent.Perimeter.GeoPoints.Count);
+    }
+
+    [Fact]
+    public void Update_EmptyName_Throws()
+    {
+        Event existingEvent = new Event("Roskilde", Start, End, 10, Triangle());
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(
+            () => existingEvent.Update(" ", Start, End, 10, Triangle()));
+
+        Assert.Equal("name", exception.ParamName);
+    }
+
+    // --- AddZone (ID-25) ---
+
+    [Fact]
+    public void AddZone_ZoneInsideTheArea_IsAdded()
+    {
+        Event existingEvent = new Event("Roskilde", Start, End, 10, Square());
+        Zone zone = new Zone(Guid.NewGuid(), "Orange Scene", Triangle());
+
+        existingEvent.AddZone(zone);
+
+        Assert.Same(zone, Assert.Single(existingEvent.Zones));
+    }
+
+    // Touching counts as inside, so a zone may cover the whole event
+    [Fact]
+    public void AddZone_ZoneIsTheWholeArea_IsAdded()
+    {
+        Event existingEvent = new Event("Roskilde", Start, End, 10, Square());
+
+        existingEvent.AddZone(new Zone(Guid.NewGuid(), "Hele pladsen", Square()));
+
+        Assert.Single(existingEvent.Zones);
+    }
+
+    [Fact]
+    public void AddZone_ZoneOutsideTheArea_ThrowsWithAreaAndAddsNothing()
+    {
+        Event existingEvent = new Event("Roskilde", Start, End, 10, Square());
+        Zone outside = new Zone(Guid.NewGuid(), "Parkering", TriangleNorthOfTheSquare());
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(() => existingEvent.AddZone(outside));
+
+        Assert.Equal("area", exception.ParamName);
+        Assert.Empty(existingEvent.Zones);
+    }
+
+    [Theory]
+    [InlineData("Orange Scene")]
+    [InlineData("orange scene")]
+    [InlineData("ORANGE SCENE")]
+    public void AddZone_NameAlreadyUsedIgnoringCase_ThrowsWithName(string duplicateName)
+    {
+        Event existingEvent = new Event("Roskilde", Start, End, 10, Square());
+        existingEvent.AddZone(new Zone(Guid.NewGuid(), "Orange Scene", Triangle()));
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(
+            () => existingEvent.AddZone(new Zone(Guid.NewGuid(), duplicateName, Triangle())));
+
+        Assert.Equal("name", exception.ParamName);
+        Assert.Single(existingEvent.Zones);
+    }
+
+    // Decision 3 in ID-25: zones may overlap, e.g. a section inside a larger zone
+    [Fact]
+    public void AddZone_OverlappingZones_AreBothAdded()
+    {
+        Event existingEvent = new Event("Roskilde", Start, End, 10, Square());
+
+        existingEvent.AddZone(new Zone(Guid.NewGuid(), "Hele pladsen", Square()));
+        existingEvent.AddZone(new Zone(Guid.NewGuid(), "Orange Scene", Triangle()));
+
+        Assert.Equal(2, existingEvent.Zones.Count);
+    }
+
+    [Fact]
+    public void AddZone_Null_Throws()
+    {
+        Event existingEvent = new Event("Roskilde", Start, End, 10, Square());
+
+        Assert.Throws<ArgumentNullException>(() => existingEvent.AddZone(null!));
+    }
+
+    // The zones must stay inside the event's area when the area is changed
+    [Fact]
+    public void Update_NewAreaLeavesAZoneOutside_ThrowsWithAreaAndChangesNothing()
+    {
+        Event existingEvent = new Event("Roskilde", Start, End, 10, Square());
+        existingEvent.AddZone(new Zone(Guid.NewGuid(), "Orange Scene", Triangle()));
+        Boundary oldPerimeter = existingEvent.Perimeter;
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(
+            () => existingEvent.Update("Renamed", Start, End, 10, TriangleNorthOfTheSquare()));
+
+        Assert.Equal("area", exception.ParamName);
+        Assert.Equal("Roskilde", existingEvent.Name);
+        Assert.Same(oldPerimeter, existingEvent.Perimeter);
+    }
+
+    // Lies north of Square(), so it does not overlap it
+    private static Boundary TriangleNorthOfTheSquare()
+    {
+        return new Boundary(new List<GeoPoint>
+        {
+            new GeoPoint { Latitude = 55.870, Longitude = 9.850 },
+            new GeoPoint { Latitude = 55.875, Longitude = 9.850 },
+            new GeoPoint { Latitude = 55.875, Longitude = 9.858 }
+        });
+    }
+
+    // Contains Triangle()
+    private static Boundary Square()
+    {
+        return new Boundary(new List<GeoPoint>
+        {
+            new GeoPoint { Latitude = 55.859, Longitude = 9.849 },
+            new GeoPoint { Latitude = 55.866, Longitude = 9.849 },
+            new GeoPoint { Latitude = 55.866, Longitude = 9.859 },
+            new GeoPoint { Latitude = 55.859, Longitude = 9.859 }
+        });
+    }
+
     private static Boundary Triangle()
     {
         return new Boundary(new List<GeoPoint>

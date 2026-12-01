@@ -93,15 +93,14 @@ public class GridAggregator
                 _cells.Add(newCell);
             }
 
+            // The domain's rule decides which zones the position lies in; zones are only handled
+            // in processing-server (the zoneIds from ingestion-server are not used). A position
+            // in overlapping zones, or on an edge two zones share, counts in each of them.
             for (int i = 0; i < _zones.Count; i++)
             {
-                Zone zone = _zones[i];
-                if (zone.Boundary != null)
+                if (_zones[i].Boundary.Contains(point))
                 {
-                    if (PolygonHelper.IsInside(zone.Boundary.GeoPoints, point))
-                    {
-                        _zoneCounts[i].Count++;
-                    }
+                    _zoneCounts[i].Count++;
                 }
             }
         }

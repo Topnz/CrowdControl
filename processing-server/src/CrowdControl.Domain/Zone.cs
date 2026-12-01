@@ -1,12 +1,42 @@
 namespace CrowdControl.Domain;
 
+/// <summary>
+/// A named part of an event's area, e.g. "Bøgescenen Sektion A" (ID-25). A zone validates itself
+/// on construction and never changes afterwards. The rules that need the event (inside the
+/// event's area, a unique name) are checked by <see cref="Event.AddZone"/>.
+/// </summary>
 public class Zone
 {
-    // Given when the zone is created, so ingestion-server can send it in zoneIds. Set with an
-    // object initializer when a stored zone is read back.
-    public Guid Id { get; init; } = Guid.CreateVersion7();
-    public string Name { get; set; }
-    public int? Capacity { get; set; } // null when the zone has no capacity
+    public Guid Id { get; }
+    public string Name { get; }
+    public Boundary Boundary { get; }
 
-    public Boundary Boundary {get; set;}
+    /// <summary>The maximum number of participants, or null when the zone has no capacity (ID-27).</summary>
+    public int? Capacity { get; }
+
+    /// <param name="id">The zone's ID. EventService gives it when the zone is created (Guid.CreateVersion7()).</param>
+    /// <param name="name">The zone's name; must not be empty.</param>
+    /// <param name="boundary">The zone's area.</param>
+    /// <param name="capacity">The maximum number of participants (at least 1), or null for none.</param>
+    public Zone(Guid id, string name, Boundary boundary, int? capacity = null)
+    {
+        if (id == Guid.Empty)
+        {
+            throw new ArgumentException("Zone ID must not be empty", nameof(id));
+        }
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new ArgumentException("Zone name must not be empty", nameof(name));
+        }
+        ArgumentNullException.ThrowIfNull(boundary);
+        if (capacity < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(capacity), capacity, "Capacity must be at least 1");
+        }
+
+        Id = id;
+        Name = name;
+        Boundary = boundary;
+        Capacity = capacity;
+    }
 }

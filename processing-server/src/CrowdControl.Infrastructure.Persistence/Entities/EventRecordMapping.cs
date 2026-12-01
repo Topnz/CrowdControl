@@ -52,13 +52,7 @@ public static class EventRecordMapping
 
         foreach (ZoneRecord zone in record.Zones)
         {
-            result.AddZone(new Zone
-            {
-                Id = zone.Id,
-                Name = zone.Name,
-                Capacity = zone.Capacity,
-                Boundary = ToBoundary(zone.Boundary)
-            });
+            result.AddZone(new Zone(zone.Id, zone.Name, ToBoundary(zone.Boundary), zone.Capacity));
         }
         return result;
     }

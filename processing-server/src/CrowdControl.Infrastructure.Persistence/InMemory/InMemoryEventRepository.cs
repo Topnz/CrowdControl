@@ -10,36 +10,49 @@ public sealed class InMemoryEventRepository : IEventRepository
     private readonly ConcurrentDictionary<Guid, Event> _events = new();
     private readonly object _lock = new();
 
-    /// <summary>
-    /// Same rules as EfEventRepository: a new event gets its ID here, an event with an ID replaces
-    /// the stored one, and two events cannot share name and start time.
-    /// </summary>
+    // Same rules as EfEventRepository: SaveAsync is only for new events (it assigns the ID),
+    // UpdateAsync only for saved ones, and two events cannot share name and start time.
     public Task SaveAsync(Event eventToSave, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
 
         lock (_lock)
         {
-            bool duplicate = _events.Values.Any(stored => stored.Id != eventToSave.Id
-                                                          && stored.Name == eventToSave.Name
-                                                          && stored.StartTime == eventToSave.StartTime);
-            if (duplicate)
-            {
-                throw new ArgumentException(EfEventRepository.DuplicateMessage, "name");
-            }
-
-            if (eventToSave.Id == Guid.Empty)
-            {
-                eventToSave.AssignId(Guid.CreateVersion7());
-            }
-            else if (!_events.ContainsKey(eventToSave.Id))
-            {
-                throw new ArgumentException("Event not found", nameof(eventToSave));
-            }
-
+            ThrowIfDuplicate(eventToSave);
+            eventToSave.AssignId(Guid.CreateVersion7());
             _events[eventToSave.Id] = eventToSave;
         }
         return Task.CompletedTask;
+    }
+
+    public Task UpdateAsync(Event eventToUpdate, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        lock (_lock)
+        {
+            if (!_events.ContainsKey(eventToUpdate.Id))
+            {
+                throw new InvalidOperationException($"Event {eventToUpdate.Id} has not been saved.");
+            }
+            ThrowIfDuplicate(eventToUpdate);
+
+            // The stored object is usually the same instance the caller changed; storing it again
+            // keeps this correct if the caller worked on a copy
+            _events[eventToUpdate.Id] = eventToUpdate;
+        }
+        return Task.CompletedTask;
+    }
+
+    private void ThrowIfDuplicate(Event candidate)
+    {
+        bool duplicate = _events.Values.Any(stored => stored.Id != candidate.Id
+                                                      && stored.Name == candidate.Name
+                                                      && stored.StartTime == candidate.StartTime);
+        if (duplicate)
+        {
+            throw new ArgumentException(EfEventRepository.DuplicateMessage, "name");
+        }
     }
 
     public Task<IReadOnlyList<Event>> GetActiveAsync(DateTime now, CancellationToken ct)

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://crowdcontrol.dk/schemas/rest/CreateZoneRequest.v1.json",
+  "title": "CreateZoneRequest",
+  "description": "A request to the API for creating a zone in an existing event (ID-25). The event is given by the path, POST /events/{eventId}/zones. The zone must lie inside the event's area, and its name must be unique within the event, ignoring case. Capacity is not part of v1 (ID-27).",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The zone's name, e.g. \"Bøgescenen Sektion A\""
+    },
+    "area": {
+      "$ref": "../shared/common.v1.json#/$defs/Polygon"
+    }
+  },
+  "required": [
+    "name",
+    "area"
+  ],
+  "additionalProperties": false
+}
