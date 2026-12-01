@@ -8,6 +8,8 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 >
 > **Follow-ups from ID-13 (create event, PR #33):** `EventCreated` to ingestion (ID-23), `GET /events/{id}`, EF Core repositories + migration, and three team decisions. Details in §9.2.
 >
+> **Dashboard UI:** the Balsamiq mockup of the finished dashboard is the target design for every dashboard page (§1.4, `docs/architecture/design/balsamiq/`). The visual style (clean, minimal, like `material-dashboard.png`) is in §1.5, with a ready but unused stylesheet `wwwroot/css/theme.css`. Check both before building or changing a page.
+>
 > **To-dos, can be done whenever:**
 > - **HeatmapSnapshot v2:** agree on what the snapshot sent to the dashboard over SignalR should contain, and use the fields Java already sends. Seven decisions, with the background, are in §9 ("HeatmapSnapshot v2").
 > - Dashboard (9.1): `map.fitBounds` on the first snapshot, so the map zooms to the data.
@@ -148,6 +150,48 @@ int y = (int)Math.Floor((latitude - _minLat) / _cellSizeLat);
 
 Changing the aggregation or the snapshot affects `GridAggregator`, the contract (a new version), both sets of DTOs and history, so agree on it first.
 
+### 1.4 Dashboard mockup (Balsamiq, added 2026-12-01)
+
+The team's Balsamiq mockup is the **target design for the finished dashboard**. It shows the end product, not what exists today. Source: Balsamiq Cloud, project **SEP3**, board "New board 1" (<https://balsamiq.cloud/svx64zp/p4fmaj5/rA310>, readable with the Balsamiq MCP tools). An export is in `docs/architecture/design/balsamiq/board.png`, and the screen-by-screen description with the mapping to user stories is in `docs/architecture/design/balsamiq/README.md`. The project "CrowdControl – Dashboard" in the same space has 12 older/separate boards; the SEP3 board is the one the team pointed to.
+
+**Screens:** a shared sidebar (DASHBOARD › Active Events with `+`, HISTORY › Past Events, PROFILE › Settings / Sign Out); Home (counters for active, upcoming and past events, quick guide, privacy text); Active Event – Overview (live map, participants in the event area, zone list with count/capacity, % and red "Over capacity"); Create/Edit Event (one window for the event and its zones: form, map drawing tools, zones table); Settings (dashboard, read-only data filtering, history, profile/password); History (From/To/Show, map at a moment, zone table with Now/Peak/Peak at); Sign In; confirmation pop-ups for deleting an event or a zone and signing out. The Blazor pages in `dashboard/src/CrowdControl.Dashboard/Pages/` follow these screens.
+
+**What the mockup implies beyond today's code and `contracts/`** (each still needs its own story and team agreement, §10):
+
+- **Counts are participants, not positions** ("Participants in event area: 812", "452 / 500 participants"). Today `count` is the number of positions (HeatmapSnapshot v2, decision 1 in §9).
+- **History needs zone counts over time**: Now, Peak and Peak at per zone and for the whole event, at a chosen moment. The fields of `HeatmapHistory` are still `TODO` (ID-37/38).
+- **A participant count for the whole event area**, not only per zone and per cell, in the live snapshot.
+- **Zones are created and edited in the Create/Edit Event window**, with optional max capacity and a computed "Notify at 90 %". `Zone` has no `Id` yet (§9.2).
+- **Settings has a "Default send interval"** that pre-fills new events. Not in `contracts/` or ID-29 today; a stored setting would need an endpoint.
+- **"Live – updated 3 s ago"** uses the snapshot's `timestamp` (decision 5 in §9).
+- **Read-only values shown in Settings** (90 %, 50 m, 24 months, the time zone, "next automatic deletion") must match the fixed values in the code; they are shown, not configured.
+- **Password rule "at least 10 characters"** for ID-30. ID-31 (change password at first login) has no screen on the board.
+- **Delete confirmations** state the consequences: a deleted event stops receiving positions; a deleted zone disappears from the overview but its positions still count in the heatmap.
+- The mockup's labels are English, but user-facing text is Danish by default (§10). Agree on the UI language before copying labels.
+
+### 1.5 Visual style: clean and minimal (added 2026-12-01)
+
+The Balsamiq mockup (§1.4) decides **what** is on each screen; `docs/architecture/design/balsamiq/material-dashboard.png` decides **how it looks**. It is a screenshot of Creative Tim's free "Material Dashboard" (Bootstrap 5.3, MIT license; source: <https://github.com/creativetimofficial/material-dashboard-free>, live demo: <https://demos.creative-tim.com/material-dashboard-free/pages/dashboard.html>). The team wants the finished dashboard to look like it, with a **clean, minimalistic look**:
+
+- Light grey page background; the sidebar is a floating white card with rounded corners and a margin to the viewport edges.
+- Dark active nav item (dark gradient, white text, soft shadow); other nav items are plain text with a light hover.
+- Content in white cards with rounded corners (0.5rem), a thin `#e5e5e5` border and an almost invisible shadow. Stat cards have a label, a large number and a small dark icon tile on the right.
+- A breadcrumb top bar without a background, and a page title with a muted subtitle.
+- Small uppercase grey table headers, thin row borders, tabular numbers.
+- Colour only for meaning: green for good numbers, amber at 90 % of a zone's capacity (ID-27), red for over capacity and destructive actions (Delete event/zone). Everything else is neutral greys and the dark accent.
+
+**The stylesheet:** `dashboard/src/CrowdControl.Dashboard/wwwroot/css/theme.css`. Material Dashboard's own CSS (≈550 KB including all of Bootstrap) is deliberately not used. It contains:
+- Design tokens as CSS variables (`--cc-*`). The values are taken from Material Dashboard's compiled CSS: Inter, text `#262626`/`#737373`, page `#f5f5f5`, borders `#e5e5e5`/`#d4d4d4`, radius 0.375rem/0.5rem, the dark gradient `#42424a → #191919`, and success `#4caf50`, warning `#fb8c00`, danger `#f44335`, info `#1a73e8`. The rules and class names are our own.
+- Components with the prefix `cc-`: layout and sidebar, nav, cards and stat cards, buttons, forms (including Blazor's `invalid` and `validation-message`), tables, badges, capacity bars, zone items, the map's drawing tools, alerts, confirmation dialogs, toasts, sign-in, and empty/loading states.
+- The prefix keeps it from clashing with Bootstrap or the template's `app.css` and `*.razor.css`.
+
+**Not in use yet (on purpose).** It is not linked from `index.html`, and no page uses its classes. When the team decides to switch:
+1. Add `<link rel="stylesheet" href="css/theme.css" />` after `bootstrap.min.css` in `index.html`.
+2. Wrap the app in `cc-app`, and give `MainLayout` the `cc-layout`/`cc-sidebar`/`cc-main` structure.
+3. Move the pages over one at a time.
+4. Remove the template's `app.css`, `MainLayout.razor.css` and `NavMenu.razor.css` rules when nothing uses them.
+5. **Font:** Inter 4.1 is self-hosted, so the dashboard does not depend on a font CDN. It is a single variable file covering all weights, `wwwroot/fonts/inter/InterVariable.woff2` (352 KB), from <https://github.com/rsms/inter>, under SIL OFL 1.1 (`LICENSE.txt` next to it, which must stay there). `theme.css` declares it with `@font-face` as `InterVariable`, so the browser only downloads it once a page uses `theme.css`. There is no italic file, so the browser slants the regular one. To update the font, take `web/InterVariable.woff2` and `LICENSE.txt` from a newer release zip.
+
 ---
 
 ## 2. Grundprincip: uafhængigt arbejde via Dependency Inversion
@@ -188,6 +232,8 @@ CrowdControl/
 │   │   ├── krav/                    # user-stories.md, non-functional-requirements.md
 │   │   └── ssd/                     # systemsekvensdiagrammer
 │   ├── design/
+│   │   ├── balsamiq/                # dashboard mockup (board.png + README.md, §1.4) and the
+│   │   │                            # visual reference material-dashboard.png (§1.5)
 │   │   ├── c1/                      # systemkontekst (drawio)
 │   │   ├── c2/                      # containere (drawio)
 │   │   ├── c3/                      # komponenter pr. container (drawio)
@@ -558,6 +604,8 @@ builder.Services.AddScoped<MapService>();
 ```
 
 New Api calls from the dashboard become a port in Core, a real adapter and a fake in Adapters, and start in `contracts/` (section 10).
+
+The layout and screens follow the Balsamiq mockup (§1.4), and the styling follows §1.5 (`wwwroot/css/theme.css`, not linked yet).
 
 ---
 
