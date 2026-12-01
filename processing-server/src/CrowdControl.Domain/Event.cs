@@ -30,8 +30,12 @@ public class Event
         int sendInterval, Boundary perimeter)
     {
         Validate(name, startTime, endTime, sendInterval, perimeter);
-        // TODO (ID-25): reject a perimeter that no longer contains every zone, once Boundary can
-        // test whether one polygon lies inside another
+        // The zones must stay inside the event's area (ID-25). "area" is the field's name in the
+        // JSON, so the 400 points at the right field.
+        if (_zones.Any(zone => !perimeter.Contains(zone.Boundary)))
+        {
+            throw new ArgumentException("The new area must contain all of the event's zones", "area");
+        }
         Name = name;
         StartTime = startTime;
         EndTime = endTime;
@@ -66,19 +70,27 @@ public class Event
         Id = id;
     }
     
-    public bool AddZone(Zone zone)
+    /// <summary>
+    /// Adds a zone to the event (ID-25). The zone must lie inside the event's area (touching the
+    /// edge is allowed), and its name must be unique within the event, ignoring case. Zones may
+    /// overlap each other. Throws <see cref="ArgumentException"/> with ParamName "area" or "name",
+    /// the fields' names in the JSON, so the 400 points at the right field.
+    /// </summary>
+    public void AddZone(Zone zone)
     {
-        // TODO (ID-25): check that the zone lies inside the perimeter and does not overlap other zones
-        if (true)
+        ArgumentNullException.ThrowIfNull(zone);
+
+        if (!Perimeter.Contains(zone.Boundary))
         {
-            _zones.Add(zone);
-            return true;
+            throw new ArgumentException("The zone must lie inside the event's area", "area");
         }
-        else
+        // The snapshot identifies zones by name (ZoneCount.Name), so two zones with the same name
+        // could not be told apart on the dashboard
+        if (_zones.Any(existing => string.Equals(existing.Name, zone.Name, StringComparison.OrdinalIgnoreCase)))
         {
-            return false;
+            throw new ArgumentException($"The event already has a zone named \"{zone.Name}\"", "name");
         }
+
+        _zones.Add(zone);
     }
-
-
 }

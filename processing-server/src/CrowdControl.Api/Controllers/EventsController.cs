@@ -7,9 +7,10 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 namespace CrowdControl.Api.Controllers;
 
 /// <summary>
-/// Creates events (ID-13) and lists the events that have not ended yet, which ingestion-server
-/// fetches at startup. Follows POST /events and GET /events/active in
-/// contracts/openapi/processing-api.yaml.
+/// Creates events (ID-13), gets one event, creates zones in an event (ID-25) and lists the
+/// events that have not ended yet, which ingestion-server fetches at startup. Follows
+/// contracts/openapi/processing-api.yaml. ArgumentException (invalid input) becomes a 400 and
+/// EventNotFoundException a 404.
 /// </summary>
 [ApiController]
 [Route("events")]
@@ -60,12 +61,68 @@ public class EventsController(EventService eventService) : ControllerBase
 
             return Ok(editEvent.ToDto());
         }
+        catch (EventNotFoundException exception)
+        {
+            return EventNotFound(exception);
+        }
         catch (ArgumentException exception)
         {
             ModelStateDictionary errors = new ModelStateDictionary();
             errors.AddModelError(exception.ParamName ?? string.Empty, MessageWithoutParameterName(exception));
             return ValidationProblem(errors);
         }
+    }
+
+    // ":guid" makes the route only match an ID, so GET /events/active still reaches GetActiveEvents
+    [HttpGet("{eventId:guid}")]
+    public async Task<ActionResult<EventDto>> GetEvent(Guid eventId, CancellationToken ct)
+    {
+        try
+        {
+            Event existingEvent = await eventService.GetEventAsync(eventId, ct);
+            return Ok(existingEvent.ToDto());
+        }
+        catch (EventNotFoundException exception)
+        {
+            return EventNotFound(exception);
+        }
+    }
+
+    /// <summary>
+    /// Creates a zone in an event (ID-25). 201 with the zone; 400 when the name is empty, there
+    /// are fewer than 3 points (both checked by the DTO's attributes), the zone is not inside the
+    /// event's area (key "area") or the name is taken (key "name"); 404 when the event does not exist.
+    /// </summary>
+    [HttpPost("{eventId:guid}/zones")]
+    public async Task<ActionResult<ZoneDto>> CreateZone(Guid eventId, CreateZoneRequestDto request, CancellationToken ct)
+    {
+        try
+        {
+            Zone createdZone = await eventService.AddZoneAsync(
+                eventId,
+                request.Name,
+                request.Area.Select(point => point.ToDomain()),
+                ct);
+
+            return Created($"/events/{eventId}/zones/{createdZone.Id}", createdZone.ToDto());
+        }
+        catch (EventNotFoundException exception)
+        {
+            return EventNotFound(exception);
+        }
+        catch (ArgumentException exception)
+        {
+            ModelStateDictionary errors = new ModelStateDictionary();
+            errors.AddModelError(exception.ParamName ?? string.Empty, MessageWithoutParameterName(exception));
+            return ValidationProblem(errors);
+        }
+    }
+
+    // A 404 as ProblemDetails (application/problem+json), like the 400s, so the dashboard can
+    // read every error the same way
+    private ObjectResult EventNotFound(EventNotFoundException exception)
+    {
+        return Problem(statusCode: StatusCodes.Status404NotFound, title: "Event not found", detail: exception.Message);
     }
 
     // ArgumentException.Message ends with " (Parameter 'endTime')" (and for

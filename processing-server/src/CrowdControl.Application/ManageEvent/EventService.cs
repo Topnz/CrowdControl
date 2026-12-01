@@ -36,11 +36,7 @@ public class EventService(IEventRepository eventRepository)
             throw new ArgumentException("End time must be in the future", nameof(endTime));
         }
 
-        Event? existingEvent = await eventRepository.GetEventAsync(id);
-        if (existingEvent == null)
-        {
-            throw new ArgumentException("Event does not exist");
-        }
+        Event existingEvent = await GetExistingAsync(id);
 
         // The existing event is changed instead of replaced by a new one, so it keeps its zones.
         // SaveAsync is only for new events (it assigns the ID), so a change goes through UpdateAsync.
@@ -51,6 +47,40 @@ public class EventService(IEventRepository eventRepository)
         return existingEvent;
     }
     
+    /// <summary>One event with its zones (GET /events/{eventId}).</summary>
+    /// <exception cref="EventNotFoundException">No event has that ID.</exception>
+    public Task<Event> GetEventAsync(Guid eventId, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return GetExistingAsync(eventId);
+    }
+
+    /// <summary>
+    /// Creates a zone in an existing event (ID-25, POST /events/{eventId}/zones). The zone gets
+    /// its ID here (decision 5); the event checks that it lies inside the event's area and that
+    /// the name is unique, and throws ArgumentException otherwise. The zone is saved as part of
+    /// the event, so it is also in GET /events/active from now on.
+    /// </summary>
+    /// <exception cref="EventNotFoundException">No event has that ID.</exception>
+    public async Task<Zone> AddZoneAsync(Guid eventId, string name, IEnumerable<GeoPoint> geoPoints, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        Event existingEvent = await GetExistingAsync(eventId);
+
+        Zone zone = new Zone(Guid.CreateVersion7(), name, new Boundary(geoPoints));
+        existingEvent.AddZone(zone);
+        await eventRepository.UpdateAsync(existingEvent, ct);
+
+        return zone;
+    }
+
+    private async Task<Event> GetExistingAsync(Guid eventId)
+    {
+        Event? existingEvent = await eventRepository.GetEventAsync(eventId);
+        return existingEvent ?? throw new EventNotFoundException(eventId);
+    }
+
     public Task<IReadOnlyList<Event>> GetActiveAsync(CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

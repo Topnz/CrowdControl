@@ -71,8 +71,8 @@ public class GridAggregatorTests
     [Fact]
     public void GetSnapshot_ZoneWithoutCapacity_GivesNullCapacity()
     {
-        Event testEvent = CreateTestEvent();
-        testEvent.Zones[0].Capacity = null;
+        // A zone never changes after it is created, so this event gets a zone without capacity
+        Event testEvent = CreateTestEvent(capacity: null);
         GridAggregator aggregator = new GridAggregator(testEvent);
 
         HeatmapSnapshot snapshot = aggregator.GetSnapshot();
@@ -82,11 +82,11 @@ public class GridAggregatorTests
     }
 
     // Event from (0, 0) to (0.01, 0.01) with one zone in the lower-left corner
-    private static Event CreateTestEvent()
+    private static Event CreateTestEvent(int? capacity = 10)
     {
         DateTime start = new DateTime(2026, 7, 1, 10, 0, 0, DateTimeKind.Utc);
         Event testEvent = new Event("Test-event", start, start.AddHours(12), 10, Rectangle(0, 0.01, 0, 0.01));
-        testEvent.AddZone(new Zone { Name = "Test-zone", Capacity = 10, Boundary = Rectangle(0, 0.005, 0, 0.005) });
+        testEvent.AddZone(new Zone(Guid.NewGuid(), "Test-zone", Rectangle(0, 0.005, 0, 0.005), capacity));
         return testEvent;
     }
 
