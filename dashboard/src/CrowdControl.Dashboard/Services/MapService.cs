@@ -95,4 +95,11 @@ public class MapService : IAsyncDisposable
             "cancelPolygonDrawing"
         ).AsTask();
     }
+
+    public Task RemoveLastPointAsync()
+    {
+        return _js.InvokeVoidAsync(
+            "removeLastPoint"
+        ).AsTask();
+    }
 }

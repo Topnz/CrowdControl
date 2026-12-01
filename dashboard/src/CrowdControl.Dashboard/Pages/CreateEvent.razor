@@ -21,6 +21,8 @@
 
 <button @onclick="() => CreateEventbtn()"> Create event</button>
 
+<button @onclick="() => RemoveLastPointbtn()"> Remove Last point </button>
+
 
 @code {
     private string? name;
@@ -105,5 +107,10 @@
         this.polygon = polygon;
 
         InvokeAsync(StateHasChanged);
+    }
+
+    private void RemoveLastPointbtn()
+    {
+        MapService.RemoveLastPointAsync();
     }
 }
