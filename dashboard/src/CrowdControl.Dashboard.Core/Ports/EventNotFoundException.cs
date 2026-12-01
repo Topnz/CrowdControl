@@ -4,7 +4,7 @@ namespace CrowdControl.Dashboard.Core.Ports;
 /// Thrown by an adapter of an event port when the Api answers 404 for an event (ProblemDetails
 /// with title "Event not found"), e.g. GET /events/{eventId} or POST /events/{eventId}/zones.
 /// A page catches it and navigates to /events/not-found (Pages/EventNotFound.razor).
-/// Not used yet: the first port that fetches an event comes in step 5 of ID-25.
+/// Thrown by the adapters of <see cref="IEventsApi"/>; no page catches it yet (step 5b/5c of ID-25).
 /// </summary>
 public class EventNotFoundException : Exception
 {

@@ -18,6 +18,7 @@ builder.Services.AddScoped(serviceProvider => new HttpClient { BaseAddress = api
 // decide this: .NET 10 fixes a standalone WebAssembly app's environment when it is built, so the
 // launch profile's ASPNETCORE_ENVIRONMENT never reaches the browser.
 builder.Services.AddHeatmapFeed(api, serviceProvider => FakeFeedRequested(serviceProvider.GetRequiredService<NavigationManager>().Uri));
+builder.Services.AddEventsApi(api, serviceProvider => FakeFeedRequested(serviceProvider.GetRequiredService<NavigationManager>().Uri));
 
 builder.Services.AddScoped<MapService>();
 builder.Services.AddScoped<IEventFeed, EventFeed>();

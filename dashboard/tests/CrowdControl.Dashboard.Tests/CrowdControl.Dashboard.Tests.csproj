@@ -27,6 +27,9 @@
   <ItemGroup>
     <!-- The contract the dashboard's DTOs must match (see HeatmapSnapshotContractTests) -->
     <None Include="..\..\..\contracts\schemas\signalr\HeatmapSnapshot.v1.json" Link="contracts\HeatmapSnapshot.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Events and zones (ID-25, see EventsContractTests); common.v1.json holds Polygon, Zone and Event -->
+    <None Include="..\..\..\contracts\schemas\rest\CreateZoneRequest.v1.json" Link="contracts\CreateZoneRequest.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\contracts\schemas\shared\common.v1.json" Link="contracts\common.v1.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
