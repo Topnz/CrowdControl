@@ -1,5 +1,6 @@
 using CrowdControl.Application.MonitorEvent;
 using CrowdControl.Application.RecordHistory;
+using CrowdControl.Domain;
 
 namespace CrowdControl.Application.Tests;
 
@@ -29,19 +30,26 @@ public class ReceivePositionServiceTests
     }
 
     [Fact]
-    public async Task HandleAsync_AccuracyAtThreshold_CountsParticipantForEventAndZones()
+    public async Task HandleAsync_AccuracyAtThreshold_CountsParticipantByItsPositionNotZoneIds()
     {
         ParticipantCounter counter = new ParticipantCounter();
         ReceivePositionService service = new ReceivePositionService(new GridAggregator("Test"), counter);
         Guid eventId = Guid.NewGuid();
-        Guid zoneId = Guid.NewGuid();
+        // A zone around the position; zoneIds in the message is left empty on purpose
+        Boundary zoneAroundPosition = new Boundary(
+        [
+            new GeoPoint { Latitude = 55.67, Longitude = 12.56 },
+            new GeoPoint { Latitude = 55.67, Longitude = 12.57 },
+            new GeoPoint { Latitude = 55.68, Longitude = 12.57 },
+            new GeoPoint { Latitude = 55.68, Longitude = 12.56 }
+        ]);
 
-        await service.HandleAsync(CreatePosition(10, eventId, [zoneId]), CancellationToken.None);
+        await service.HandleAsync(CreatePosition(10, eventId, []), CancellationToken.None);
 
-        EventParticipantCount count = Assert.Single(counter.TakeCounts());
-        Assert.Equal(eventId, count.EventId);
-        Assert.Equal(1, count.ParticipantCount);
-        Assert.Equal(new ZoneParticipantCount(zoneId, 1), Assert.Single(count.Zones));
+        EventWindow window = Assert.Single(counter.TakeWindow());
+        Assert.Equal(eventId, window.EventId);
+        Assert.Equal(1, window.ParticipantCount);
+        Assert.Equal(1, window.CountInside(zoneAroundPosition));
     }
 
     [Fact]
@@ -52,7 +60,7 @@ public class ReceivePositionServiceTests
 
         await service.HandleAsync(CreatePosition(ReceivePositionService.MaxAccuracyMeters + 0.1), CancellationToken.None);
 
-        Assert.Empty(counter.TakeCounts());
+        Assert.Empty(counter.TakeWindow());
     }
 
     private static PositionReceived CreatePosition(double accuracy, Guid eventId, IReadOnlyList<Guid> zoneIds) =>

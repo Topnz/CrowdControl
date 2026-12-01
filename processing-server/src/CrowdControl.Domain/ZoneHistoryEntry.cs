@@ -1,8 +1,8 @@
 namespace CrowdControl.Domain;
 
 /// <summary>
-/// The number of distinct participants inside a zone at a timestamp (ID-37/38). The zone ID is the
-/// one ingestion-server sends in <c>zoneIds</c>. Deleted after 24 months (ID-39).
+/// The number of distinct participants inside a zone at a timestamp (ID-37/38). Who is inside is
+/// decided by the zone's boundary in processing-server (ID-25, decision 9). Deleted after 24 months (ID-39).
 /// </summary>
 public class ZoneHistoryEntry
 {

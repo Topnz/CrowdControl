@@ -18,8 +18,6 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 >
 > **ID-25 (create zones) is merged (PR #37, 2026-12-01).** Left: try it against the real Api (Docker, requests 9–15 in `Events.http`, then `/events/{eventId}/zones` with `Dashboard – lokal`). The follow-ups for Edit Event (ID-33) after the merge with main are in §9.3 ("After the merge with Edit Event"); tell whoever owns `EditEvent.razor`.
 >
-> **Zone history vs. decision 9 (found when merging main into `feat/database`, 2026-12-01):** `ParticipantCounter` counts zone history by the `zoneIds` ingestion sends, while the live zone counts and ID-25's decision 9 say processing-server alone decides zones (`Boundary.Contains`). Agree in the team whether history should also use `Boundary.Contains` before `zoneIds` is removed in `PositionReceived.v2`.
->
 > **Follow-ups from ID-13 (create event, PR #33):** three team decisions. Details in §9.2.
 >
 > **Dashboard UI:** the Balsamiq mockup of the finished dashboard is the target design for every dashboard page (§1.5, `docs/architecture/design/balsamiq/`). The visual style (clean, minimal, like `material-dashboard.png`) is in §1.6, with a ready but unused stylesheet `wwwroot/css/theme.css`. Check both before building or changing a page.
@@ -178,7 +176,7 @@ Changing the aggregation or the snapshot affects `GridAggregator`, the contract 
 - **The live heatmap keeps grid cells** (ID-17): `GridAggregator` and the snapshot over SignalR still use them. Only the database stores counts instead of cells.
 - **`participantCount` is the number of distinct participants** inside the event (`HistoryEntry`) or a zone (`ZoneHistoryEntry`) at a timestamp, not the number of positions. A participant is counted once per window by `sessionId`.
 - **`sessionId` is never persisted.** It may only live in memory in processing-server while counting; main-db only gets `participant_count`.
-- **`PositionReceived` stays as it is (checked 2026-12-01).** Every field is used: `eventId` and `zoneIds` for the history FKs, `latitude`/`longitude` for the live grid, `sessionId` for distinct counting, `accuracy` for the 50 m filter (ID-40) and `timestamp` for the window. The gap is in C#: `ReceivePositionService` ignores `eventId`, `zoneIds` and `sessionId` today.
+- **`PositionReceived` v1 stays as it is.** `eventId` is the history FK, `latitude`/`longitude` feed the live grid and the zone lookup, `sessionId` is used for distinct counting, `accuracy` for the 50 m filter (ID-40) and `timestamp` for the window. `zoneIds` is **not** used (ID-25, decision 9, 2026-12-01): history decides the zones itself with `Boundary.Contains` (§9.4), and `zoneIds` is removed in v2.
 
 The EER and GR diagrams for main-db (made for ID-39) follow this model: `Organizer`, `Event` (natural key `name` + `startTime` as `{PPK}` in the EER, since EER only lists natural keys), `Zone` (weak, `name {PPK}`), `HistoryEntry` and `ZoneHistoryEntry`. Surrogate keys such as `event_id` are only introduced when mapping to the relational schema/GR diagram.
 
@@ -718,7 +716,7 @@ CI uses path filters: `processing-server/**` only builds the Api solution, `dash
 
   *Decisions for v2* (`contracts/schemas/signalr/HeatmapSnapshot.v2.json`):
   1. ~~**What does `count` mean?**~~ Decided (2026-12-01, §1.4): the number of distinct participants (`sessionId`s) at a timestamp, for the event and each zone. The window length is still open.
-  2. ~~**Who decides which zones a position is in?**~~ Decided 2026-12-01: processing-server alone (§1). `zoneIds` is removed from `PositionReceived` in v2, and Java stops looking up zones. Note: zone history (`ParticipantCounter`, §9.4) still uses `zoneIds` today.
+  2. ~~**Who decides which zones a position is in?**~~ Decided 2026-12-01: processing-server alone (§1). `zoneIds` is removed from `PositionReceived` in v2, and Java stops looking up zones. Zone history follows it too (§9.4), so nothing in C# reads `zoneIds` any more.
   3. **`eventId` in the snapshot and `zoneId` on each `ZoneCount`,** so the dashboard tells events and zones apart by ID instead of by name. Requires one aggregator per event.
   4. ~~**Threshold for `accuracy`**~~ Decided in ID-40: a fixed 50 m in C#. A value per event would need a field in `contracts/`.
   5. **Keep `timestamp` and `eventName`?** They are cheap and useful (e.g. "last updated at …"), but then the dashboard should show them.
@@ -821,7 +819,12 @@ main-db follows the GR diagram (§1.4): `organizers`, `events`, `event_perimeter
 
 **ID-39 delete job (done 2026-12-01):** `DeleteExpiredHistoryService` (Application) deletes event and zone history entries older than 24 months through `IHistoryRepository.DeleteOlderThanAsync` (EF: `ExecuteDeleteAsync`). `ExpiredHistoryCleaner` (Api) runs it at startup and then once a day. Entries exactly 24 months old are kept. **Events and zones are never deleted** (team decision): they are needed for history playback, where participants in the zones and the event area are replayed over time (ID-37/38).
 
-**Not done:** seeding the organizer account. Zones created with `POST /events/{eventId}/zones` (ID-25, §9.3) are stored through `UpdateAsync`, so real events now get `zone_history_entries`. Zone history counts by ingestion's `zoneIds`, not `Boundary.Contains` (see the box at the top). Positions for an event that is not in main-db (e.g. ingestion's demo event) make `HistoryRecorder` log an FK error and drop that window.
+**Not done:** seeding the organizer account. Zones created with `POST /events/{eventId}/zones` (ID-25, §9.3) are stored through `UpdateAsync`, so real events now get `zone_history_entries`.
+
+**Zones in history follow ID-25's decision 9 (2026-12-01, ID-38):** `ParticipantCounter` keeps the window's positions per event and `sessionId` in memory. At the end of the window, `RecordHistoryService` reads each event's zones from `IEventRepository` (one lookup per event per window) and counts a participant in a zone when at least one of their positions in the window is inside it (`Boundary.Contains`, on the edge counts as inside). The live counts use the same rule. Consequences:
+- A zone created during an event is counted from the next window, without ingestion knowing it (ID-23 not needed for this).
+- Every zone of the event gets an entry each window, also with 0 participants, so playback (ID-38) can tell "empty" from "no data". Events without positions in the window get no entry.
+- Positions for an event that is not in main-db (e.g. ingestion's demo event) are skipped. Before, they made the FK fail and the whole window was lost.
 
 ---
 

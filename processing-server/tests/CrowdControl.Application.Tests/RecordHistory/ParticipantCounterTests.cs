@@ -1,88 +1,107 @@
 using CrowdControl.Application.RecordHistory;
+using CrowdControl.Domain;
 
 namespace CrowdControl.Application.Tests.RecordHistory;
 
 /// <summary>
-/// ParticipantCounter counts distinct participants (session IDs) per event and zone within a
-/// window, so history stores participants and not positions (CLAUDE.md §1.4).
+/// ParticipantCounter counts distinct participants (session IDs) per event within a window, and
+/// per zone with the zone's own boundary (ID-25, decision 9), so history stores participants and
+/// not positions (CLAUDE.md §1.4).
 /// </summary>
 public class ParticipantCounterTests
 {
+    // Two zones side by side, sharing the edge at longitude 12.005, and a point outside both
+    private static readonly Boundary ZoneA = Rectangle(55.000, 55.005, 12.000, 12.005);
+    private static readonly Boundary ZoneB = Rectangle(55.000, 55.005, 12.005, 12.010);
+    private static readonly GeoPoint InA = Point(55.002, 12.002);
+    private static readonly GeoPoint InB = Point(55.002, 12.008);
+    private static readonly GeoPoint OutsideZones = Point(55.008, 12.002);
+
     private readonly ParticipantCounter _counter = new ParticipantCounter();
     private readonly Guid _eventId = Guid.NewGuid();
 
     [Fact]
-    public void TakeCounts_SameSessionSeveralTimes_CountsOneParticipant()
+    public void TakeWindow_SameSessionSeveralTimes_CountsOneParticipant()
     {
         Guid session = Guid.NewGuid();
 
-        _counter.Add(_eventId, session, []);
-        _counter.Add(_eventId, session, []);
-        _counter.Add(_eventId, session, []);
+        _counter.Add(_eventId, session, InA);
+        _counter.Add(_eventId, session, InA);
+        _counter.Add(_eventId, session, OutsideZones);
 
-        EventParticipantCount count = Assert.Single(_counter.TakeCounts());
-        Assert.Equal(1, count.ParticipantCount);
+        EventWindow window = Assert.Single(_counter.TakeWindow());
+        Assert.Equal(1, window.ParticipantCount);
+        Assert.Equal(1, window.CountInside(ZoneA));
     }
 
     [Fact]
-    public void TakeCounts_TwoSessions_CountsTwoParticipants()
+    public void TakeWindow_TwoSessions_CountsTwoParticipants()
     {
-        _counter.Add(_eventId, Guid.NewGuid(), []);
-        _counter.Add(_eventId, Guid.NewGuid(), []);
+        _counter.Add(_eventId, Guid.NewGuid(), InA);
+        _counter.Add(_eventId, Guid.NewGuid(), OutsideZones);
 
-        Assert.Equal(2, Assert.Single(_counter.TakeCounts()).ParticipantCount);
+        EventWindow window = Assert.Single(_counter.TakeWindow());
+        Assert.Equal(2, window.ParticipantCount);
+        Assert.Equal(1, window.CountInside(ZoneA));
+        Assert.Equal(0, window.CountInside(ZoneB));
     }
 
     [Fact]
-    public void TakeCounts_ParticipantMovesBetweenZones_IsCountedOnceInEventAndOnceInEachZone()
+    public void CountInside_ParticipantMovesBetweenZones_IsCountedOnceInEventAndOnceInEachZone()
     {
         Guid session = Guid.NewGuid();
-        Guid zoneA = Guid.NewGuid();
-        Guid zoneB = Guid.NewGuid();
 
-        _counter.Add(_eventId, session, [zoneA]);
-        _counter.Add(_eventId, session, [zoneB]);
+        _counter.Add(_eventId, session, InA);
+        _counter.Add(_eventId, session, InB);
 
-        EventParticipantCount count = Assert.Single(_counter.TakeCounts());
-        Assert.Equal(1, count.ParticipantCount);
-        Assert.Equal(2, count.Zones.Count);
-        Assert.All(count.Zones, zone => Assert.Equal(1, zone.ParticipantCount));
+        EventWindow window = Assert.Single(_counter.TakeWindow());
+        Assert.Equal(1, window.ParticipantCount);
+        Assert.Equal(1, window.CountInside(ZoneA));
+        Assert.Equal(1, window.CountInside(ZoneB));
     }
 
     [Fact]
-    public void TakeCounts_OverlappingZones_CountsParticipantInBoth()
+    public void CountInside_OnTheEdgeTwoZonesShare_CountsParticipantInBoth()
     {
-        Guid zoneA = Guid.NewGuid();
-        Guid zoneB = Guid.NewGuid();
+        _counter.Add(_eventId, Guid.NewGuid(), Point(55.002, 12.005));
 
-        _counter.Add(_eventId, Guid.NewGuid(), [zoneA, zoneB]);
-
-        EventParticipantCount count = Assert.Single(_counter.TakeCounts());
-        Assert.Equal(new[] { zoneA, zoneB }.Order(), count.Zones.Select(zone => zone.ZoneId).Order());
-        Assert.All(count.Zones, zone => Assert.Equal(1, zone.ParticipantCount));
+        EventWindow window = Assert.Single(_counter.TakeWindow());
+        Assert.Equal(1, window.CountInside(ZoneA));
+        Assert.Equal(1, window.CountInside(ZoneB));
     }
 
     [Fact]
-    public void TakeCounts_TwoEvents_AreCountedSeparately()
+    public void TakeWindow_TwoEvents_AreCountedSeparately()
     {
         Guid otherEventId = Guid.NewGuid();
 
-        _counter.Add(_eventId, Guid.NewGuid(), []);
-        _counter.Add(otherEventId, Guid.NewGuid(), []);
-        _counter.Add(otherEventId, Guid.NewGuid(), []);
+        _counter.Add(_eventId, Guid.NewGuid(), InA);
+        _counter.Add(otherEventId, Guid.NewGuid(), InA);
+        _counter.Add(otherEventId, Guid.NewGuid(), InA);
 
-        Dictionary<Guid, int> counts = _counter.TakeCounts().ToDictionary(c => c.EventId, c => c.ParticipantCount);
+        Dictionary<Guid, int> counts = _counter.TakeWindow().ToDictionary(w => w.EventId, w => w.ParticipantCount);
         Assert.Equal(1, counts[_eventId]);
         Assert.Equal(2, counts[otherEventId]);
     }
 
     [Fact]
-    public void TakeCounts_CalledTwice_StartsANewEmptyWindow()
+    public void TakeWindow_CalledTwice_StartsANewEmptyWindow()
     {
-        _counter.Add(_eventId, Guid.NewGuid(), []);
+        _counter.Add(_eventId, Guid.NewGuid(), InA);
 
-        _counter.TakeCounts();
+        _counter.TakeWindow();
 
-        Assert.Empty(_counter.TakeCounts());
+        Assert.Empty(_counter.TakeWindow());
     }
+
+    private static GeoPoint Point(double latitude, double longitude) =>
+        new GeoPoint { Latitude = latitude, Longitude = longitude };
+
+    private static Boundary Rectangle(double south, double north, double west, double east) => new Boundary(
+    [
+        Point(south, west),
+        Point(south, east),
+        Point(north, east),
+        Point(north, west)
+    ]);
 }

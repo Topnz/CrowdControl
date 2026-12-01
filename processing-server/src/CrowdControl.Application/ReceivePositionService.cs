@@ -1,5 +1,6 @@
 using CrowdControl.Application.MonitorEvent;
 using CrowdControl.Application.RecordHistory;
+using CrowdControl.Domain;
 
 namespace CrowdControl.Application;
 
@@ -33,8 +34,10 @@ public class ReceivePositionService : IReceivePositionUseCase
         // Live heatmap (grid cells, ID-17)
         _aggregator.Add(position.Latitude, position.Longitude);
 
-        // History (distinct participants per event and zone, ID-37/38); uses Java's zone lookup
-        _participantCounter.Add(position.EventId, position.SessionId, position.ZoneIds);
+        // History (distinct participants per event and zone, ID-37/38). The zones are looked up
+        // in processing-server when the window is recorded; zoneIds is not used (ID-25, decision 9).
+        _participantCounter.Add(position.EventId, position.SessionId,
+            new GeoPoint { Latitude = position.Latitude, Longitude = position.Longitude });
         return Task.CompletedTask;
     }
 }
