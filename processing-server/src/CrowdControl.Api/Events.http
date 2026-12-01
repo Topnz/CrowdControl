@@ -216,3 +216,19 @@ Content-Type: application/json
     { "latitude": 55.6180, "longitude": 12.0760 }
   ]
 }
+
+### 15. Zone shaped like a bow tie (two edges cross) -> 400 with errors.area
+# The same four corners as "Hele pladsen", with the last two swapped. An event's area is
+# checked the same way (POST/PUT /events).
+POST {{baseUrl}}/events/{{eventId}}/zones
+Content-Type: application/json
+
+{
+  "name": "Sløjfe",
+  "area": [
+    { "latitude": 55.6150, "longitude": 12.0700 },
+    { "latitude": 55.6200, "longitude": 12.0700 },
+    { "latitude": 55.6150, "longitude": 12.0850 },
+    { "latitude": 55.6200, "longitude": 12.0850 }
+  ]
+}

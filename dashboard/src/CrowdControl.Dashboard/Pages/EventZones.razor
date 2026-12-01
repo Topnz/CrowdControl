@@ -200,7 +200,7 @@ else if (drawnArea != null)
         {
             // The drawing and the name are kept, so only the field with the error has to change
             nameErrors = Translate(exception.For("name"), "Der findes allerede en zone med det navn.");
-            areaErrors = Translate(exception.For("area"), "Zonen skal ligge helt inden for eventets område. Tegn den igen.");
+            areaErrors = Translate(exception.For("area"), "Zonen skal ligge inden for eventets område, og dens kanter må ikke krydse hinanden. Tegn den igen.");
             otherErrors = exception.Errors
                 .Where(error => error.Key != "name" && error.Key != "area")
                 .SelectMany(error => error.Value)
@@ -222,7 +222,7 @@ else if (drawnArea != null)
 
     // The Api's messages are English (CLAUDE.md §9.3, decision 7), but users read Danish. The page
     // already prevents an empty name and fewer than 3 corners, so "name" in practice means the name
-    // is taken and "area" that the zone is outside the event. Other keys keep the Api's text.
+    // is taken and "area" that the zone is outside the event or its edges cross. Other keys keep the Api's text.
     private static IReadOnlyList<string> Translate(IReadOnlyList<string> messages, string danishMessage)
     {
         return messages.Count == 0 ? [] : [danishMessage];

@@ -229,6 +229,33 @@ public class EventServiceTests
         Assert.Equal(0, _repository.UpdateCount);
     }
 
+    // The edges of an event's area may not cross each other either (the same rule in Boundary)
+    [Fact]
+    public async Task CreateAsync_AreaShapedLikeABowTie_ThrowsWithAreaAndSavesNothing()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+
+        ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, BowTie(Square()), CancellationToken.None));
+
+        Assert.Equal("area", exception.ParamName);
+        Assert.Empty(await _service.GetActiveAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task AddZoneAsync_ZoneShapedLikeABowTie_ThrowsWithAreaAndSavesNothing()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+        Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Square(), CancellationToken.None);
+
+        ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.AddZoneAsync(created.Id, "Sløjfe", BowTie(Square()), CancellationToken.None));
+
+        Assert.Equal("area", exception.ParamName);
+        Assert.Empty(created.Zones);
+        Assert.Equal(0, _repository.UpdateCount);
+    }
+
     [Fact]
     public async Task AddZoneAsync_NameTaken_ThrowsWithName()
     {
@@ -241,6 +268,12 @@ public class EventServiceTests
 
         Assert.Equal("name", exception.ParamName);
         Assert.Single(created.Zones);
+    }
+
+    // The same four corners with the last two swapped, so two edges cross in the middle
+    private static List<GeoPoint> BowTie(List<GeoPoint> square)
+    {
+        return [square[0], square[1], square[3], square[2]];
     }
 
     // Contains Triangle()

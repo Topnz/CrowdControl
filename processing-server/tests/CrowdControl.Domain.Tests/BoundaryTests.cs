@@ -50,6 +50,39 @@ public class BoundaryTests
 
     // --- Contains(GeoPoint): the rule for "the position lies in the zone" (ID-25) ---
 
+    // Corners clicked in the "wrong" order: the edges (0,0)–(10,10) and (10,0)–(0,10) cross in the middle
+    [Fact]
+    public void Constructor_BowTie_ThrowsWithArea()
+    {
+        ArgumentException exception = Assert.Throws<ArgumentException>(
+            () => new Boundary([Point(0, 0), Point(10, 10), Point(10, 0), Point(0, 10)]));
+
+        Assert.Equal("area", exception.ParamName);
+    }
+
+    // The last two edges (to the fifth corner and back to the first) cross the edge on the right
+    [Fact]
+    public void Constructor_FiveCornersWhereTheLastEdgesCross_Throws()
+    {
+        Assert.Throws<ArgumentException>(
+            () => new Boundary([Point(0, 0), Point(0, 10), Point(10, 10), Point(10, 0), Point(5, 15)]));
+    }
+
+    [Fact]
+    public void Constructor_SameCornersInTheRightOrder_IsAccepted()
+    {
+        Boundary square = new Boundary([Point(0, 0), Point(10, 0), Point(10, 10), Point(0, 10)]);
+
+        Assert.Equal(4, square.GeoPoints.Count);
+    }
+
+    // Concave is fine: the L has a corner pointing inwards, but no edges cross
+    [Fact]
+    public void Constructor_LShape_IsAccepted()
+    {
+        Assert.Equal(6, LShape().GeoPoints.Count);
+    }
+
     [Fact]
     public void ContainsPoint_Inside_IsTrue()
     {

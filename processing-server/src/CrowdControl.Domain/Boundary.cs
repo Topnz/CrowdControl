@@ -1,8 +1,8 @@
 namespace CrowdControl.Domain;
 
 /// <summary>
-/// An area drawn as a polygon on the map. Always has at least 3 corners; the first corner is
-/// not repeated at the end.
+/// An area drawn as a polygon on the map. Always has at least 3 corners, and its edges do not
+/// cross each other; the first corner is not repeated at the end.
 /// </summary>
 public class Boundary
 {
@@ -44,6 +44,43 @@ public class Boundary
         {
             throw new ArgumentException("GeoPoints cannot contain null points.", nameof(points));
         }
+
+        // ParamName "area" like the field in the contract, so the 400 names the field for both an
+        // event's area and a zone's area
+        if (HasCrossingEdges(points))
+        {
+            throw new ArgumentException("The area's edges must not cross each other", "area");
+        }
+    }
+
+    /// <summary>
+    /// Whether two edges of the polygon cross each other, as in a bow tie. Then "inside" has no
+    /// clear meaning, so neither an event's area nor a zone may look like that. Neighbouring edges
+    /// share a corner and are not compared. Like <see cref="Contains(Boundary)"/>, only a proper
+    /// crossing counts: edges that only touch, e.g. a figure eight meeting in a corner, are not caught.
+    /// </summary>
+    private static bool HasCrossingEdges(List<GeoPoint> points)
+    {
+        int count = points.Count;
+
+        for (int first = 0; first < count; first++)
+        {
+            // first + 1 is the neighbour; for edge 0 the last edge is a neighbour too
+            for (int second = first + 2; second < count; second++)
+            {
+                if (first == 0 && second == count - 1)
+                {
+                    continue;
+                }
+
+                if (SegmentsCross(points[first], points[(first + 1) % count], points[second], points[(second + 1) % count]))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     // The geometry below treats longitude as x and latitude as y on a flat plane. That is precise
