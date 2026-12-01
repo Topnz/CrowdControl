@@ -41,6 +41,8 @@ public class EventService(IEventRepository eventRepository)
             throw new ArgumentException("Event does not exist");
         }
 
+        // The existing event is changed instead of replaced by a new one, so it keeps its zones.
+        // SaveAsync is only for new events (it assigns the ID), so a change goes through UpdateAsync.
         Boundary boundary = new Boundary(geoPoints);
         Event newEvent = new Event(name, startTime, endTime, sendInterval, boundary);
         newEvent.AssignId(id);

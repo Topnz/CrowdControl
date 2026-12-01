@@ -1,0 +1,910 @@
+/*
+ * CrowdControl dashboard theme: a clean, minimal look.
+ *
+ * Visual reference: docs/architecture/design/balsamiq/material-dashboard.png (light grey page,
+ * floating white sidebar card, dark active nav item, white cards with a soft shadow, dark icon
+ * tiles, green/red for good/bad numbers). Screens and content follow the Balsamiq mockup
+ * (CLAUDE.md §1.4). The colour, radius and shadow tokens take their values from the free
+ * Material Dashboard (https://github.com/creativetimofficial/material-dashboard-free, MIT,
+ * © Creative Tim); the rules and class names are written for CrowdControl.
+ *
+ * NOT IN USE YET. To use it, add after bootstrap.min.css in wwwroot/index.html:
+ *     <link rel="stylesheet" href="css/theme.css" />
+ * Every class has the prefix "cc-", so it does not clash with Bootstrap or the template's
+ * app.css / *.razor.css. It works with or without Bootstrap.
+ */
+
+/* ------------------------------------------------------------------ */
+/* 0. Font                                                            */
+/* ------------------------------------------------------------------ */
+
+/* Inter 4.1, self-hosted (no font CDN): one variable file covers every weight from 100 to 900.
+   Source: https://github.com/rsms/inter (SIL Open Font License 1.1, see fonts/inter/LICENSE.txt).
+   No italic file: the dashboard has almost no italic text, so the browser slants it instead. */
+@font-face {
+    font-family: "InterVariable";
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url("../fonts/inter/InterVariable.woff2") format("woff2");
+}
+
+/* ------------------------------------------------------------------ */
+/* 1. Design tokens                                                   */
+/* ------------------------------------------------------------------ */
+
+:root {
+    /* Typography. The self-hosted InterVariable first, then an installed Inter, then the system font. */
+    --cc-font: "InterVariable", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --cc-font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+    --cc-font-size: 0.875rem;          /* 14px base, as in the reference */
+    --cc-font-size-sm: 0.75rem;
+    --cc-font-size-xs: 0.6875rem;
+    --cc-line-height: 1.5;
+
+    /* Neutral palette (pure greys, matching the reference) */
+    --cc-bg: #f5f5f5;                  /* page background */
+    --cc-surface: #ffffff;             /* cards, sidebar, dialogs */
+    --cc-surface-muted: #fafafa;       /* table header, hover */
+    --cc-border: #e5e5e5;
+    --cc-border-strong: #d4d4d4;
+    --cc-text: #262626;                /* headings and strong text */
+    --cc-text-muted: #737373;          /* body text, labels */
+    --cc-text-subtle: #a3a3a3;         /* hints, placeholders */
+
+    /* Dark accent (active nav item, primary button, icon tiles) */
+    --cc-dark: #262626;
+    --cc-dark-gradient: linear-gradient(195deg, #42424a 0%, #191919 100%);
+    --cc-on-dark: #ffffff;
+
+    /* Status colours. Used for capacity: ok, warning (90 %), over capacity. */
+    --cc-success: #4caf50;
+    --cc-success-soft: #edf7ee;
+    --cc-warning: #fb8c00;
+    --cc-warning-soft: #fff4e5;
+    --cc-danger: #f44335;
+    --cc-danger-soft: #feeceb;
+    --cc-info: #1a73e8;
+    --cc-info-soft: #e8f1fd;
+
+    /* Shape and depth: small radii and very soft shadows keep it flat and minimal */
+    --cc-radius-sm: 0.25rem;
+    --cc-radius: 0.375rem;
+    --cc-radius-lg: 0.5rem;
+    --cc-radius-pill: 999px;
+    --cc-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    --cc-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    --cc-shadow-lg: 0 12px 32px -8px rgba(0, 0, 0, 0.18);
+    --cc-shadow-dark: 0 4px 20px 0 rgba(0, 0, 0, 0.14), 0 7px 10px -5px rgba(64, 64, 64, 0.4);
+    --cc-focus-ring: 0 0 0 3px rgba(38, 38, 38, 0.12);
+
+    /* Spacing scale */
+    --cc-space-1: 0.25rem;
+    --cc-space-2: 0.5rem;
+    --cc-space-3: 0.75rem;
+    --cc-space-4: 1rem;
+    --cc-space-5: 1.5rem;
+    --cc-space-6: 2rem;
+
+    /* Layout */
+    --cc-sidebar-width: 15.5rem;
+    --cc-sidebar-gap: 1rem;            /* distance from the viewport edges (floating card) */
+    --cc-transition: 150ms ease;
+}
+
+/* ------------------------------------------------------------------ */
+/* 2. Base                                                            */
+/* ------------------------------------------------------------------ */
+
+.cc-app,
+.cc-app * {
+    box-sizing: border-box;
+}
+
+.cc-app {
+    font-family: var(--cc-font);
+    font-size: var(--cc-font-size);
+    line-height: var(--cc-line-height);
+    color: var(--cc-text);
+    background: var(--cc-bg);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "cv11";     /* Inter: single-storey "a", calmer in small UI text */
+}
+
+/* :where() keeps these element defaults at zero class specificity, so component classes such
+   as .cc-nav__link or .cc-card__title always win over them. */
+:where(.cc-app) :where(h1, h2, h3, h4) {
+    color: var(--cc-text);
+    font-weight: 600;
+    line-height: 1.25;
+    margin: 0;
+}
+
+:where(.cc-app) h1 { font-size: 1.5rem; }
+:where(.cc-app) h2 { font-size: 1.25rem; }
+:where(.cc-app) h3 { font-size: 1rem; }
+:where(.cc-app) h4 { font-size: 0.875rem; }
+
+:where(.cc-app) a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.cc-muted   { color: var(--cc-text-muted); }
+.cc-subtle  { color: var(--cc-text-subtle); }
+.cc-small   { font-size: var(--cc-font-size-sm); }
+.cc-mono    { font-family: var(--cc-font-mono); }
+.cc-text-success { color: var(--cc-success); }
+.cc-text-warning { color: var(--cc-warning); }
+.cc-text-danger  { color: var(--cc-danger); }
+.cc-strong  { font-weight: 600; }
+
+/* Small uppercase label, e.g. sidebar section headers and stat card titles */
+.cc-eyebrow {
+    font-size: var(--cc-font-size-xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--cc-text-subtle);
+}
+
+.cc-divider {
+    border: 0;
+    height: 1px;
+    margin: var(--cc-space-4) 0;
+    background: linear-gradient(90deg, transparent, var(--cc-border-strong), transparent);
+}
+
+/* ------------------------------------------------------------------ */
+/* 3. Layout: floating sidebar + main area                            */
+/* ------------------------------------------------------------------ */
+
+.cc-layout {
+    display: flex;
+    min-height: 100vh;
+}
+
+.cc-sidebar {
+    position: sticky;
+    top: var(--cc-sidebar-gap);
+    flex: 0 0 var(--cc-sidebar-width);
+    width: var(--cc-sidebar-width);
+    height: calc(100vh - 2 * var(--cc-sidebar-gap));
+    margin: var(--cc-sidebar-gap) 0 var(--cc-sidebar-gap) var(--cc-sidebar-gap);
+    display: flex;
+    flex-direction: column;
+    background: var(--cc-surface);
+    border: 1px solid var(--cc-border);
+    border-radius: var(--cc-radius-lg);
+    box-shadow: var(--cc-shadow-sm);
+    overflow-y: auto;
+}
+
+.cc-sidebar__brand {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--cc-space-5) var(--cc-space-5) var(--cc-space-4);
+}
+
+.cc-sidebar__logo {
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.cc-sidebar__version {
+    font-size: var(--cc-font-size-xs);
+    color: var(--cc-text-subtle);
+}
+
+.cc-sidebar__section {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--cc-space-4) var(--cc-space-5) var(--cc-space-2);
+}
+
+.cc-sidebar__footer {
+    margin-top: auto;
+    padding: var(--cc-space-4) var(--cc-space-3);
+    border-top: 1px solid var(--cc-border);
+}
+
+.cc-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: var(--cc-sidebar-gap) var(--cc-space-5) var(--cc-space-6);
+}
+
+/* Top bar with breadcrumb (left) and actions (right), no background */
+.cc-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cc-space-4);
+    min-height: 3rem;
+    margin-bottom: var(--cc-space-4);
+}
+
+.cc-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: var(--cc-space-2);
+    font-size: var(--cc-font-size-sm);
+    color: var(--cc-text-muted);
+}
+
+.cc-breadcrumb > * + *::before {
+    content: "/";
+    margin-right: var(--cc-space-2);
+    color: var(--cc-text-subtle);
+}
+
+.cc-breadcrumb__current {
+    color: var(--cc-text);
+    font-weight: 500;
+}
+
+/* Page title with subtitle and actions, e.g. "Company Dating Autumn" + Edit / Add zone / Delete */
+.cc-page-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--cc-space-4);
+    margin-bottom: var(--cc-space-5);
+}
+
+.cc-page-header__subtitle {
+    margin-top: var(--cc-space-1);
+    color: var(--cc-text-muted);
+}
+
+.cc-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cc-space-2);
+}
+
+/* Responsive grid: stat cards, map + zone list, settings sections */
+.cc-grid {
+    display: grid;
+    gap: var(--cc-space-5);
+}
+
+.cc-grid--stats  { grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+.cc-grid--2      { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cc-grid--map    { grid-template-columns: minmax(0, 1fr) 20rem; }   /* map + side panel */
+.cc-grid--form   { grid-template-columns: 20rem minmax(0, 1fr); }   /* form + map */
+
+@media (max-width: 992px) {
+    .cc-layout { flex-direction: column; }
+    .cc-sidebar {
+        position: static;
+        width: auto;
+        height: auto;
+        margin: var(--cc-sidebar-gap);
+    }
+    .cc-main { padding-top: 0; }
+    .cc-grid--2, .cc-grid--map, .cc-grid--form { grid-template-columns: 1fr; }
+}
+
+/* ------------------------------------------------------------------ */
+/* 4. Navigation                                                      */
+/* ------------------------------------------------------------------ */
+
+.cc-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 var(--cc-space-3);
+    margin: 0;
+    list-style: none;
+}
+
+.cc-nav__link {
+    display: flex;
+    align-items: center;
+    gap: var(--cc-space-3);
+    padding: var(--cc-space-2) var(--cc-space-3);
+    border-radius: var(--cc-radius);
+    color: var(--cc-text);
+    font-weight: 500;
+    transition: background var(--cc-transition), color var(--cc-transition);
+}
+
+.cc-nav__link:hover {
+    background: var(--cc-surface-muted);
+}
+
+/* Blazor's NavLink adds "active" to the current link */
+.cc-nav__link.active,
+.cc-nav__link[aria-current="page"] {
+    background: var(--cc-dark-gradient);
+    color: var(--cc-on-dark);
+    box-shadow: var(--cc-shadow-dark);
+}
+
+/* Event entries under Active Events / Past Events */
+.cc-nav__link--sub {
+    padding-left: calc(var(--cc-space-3) + var(--cc-space-4));
+    font-weight: 400;
+    font-size: var(--cc-font-size-sm);
+    color: var(--cc-text-muted);
+}
+
+.cc-nav__link--sub.active {
+    background: var(--cc-surface-muted);
+    color: var(--cc-text);
+    box-shadow: none;
+    font-weight: 600;
+}
+
+.cc-nav__icon {
+    flex: 0 0 1rem;
+    width: 1rem;
+    height: 1rem;
+    opacity: 0.8;
+}
+
+/* Live dot in front of a running event */
+.cc-live-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--cc-success);
+    box-shadow: 0 0 0 3px var(--cc-success-soft);
+}
+
+/* ------------------------------------------------------------------ */
+/* 5. Cards                                                           */
+/* ------------------------------------------------------------------ */
+
+.cc-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--cc-surface);
+    border: 1px solid var(--cc-border);
+    border-radius: var(--cc-radius-lg);
+    box-shadow: var(--cc-shadow);
+}
+
+.cc-card__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--cc-space-3);
+    padding: var(--cc-space-4) var(--cc-space-5) 0;
+}
+
+.cc-card__title {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.cc-card__subtitle {
+    margin-top: 2px;
+    font-size: var(--cc-font-size-sm);
+    color: var(--cc-text-muted);
+}
+
+.cc-card__body {
+    padding: var(--cc-space-4) var(--cc-space-5);
+}
+
+.cc-card__footer {
+    display: flex;
+    align-items: center;
+    gap: var(--cc-space-2);
+    padding: var(--cc-space-3) var(--cc-space-5);
+    border-top: 1px solid var(--cc-border);
+    font-size: var(--cc-font-size-sm);
+    color: var(--cc-text-muted);
+}
+
+/* Stat card: "Active right now 2 events" with a dark icon tile */
+.cc-stat {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--cc-space-3);
+    padding: var(--cc-space-4) var(--cc-space-5);
+}
+
+.cc-stat__label {
+    font-size: var(--cc-font-size-sm);
+    color: var(--cc-text-muted);
+}
+
+.cc-stat__value {
+    margin-top: var(--cc-space-1);
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+}
+
+.cc-icon-tile {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 3rem;
+    width: 3rem;
+    height: 3rem;
+    border-radius: var(--cc-radius);
+    background: var(--cc-dark-gradient);
+    color: var(--cc-on-dark);
+    box-shadow: var(--cc-shadow-dark);
+}
+
+.cc-icon-tile--success { background: var(--cc-success); box-shadow: none; }
+.cc-icon-tile--danger  { background: var(--cc-danger);  box-shadow: none; }
+
+/* ------------------------------------------------------------------ */
+/* 6. Buttons                                                         */
+/* ------------------------------------------------------------------ */
+
+.cc-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cc-space-2);
+    padding: 0.5rem 1rem;
+    border: 1px solid transparent;
+    border-radius: var(--cc-radius);
+    font: inherit;
+    font-size: var(--cc-font-size-sm);
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background var(--cc-transition), border-color var(--cc-transition),
+                box-shadow var(--cc-transition), transform var(--cc-transition);
+}
+
+.cc-btn:focus-visible { outline: none; box-shadow: var(--cc-focus-ring); }
+.cc-btn:active { transform: translateY(1px); }
+.cc-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+.cc-btn--primary {
+    background: var(--cc-dark-gradient);
+    color: var(--cc-on-dark);
+    box-shadow: var(--cc-shadow-dark);
+}
+.cc-btn--primary:hover { box-shadow: 0 6px 14px -4px rgba(20, 22, 26, 0.45); }
+
+.cc-btn--secondary {
+    background: var(--cc-surface);
+    border-color: var(--cc-border-strong);
+    color: var(--cc-text);
+}
+.cc-btn--secondary:hover { background: var(--cc-surface-muted); }
+
+.cc-btn--ghost {
+    background: transparent;
+    color: var(--cc-text-muted);
+}
+.cc-btn--ghost:hover { background: var(--cc-surface-muted); color: var(--cc-text); }
+
+/* Destructive actions: Delete event, Delete zone, Sign out (in the dialog) */
+.cc-btn--danger {
+    background: var(--cc-danger);
+    color: #ffffff;
+}
+.cc-btn--danger:hover { background: #d8352a; }
+
+.cc-btn--danger-outline {
+    background: var(--cc-surface);
+    border-color: var(--cc-danger);
+    color: var(--cc-danger);
+}
+.cc-btn--danger-outline:hover { background: var(--cc-danger-soft); }
+
+.cc-btn--sm { padding: 0.3125rem 0.625rem; font-size: var(--cc-font-size-xs); }
+.cc-btn--block { width: 100%; }
+
+/* Square icon button, e.g. map zoom or the "+" next to Active Events */
+.cc-btn--icon {
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* 7. Forms                                                           */
+/* ------------------------------------------------------------------ */
+
+.cc-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cc-space-1);
+    margin-bottom: var(--cc-space-4);
+}
+
+.cc-label {
+    font-size: var(--cc-font-size-sm);
+    font-weight: 500;
+    color: var(--cc-text);
+}
+
+.cc-label--required::after {
+    content: " *";
+    color: var(--cc-danger);
+}
+
+.cc-hint {
+    font-size: var(--cc-font-size-xs);
+    color: var(--cc-text-subtle);
+}
+
+.cc-input,
+.cc-select,
+.cc-textarea {
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--cc-border-strong);
+    border-radius: var(--cc-radius);
+    background: var(--cc-surface);
+    color: var(--cc-text);
+    font: inherit;
+    transition: border-color var(--cc-transition), box-shadow var(--cc-transition);
+}
+
+.cc-input::placeholder,
+.cc-textarea::placeholder { color: var(--cc-text-subtle); }
+
+.cc-input:focus,
+.cc-select:focus,
+.cc-textarea:focus {
+    outline: none;
+    border-color: var(--cc-dark);
+    box-shadow: var(--cc-focus-ring);
+}
+
+.cc-input:disabled,
+.cc-input[readonly],
+.cc-select:disabled {
+    background: var(--cc-surface-muted);
+    color: var(--cc-text-muted);
+}
+
+/* Invalid state. Blazor's InputBase adds "invalid" when validation fails. */
+.cc-input.invalid,
+.cc-select.invalid,
+.cc-input--invalid {
+    border-color: var(--cc-danger);
+}
+.cc-input.invalid:focus,
+.cc-input--invalid:focus { box-shadow: 0 0 0 3px var(--cc-danger-soft); }
+
+/* Blazor's <ValidationMessage> renders div.validation-message */
+.cc-app .validation-message,
+.cc-field-error {
+    font-size: var(--cc-font-size-xs);
+    color: var(--cc-danger);
+}
+
+/* Date + time side by side (Start / End) */
+.cc-input-row {
+    display: flex;
+    gap: var(--cc-space-2);
+}
+.cc-input-row > :first-child { flex: 1 1 auto; }
+.cc-input-row > :last-child  { flex: 0 0 6.5rem; }
+
+/* Settings rows: label + description on the left, control on the right */
+.cc-setting {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 18rem);
+    align-items: center;
+    gap: var(--cc-space-4);
+    padding: var(--cc-space-3) 0;
+    border-bottom: 1px solid var(--cc-border);
+}
+.cc-setting:last-child { border-bottom: 0; }
+
+/* ------------------------------------------------------------------ */
+/* 8. Tables                                                          */
+/* ------------------------------------------------------------------ */
+
+.cc-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--cc-font-size-sm);
+}
+
+.cc-table th {
+    padding: var(--cc-space-2) var(--cc-space-3);
+    text-align: left;
+    font-size: var(--cc-font-size-xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--cc-text-subtle);
+    border-bottom: 1px solid var(--cc-border);
+}
+
+.cc-table td {
+    padding: var(--cc-space-3);
+    border-bottom: 1px solid var(--cc-border);
+    vertical-align: middle;
+}
+
+.cc-table tbody tr:last-child td { border-bottom: 0; }
+.cc-table tbody tr:hover td { background: var(--cc-surface-muted); }
+
+.cc-table .cc-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Summary row, e.g. "Whole event" in History */
+.cc-table tfoot td {
+    font-weight: 600;
+    border-top: 1px solid var(--cc-border-strong);
+    border-bottom: 0;
+}
+
+/* A zone that went over capacity */
+.cc-table tr.cc-row--danger td:first-child { color: var(--cc-danger); font-weight: 600; }
+
+/* ------------------------------------------------------------------ */
+/* 9. Badges, capacity bars and zone items                            */
+/* ------------------------------------------------------------------ */
+
+.cc-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cc-space-1);
+    padding: 0.125rem 0.5rem;
+    border-radius: var(--cc-radius-pill);
+    font-size: var(--cc-font-size-xs);
+    font-weight: 600;
+    background: var(--cc-surface-muted);
+    color: var(--cc-text-muted);
+}
+
+.cc-badge--success { background: var(--cc-success-soft); color: var(--cc-success); }
+.cc-badge--warning { background: var(--cc-warning-soft); color: var(--cc-warning); }
+.cc-badge--danger  { background: var(--cc-danger-soft);  color: var(--cc-danger); }
+.cc-badge--info    { background: var(--cc-info-soft);    color: var(--cc-info); }
+
+/* Capacity bar. Set the width inline: style="width: 90%" (capped at 100 %). */
+.cc-progress {
+    height: 0.375rem;
+    border-radius: var(--cc-radius-pill);
+    background: var(--cc-border);
+    overflow: hidden;
+}
+
+.cc-progress__bar {
+    height: 100%;
+    max-width: 100%;
+    border-radius: inherit;
+    background: var(--cc-dark);
+    transition: width 400ms ease;
+}
+
+.cc-progress__bar--warning { background: var(--cc-warning); }   /* >= 90 % of capacity (ID-27) */
+.cc-progress__bar--danger  { background: var(--cc-danger); }    /* over capacity */
+
+/* One zone in the zone list next to the live map */
+.cc-zone {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cc-space-2);
+    padding: var(--cc-space-3) var(--cc-space-4);
+    border: 1px solid var(--cc-border);
+    border-radius: var(--cc-radius);
+    background: var(--cc-surface);
+}
+
+.cc-zone + .cc-zone { margin-top: var(--cc-space-3); }
+
+.cc-zone__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--cc-space-2);
+    font-weight: 600;
+}
+
+.cc-zone__count {
+    font-size: var(--cc-font-size-sm);
+    color: var(--cc-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.cc-zone--warning { border-color: var(--cc-warning); }
+.cc-zone--danger {
+    border-color: var(--cc-danger);
+    background: var(--cc-danger-soft);
+}
+
+/* ------------------------------------------------------------------ */
+/* 10. Map                                                            */
+/* ------------------------------------------------------------------ */
+
+/* Container for the Leaflet map; give it a height where it is used */
+.cc-map {
+    position: relative;
+    min-height: 28rem;
+    border-radius: var(--cc-radius);
+    overflow: hidden;
+    background: var(--cc-surface-muted);
+}
+
+/* Map drawing tools: Draw event area / Draw zone / Move points / Clear */
+.cc-segmented {
+    display: inline-flex;
+    padding: 3px;
+    gap: 2px;
+    border-radius: var(--cc-radius);
+    background: var(--cc-surface-muted);
+    border: 1px solid var(--cc-border);
+}
+
+.cc-segmented__item {
+    padding: 0.375rem 0.75rem;
+    border: 0;
+    border-radius: var(--cc-radius-sm);
+    background: transparent;
+    font: inherit;
+    font-size: var(--cc-font-size-sm);
+    color: var(--cc-text-muted);
+    cursor: pointer;
+}
+
+.cc-segmented__item:hover { color: var(--cc-text); }
+
+.cc-segmented__item--active,
+.cc-segmented__item[aria-pressed="true"] {
+    background: var(--cc-surface);
+    color: var(--cc-text);
+    font-weight: 600;
+    box-shadow: var(--cc-shadow-sm);
+}
+
+/* "Live – updated 3 s ago" */
+.cc-live-status {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cc-space-2);
+    font-size: var(--cc-font-size-sm);
+    color: var(--cc-text-muted);
+}
+
+/* ------------------------------------------------------------------ */
+/* 11. Alerts, dialogs and toasts                                     */
+/* ------------------------------------------------------------------ */
+
+/* Inline message, e.g. "Wrong username or password" or "Api cannot be reached" */
+.cc-alert {
+    display: flex;
+    gap: var(--cc-space-2);
+    padding: var(--cc-space-3) var(--cc-space-4);
+    border-radius: var(--cc-radius);
+    border: 1px solid transparent;
+    font-size: var(--cc-font-size-sm);
+}
+
+.cc-alert--danger  { background: var(--cc-danger-soft);  border-color: #f7c7c3; color: #a5281f; }
+.cc-alert--warning { background: var(--cc-warning-soft); border-color: #f6d9a8; color: #8a5300; }
+.cc-alert--success { background: var(--cc-success-soft); border-color: #bfe3c8; color: #22703a; }
+.cc-alert--info    { background: var(--cc-info-soft);    border-color: #c3d6f7; color: #1d4fa3; }
+
+/* Confirmation dialog: Delete event / Delete zone / Sign out */
+.cc-dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1050;
+    display: grid;
+    place-items: center;
+    padding: var(--cc-space-4);
+    background: rgba(20, 22, 26, 0.4);
+    backdrop-filter: blur(2px);
+}
+
+.cc-dialog {
+    width: min(26rem, 100%);
+    padding: var(--cc-space-5);
+    border-radius: var(--cc-radius-lg);
+    background: var(--cc-surface);
+    box-shadow: var(--cc-shadow-lg);
+}
+
+.cc-dialog__title {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.cc-dialog__body {
+    margin: var(--cc-space-2) 0 var(--cc-space-5);
+    color: var(--cc-text-muted);
+}
+
+.cc-dialog__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--cc-space-2);
+}
+
+/* Notification, e.g. "Hall A has reached 90 % of its capacity" (ID-27) */
+.cc-toast-stack {
+    position: fixed;
+    right: var(--cc-space-5);
+    bottom: var(--cc-space-5);
+    z-index: 1060;
+    display: flex;
+    flex-direction: column;
+    gap: var(--cc-space-2);
+    width: min(22rem, calc(100vw - 2 * var(--cc-space-5)));
+}
+
+.cc-toast {
+    display: flex;
+    gap: var(--cc-space-3);
+    padding: var(--cc-space-3) var(--cc-space-4);
+    border-radius: var(--cc-radius);
+    border-left: 4px solid var(--cc-dark);
+    background: var(--cc-surface);
+    box-shadow: var(--cc-shadow-lg);
+}
+
+.cc-toast--warning { border-left-color: var(--cc-warning); }
+.cc-toast--danger  { border-left-color: var(--cc-danger); }
+
+/* ------------------------------------------------------------------ */
+/* 12. Sign in                                                        */
+/* ------------------------------------------------------------------ */
+
+.cc-auth {
+    display: grid;
+    place-items: center;
+    min-height: 100vh;
+    padding: var(--cc-space-4);
+    background: var(--cc-bg);
+}
+
+.cc-auth__card {
+    width: min(24rem, 100%);
+    padding: var(--cc-space-6);
+    border-radius: var(--cc-radius-lg);
+    background: var(--cc-surface);
+    border: 1px solid var(--cc-border);
+    box-shadow: var(--cc-shadow);
+}
+
+.cc-auth__brand {
+    margin-bottom: var(--cc-space-5);
+    text-align: center;
+}
+
+/* ------------------------------------------------------------------ */
+/* 13. Empty and loading states                                       */
+/* ------------------------------------------------------------------ */
+
+.cc-empty {
+    padding: var(--cc-space-6) var(--cc-space-4);
+    text-align: center;
+    color: var(--cc-text-muted);
+}
+
+.cc-skeleton {
+    border-radius: var(--cc-radius-sm);
+    background: linear-gradient(90deg, var(--cc-border) 25%, var(--cc-surface-muted) 50%, var(--cc-border) 75%);
+    background-size: 200% 100%;
+    animation: cc-shimmer 1.4s infinite linear;
+}
+
+@keyframes cc-shimmer {
+    from { background-position: 200% 0; }
+    to   { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cc-skeleton { animation: none; }
+    .cc-progress__bar, .cc-btn, .cc-nav__link { transition: none; }
+}

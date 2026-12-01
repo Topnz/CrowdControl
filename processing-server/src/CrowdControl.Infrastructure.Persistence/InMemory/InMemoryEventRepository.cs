@@ -19,6 +19,22 @@ public sealed class InMemoryEventRepository : IEventRepository
             : throw new InvalidOperationException($"Event {eventToSave.Id} already exists.");
     }
 
+    public Task UpdateAsync(Event eventToUpdate, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        if (!_events.ContainsKey(eventToUpdate.Id))
+        {
+            throw new InvalidOperationException($"Event {eventToUpdate.Id} has not been saved.");
+        }
+
+        // The stored object is usually the same instance the caller changed; storing it again
+        // keeps this correct if the caller worked on a copy
+        _events[eventToUpdate.Id] = eventToUpdate;
+
+        return Task.CompletedTask;
+    }
+
     public Task<IReadOnlyList<Event>> GetActiveAsync(DateTime now, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
