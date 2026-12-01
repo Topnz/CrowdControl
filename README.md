@@ -71,12 +71,18 @@ The RabbitMQ management UI is at http://localhost:15672 (user and password: `cro
 
 By default the Api uses docker's main-db (`ConnectionStrings:MainDb` in the Api's `appsettings.json`). To use a hosted PostgreSQL such as [Neon](https://neon.tech) instead, set the connection string locally. It contains a password, so it must **never** go into `appsettings.json` or git.
 
-1. **Create the database (once per team):** a Neon project in an EU region (e.g. *AWS Europe Central 1 – Frankfurt*), since the data is about participants in the EU. Name the database e.g. `maindb`.
+1. **Create the database (once per team, already done):** a Neon project in an EU region (e.g. *AWS Europe Central 1 – Frankfurt*), since the data is about participants in the EU. Name the database e.g. `maindb`.
 2. **Copy the connection string:** in Neon, *Connect* → turn **Connection pooling off** (the direct connection, which Neon recommends for schema migrations; the Api runs them at startup) → copy the `postgresql://…` URL. The Api accepts the URL as it is, and also the `Host=…;Password=…` format.
 3. **Set it on your machine** (from the repo root), either as a user secret:
 
    ```bash
    dotnet user-secrets set "ConnectionStrings:MainDb" "postgresql://…" --project processing-server/src/CrowdControl.Api
+   ```
+
+   or from any folder with the Api's user secrets ID instead of `--project`:
+
+   ```bash
+   dotnet user-secrets set "ConnectionStrings:MainDb" "postgresql://…" --id d0927609-eee8-4d73-90ba-85a6780428e0
    ```
 
    or as the environment variable `ConnectionStrings__MainDb`. Both work in all three modes. Remove it again with `dotnet user-secrets remove "ConnectionStrings:MainDb" --project processing-server/src/CrowdControl.Api`.

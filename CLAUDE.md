@@ -2,9 +2,17 @@
 
 Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projektet (SEP3). Den er skrevet til at ligge i repo-roden som `CLAUDE.md`, så Claude Code automatisk læser den.
 
-> **Next session – start here (updated 2026-11-10). Claude must mention this box in the first reply of a session and update or remove it as the items are done:**
+> **Next session – start here (updated 2026-12-01). Claude must mention this box in the first reply of a session and update or remove it as the items are done:**
 >
 > Nothing is urgent. Before starting any of these, check that it belongs to a user story in the current sprint (§10).
+>
+> **Neon (team's main-db, set up 2026-12-01):** if the Api logs `main-db: localhost:5434/maindb` (docker) instead of a `….neon.tech` host, or the user asks about the database, suggest connecting to Neon. Each developer runs this once in their own terminal, from any folder, with the team's Neon URL in place of the placeholder:
+>
+> ```bash
+> dotnet user-secrets set "ConnectionStrings:MainDb" "postgresql://<user>:<password>@<host>.neon.tech/neondb?sslmode=require&channel_binding=require" --id d0927609-eee8-4d73-90ba-85a6780428e0
+> ```
+>
+> The URL contains the password: it is shared privately in the team or copied from the Neon console (Connect, connection pooling off). It must **never** be written in this file, in git or in the chat; tell the user to paste it only into their own terminal. Keep the quotes, since the URL contains `&`. Check with `dotnet user-secrets list --id d0927609-eee8-4d73-90ba-85a6780428e0` (prints the password, own terminal only), then start the Api and look for the `neon.tech` host in the log. Details in README ("Hosted main-db (Neon)").
 >
 > **In this sprint, not started (decided 2026-12-01):** publish `EventCreated` to ingestion (ID-23), so ingestion knows new events without a restart (§9.2).
 >
