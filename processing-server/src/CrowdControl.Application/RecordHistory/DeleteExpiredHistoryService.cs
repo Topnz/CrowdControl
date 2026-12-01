@@ -1,30 +1,45 @@
+using CrowdControl.Application.ManageEvent;
+
 namespace CrowdControl.Application.RecordHistory;
 
 /// <summary>
-/// Deletes history entries older than 24 months (ID-39), without the organizer doing anything.
+/// Deletes data older than 24 months (ID-39), without the organizer doing anything.
 /// The retention period is fixed and stated on the consent page, so it is not configurable.
-/// Only the participant counts are deleted; the events themselves are kept.
+/// History entries older than 24 months are deleted, and so are events that ended more than
+/// 24 months ago, together with their area, zones and history.
 /// </summary>
 public class DeleteExpiredHistoryService
 {
     public const int RetentionMonths = 24;
 
-    private readonly IHistoryRepository _repository;
+    private readonly IHistoryRepository _history;
+    private readonly IEventRepository _events;
 
-    public DeleteExpiredHistoryService(IHistoryRepository repository)
+    public DeleteExpiredHistoryService(IHistoryRepository history, IEventRepository events)
     {
-        _repository = repository;
+        _history = history;
+        _events = events;
     }
 
     /// <summary>
-    /// Entries exactly 24 months old are kept; only entries older than that are deleted.
+    /// Data exactly 24 months old is kept; only data older than that is deleted. An event counts
+    /// from its end time, so a running or recent event is never deleted.
     /// </summary>
     /// <param name="now">The current time in UTC.</param>
-    /// <returns>The number of deleted entries.</returns>
-    public Task<int> DeleteExpiredAsync(DateTime now, CancellationToken ct)
+    public async Task<ExpiredDataDeleted> DeleteExpiredAsync(DateTime now, CancellationToken ct)
     {
-        return _repository.DeleteOlderThanAsync(CutoffFor(now), ct);
+        DateTime cutoff = CutoffFor(now);
+
+        // History first, so the count of deleted entries does not depend on the cascade
+        int entries = await _history.DeleteOlderThanAsync(cutoff, ct);
+        int events = await _events.DeleteEndedBeforeAsync(cutoff, ct);
+        return new ExpiredDataDeleted(events, entries);
     }
 
     public static DateTime CutoffFor(DateTime now) => now.AddMonths(-RetentionMonths);
 }
+
+/// <summary>What one run of <see cref="DeleteExpiredHistoryService"/> deleted.</summary>
+/// <param name="Events">Deleted events (their zones and areas went with them).</param>
+/// <param name="HistoryEntries">Deleted event and zone history entries.</param>
+public record ExpiredDataDeleted(int Events, int HistoryEntries);

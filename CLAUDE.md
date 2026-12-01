@@ -97,7 +97,7 @@ Konsekvenser for arkitekturen:
   - The cleanup is a breaking contract change and is not part of ID-25 (best with ID-26, agree with the Java developer): `PositionReceived.v2` without `zoneIds`, then remove the zone lookup from Java (`FilteredPosition`, `PosData`, `Event.zonesContaining`) and `ZoneIds` from the C# `PositionReceived`.
 - Sendeinterval og eventets sluttid skal kunne hentes af mobil-appen (via ingestion-server), da appen skal sende i det valgte interval og stoppe automatisk. Det kræver felter i `contracts/`.
 - Hver position har nøjagtighed i meter (`accuracy` fra Geolocation API), som sendes med hele vejen til processing-server, så upræcise positioner kan frasorteres før zone-optælling (ID-40).
-- Raw positions are not persisted. Only participant counts per event and zone at a timestamp are stored (history entries, §1.4, not grid cells), and they are deleted automatically after 24 months (fast opbevaringstid, ikke konfigurerbar). Opbevaringstiden står som fast tekst på samtykkesiden.
+- Raw positions are not persisted. Only participant counts per event and zone at a timestamp are stored (history entries, §1.4, not grid cells), and they are deleted automatically after 24 months (fast opbevaringstid, ikke konfigurerbar). An event is deleted completely, with its zones, 24 months after it ended (§9.4). Opbevaringstiden står som fast tekst på samtykkesiden.
 
 ### 1.1 Begreber
 
@@ -817,7 +817,7 @@ main-db follows the GR diagram (§1.4): `organizers`, `events`, `event_perimeter
 - `history_entries.timestamp` and `zone_history_entries.timestamp` have an index for ID-39's delete query.
 - `MainDbModelTests` fail when a configuration changes without a new migration.
 
-**ID-39 delete job (done 2026-12-01):** `DeleteExpiredHistoryService` (Application) deletes event and zone history entries older than 24 months through `IHistoryRepository.DeleteOlderThanAsync` (EF: `ExecuteDeleteAsync`). `ExpiredHistoryCleaner` (Api) runs it at startup and then once a day. Entries exactly 24 months old are kept. **Events and zones are never deleted** (team decision): they are needed for history playback, where participants in the zones and the event area are replayed over time (ID-37/38).
+**ID-39 delete job (done 2026-12-01):** `DeleteExpiredHistoryService` (Application) deletes event and zone history entries older than 24 months through `IHistoryRepository.DeleteOlderThanAsync` (EF: `ExecuteDeleteAsync`). `ExpiredHistoryCleaner` (Api) runs it at startup and then once a day. Entries exactly 24 months old are kept. **Events that ended more than 24 months ago are deleted completely (decided 2026-12-01, replaces the earlier decision to keep them):** the same service calls `IEventRepository.DeleteEndedBeforeAsync`, and `ON DELETE CASCADE` removes the event's perimeter, zones, zone boundaries and history. The age counts from `end_time`, so a long event is not deleted while it is still within 24 months of its end. Until an event is deleted, it and its zones are kept for history playback (ID-37/38). This job is the only code that deletes events; the endpoint for deleting an event (ID-35) is not made yet.
 
 **Not done:** seeding the organizer account. Zones created with `POST /events/{eventId}/zones` (ID-25, §9.3) are stored through `UpdateAsync`, so real events now get `zone_history_entries`.
 

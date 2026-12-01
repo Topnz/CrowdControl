@@ -3,7 +3,7 @@ using CrowdControl.Application.RecordHistory;
 namespace CrowdControl.Api;
 
 /// <summary>
-/// Deletes history entries older than 24 months (ID-39) at startup and then once a day,
+/// Deletes history entries and ended events older than 24 months (ID-39) at startup and then once a day,
 /// so the organizer does not have to do anything.
 /// </summary>
 public class ExpiredHistoryCleaner(
@@ -25,9 +25,10 @@ public class ExpiredHistoryCleaner(
                 using IServiceScope scope = scopeFactory.CreateScope();
                 DeleteExpiredHistoryService service =
                     scope.ServiceProvider.GetRequiredService<DeleteExpiredHistoryService>();
-                int deleted = await service.DeleteExpiredAsync(DateTime.UtcNow, stoppingToken);
-                logger.LogInformation("Slettede {Count} historikrækker ældre end {Months} måneder",
-                    deleted, DeleteExpiredHistoryService.RetentionMonths);
+                ExpiredDataDeleted deleted = await service.DeleteExpiredAsync(DateTime.UtcNow, stoppingToken);
+                logger.LogInformation(
+                    "Slettede {Events} events og {Entries} historikrækker ældre end {Months} måneder",
+                    deleted.Events, deleted.HistoryEntries, DeleteExpiredHistoryService.RetentionMonths);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
