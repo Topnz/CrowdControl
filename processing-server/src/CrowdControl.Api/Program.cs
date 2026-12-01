@@ -3,14 +3,21 @@ using CrowdControl.Api.Hubs;
 using CrowdControl.Application;
 using CrowdControl.Application.ManageEvent;
 using CrowdControl.Application.MonitorEvent;
+using CrowdControl.Application.RecordHistory;
 using CrowdControl.Infrastructure.Messaging;
 using CrowdControl.Infrastructure.Persistence;
+using CrowdControl.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Repositories are chosen by "Persistence:Mode" in appsettings.json (InMemory until EF Core
-// repositories exist)
+// User secrets are only loaded automatically in Development; Offline also needs them, so a
+// hosted main-db (e.g. Neon, ConnectionStrings:MainDb) works in all three modes. Never in git.
+if (builder.Environment.IsEnvironment("Offline"))
+    builder.Configuration.AddUserSecrets<Program>(optional: true);
+
+// Repositories are chosen by "Persistence:Mode" in appsettings.json: Database (main-db, default)
+// or InMemory
 builder.Services.AddPersistence(builder.Configuration);
 
 builder.Services.AddControllers();
@@ -68,6 +75,11 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
 builder.Services.AddSingleton(new GridAggregator("Positioner fra køen"));
 builder.Services.AddSingleton<LatestHeatmap>();
 builder.Services.AddHostedService<HeatmapBroadcaster>();
+builder.Services.AddSingleton<ParticipantCounter>();
+builder.Services.AddScoped<RecordHistoryService>();
+builder.Services.AddHostedService<HistoryRecorder>();
+builder.Services.AddScoped<DeleteExpiredHistoryService>();
+builder.Services.AddHostedService<ExpiredHistoryCleaner>();
 builder.Services.AddSingleton<IReceivePositionUseCase, ReceivePositionService>();
 builder.Services.AddScoped<EventService>();
 // Offline runs without RabbitMQ (fake messaging comes later). So do the integration tests
@@ -77,11 +89,24 @@ if (!builder.Environment.IsEnvironment("Offline") && !builder.Environment.IsEnvi
 
 var app = builder.Build();
 
-// Updates main-db to the latest EF Core migration at startup (requires docker compose)
+// Updates main-db to the latest EF Core migration at startup (docker compose, or the hosted
+// database when ConnectionStrings:MainDb points to one)
 if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Offline"))
 {
+    app.Logger.LogInformation("main-db: {Database}",
+        MainDbConnectionString.Describe(MainDbConnectionString.Normalize(app.Configuration.GetConnectionString("MainDb")!)));
     using var scope = app.Services.CreateScope();
-    scope.ServiceProvider.GetRequiredService<MainDbContext>().Database.Migrate();
+    MainDbContext db = scope.ServiceProvider.GetRequiredService<MainDbContext>();
+    db.Database.Migrate();
+
+    // Demo data in an empty main-db, so the dashboard has something to show. Only in Database
+    // mode (InMemory would not see it), and never when main-db already has events.
+    bool databaseMode = (app.Configuration["Persistence:Mode"] ?? "Database") == "Database";
+    if (databaseMode && app.Configuration.GetValue("Seed:DemoData", false)
+        && await MainDbSeeder.SeedIfEmptyAsync(db, DateTime.UtcNow, CancellationToken.None))
+    {
+        app.Logger.LogInformation("main-db was empty and has been seeded with demo data (Seed:DemoData)");
+    }
 }
 
 app.UseCors();

@@ -1,4 +1,6 @@
 using CrowdControl.Application.MonitorEvent;
+using CrowdControl.Application.RecordHistory;
+using CrowdControl.Domain;
 
 namespace CrowdControl.Application;
 
@@ -16,10 +18,12 @@ public class ReceivePositionService : IReceivePositionUseCase
     public const double MaxAccuracyMeters = 50;
 
     private readonly GridAggregator _aggregator;
+    private readonly ParticipantCounter _participantCounter;
 
-    public ReceivePositionService(GridAggregator aggregator)
+    public ReceivePositionService(GridAggregator aggregator, ParticipantCounter participantCounter)
     {
         _aggregator = aggregator;
+        _participantCounter = participantCounter;
     }
 
     public Task HandleAsync(PositionReceived position, CancellationToken ct)
@@ -27,7 +31,13 @@ public class ReceivePositionService : IReceivePositionUseCase
         if (position.Accuracy > MaxAccuracyMeters)
             return Task.CompletedTask;
 
+        // Live heatmap (grid cells, ID-17)
         _aggregator.Add(position.Latitude, position.Longitude);
+
+        // History (distinct participants per event and zone, ID-37/38). The zones are looked up
+        // in processing-server when the window is recorded; zoneIds is not used (ID-25, decision 9).
+        _participantCounter.Add(position.EventId, position.SessionId,
+            new GeoPoint { Latitude = position.Latitude, Longitude = position.Longitude });
         return Task.CompletedTask;
     }
 }
