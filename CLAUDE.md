@@ -372,7 +372,7 @@ Hvert modul har `<parent>` = `dk.crowdcontrol:ingestion-server:0.0.1-SNAPSHOT`. 
 | `adapter-rabbit-out` | `application`, `spring-boot-starter-amqp` | `spring-boot-starter-amqp-test` |
 | `adapter-persistence-postgis` | `application`, `spring-boot-starter-jdbc`, `spring-boot-starter-flyway`, `org.flywaydb:flyway-database-postgresql`, `org.postgresql:postgresql` (scope runtime) | `spring-boot-starter-jdbc-test`, `spring-boot-starter-flyway-test` |
 | `adapter-processing-client` | `application`, `spring-boot-starter-restclient` | – |
-| `adapter-in-memory` | `application`, `spring-boot-starter` | – |
+| `adapter-in-memory` | `application`, `spring-boot-starter` | `org.junit.jupiter:junit-jupiter` |
 | `bootstrap` | `application`, alle `adapter-*`, `spring-boot-starter` | `spring-boot-starter-test` |
 
 Kun `bootstrap` har dette i sin pom, så kun det modul bygges til en kørbar jar:
