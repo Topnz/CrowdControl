@@ -2,15 +2,25 @@
 
 Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projektet (SEP3). Den er skrevet til at ligge i repo-roden som `CLAUDE.md`, så Claude Code automatisk læser den.
 
-> **Next session – start here (updated 2026-11-10). Claude must mention this box in the first reply of a session and update or remove it as the items are done:**
+> **Next session – start here (updated 2026-12-01). Claude must mention this box in the first reply of a session and update or remove it as the items are done:**
 >
 > Nothing is urgent. Before starting any of these, check that it belongs to a user story in the current sprint (§10).
 >
+> **Neon (team's main-db, set up 2026-12-01):** if the Api logs `main-db: localhost:5434/maindb` (docker) instead of a `….neon.tech` host, or the user asks about the database, suggest connecting to Neon. Each developer runs this once in their own terminal, from any folder, with the team's Neon URL in place of the placeholder:
+>
+> ```bash
+> dotnet user-secrets set "ConnectionStrings:MainDb" "postgresql://<user>:<password>@<host>.neon.tech/neondb?sslmode=require&channel_binding=require" --id d0927609-eee8-4d73-90ba-85a6780428e0
+> ```
+>
+> The URL contains the password: it is shared privately in the team or copied from the Neon console (Connect, connection pooling off). It must **never** be written in this file, in git or in the chat; tell the user to paste it only into their own terminal. Keep the quotes, since the URL contains `&`. Check with `dotnet user-secrets list --id d0927609-eee8-4d73-90ba-85a6780428e0` (prints the password, own terminal only), then start the Api and look for the `neon.tech` host in the log. Details in README ("Hosted main-db (Neon)").
+>
+> **In this sprint, not started (decided 2026-12-01):** publish `EventCreated` to ingestion (ID-23), so ingestion knows new events without a restart (§9.2).
+>
 > **ID-25 (create zones) is merged (PR #37, 2026-12-01).** Left: try it against the real Api (Docker, requests 9–15 in `Events.http`, then `/events/{eventId}/zones` with `Dashboard – lokal`). The follow-ups for Edit Event (ID-33) after the merge with main are in §9.3 ("After the merge with Edit Event"); tell whoever owns `EditEvent.razor`.
 >
-> **Follow-ups from ID-13 (create event, PR #33):** `EventCreated` to ingestion (ID-23), `GET /events/{id}`, EF Core repositories + migration, and three team decisions. Details in §9.2.
+> **Follow-ups from ID-13 (create event, PR #33):** three team decisions. Details in §9.2.
 >
-> **Dashboard UI:** the Balsamiq mockup of the finished dashboard is the target design for every dashboard page (§1.4, `docs/architecture/design/balsamiq/`). The visual style (clean, minimal, like `material-dashboard.png`) is in §1.5, with a ready but unused stylesheet `wwwroot/css/theme.css`. Check both before building or changing a page.
+> **Dashboard UI:** the Balsamiq mockup of the finished dashboard is the target design for every dashboard page (§1.5, `docs/architecture/design/balsamiq/`). The visual style (clean, minimal, like `material-dashboard.png`) is in §1.6, with a ready but unused stylesheet `wwwroot/css/theme.css`. Check both before building or changing a page.
 >
 > **To-dos, can be done whenever:**
 > - **HeatmapSnapshot v2:** agree on what the snapshot sent to the dashboard over SignalR should contain, and use the fields Java already sends. Seven decisions, with the background, are in §9 ("HeatmapSnapshot v2").
@@ -87,7 +97,7 @@ Konsekvenser for arkitekturen:
   - The cleanup is a breaking contract change and is not part of ID-25 (best with ID-26, agree with the Java developer): `PositionReceived.v2` without `zoneIds`, then remove the zone lookup from Java (`FilteredPosition`, `PosData`, `Event.zonesContaining`) and `ZoneIds` from the C# `PositionReceived`.
 - Sendeinterval og eventets sluttid skal kunne hentes af mobil-appen (via ingestion-server), da appen skal sende i det valgte interval og stoppe automatisk. Det kræver felter i `contracts/`.
 - Hver position har nøjagtighed i meter (`accuracy` fra Geolocation API), som sendes med hele vejen til processing-server, så upræcise positioner kan frasorteres før zone-optælling (ID-40).
-- Rå positioner persisteres ikke; kun aggregerede grid-celler gemmes, og de slettes automatisk efter 24 måneder (fast opbevaringstid, ikke konfigurerbar). Opbevaringstiden står som fast tekst på samtykkesiden.
+- Raw positions are not persisted. Only participant counts per event and zone at a timestamp are stored (history entries, §1.4, not grid cells), and they are deleted automatically after 24 months (fast opbevaringstid, ikke konfigurerbar). Opbevaringstiden står som fast tekst på samtykkesiden.
 
 ### 1.1 Begreber
 
@@ -147,7 +157,7 @@ int y = (int)Math.Floor((latitude - _minLat) / _cellSizeLat);
   - An irregular polygon has no natural centre. For a long or L-shaped area, rings around a centre fit the shape worse than squares, and polar cells stick out of the polygon just as much.
   - Distances in metres need a projection from latitude/longitude.
 - **Sending each cell's centre (latitude/longitude) instead of its indices:** **keep the indices.**
-  - `(x, y)` is the cell's identity. History (ID-10, ID-38) stores aggregated cells and plays them back over time, which needs an exact key to sum and compare on. Doubles have rounding problems when finding "the same cell" in two snapshots.
+  - `(x, y)` is the cell's identity. Doubles have rounding problems when finding "the same cell" in two snapshots. (This point used to argue that history stores cells; it does not, see §1.4.)
   - The server counts in indices anyway; the snapshot shows the grid as it is.
   - The client can compute a cell's centre or corners in one line (`minLon + (x + 0.5) * cellSizeLon`, see `map.js`). If that becomes a burden, `HeatmapSnapshot.v2` can send the centre as well as the indices.
 - **Renaming `x`/`y` to `column`/`row`:** the contract describes them as "Column index" and "Row index", but renaming the JSON fields breaks the contract. Do it in `HeatmapSnapshot.v2` together with `eventId` and `zoneId` (section 9), so there is one breaking change instead of two. Until then `GridCell` and the DTOs keep `X`/`Y`, so the Application model, the DTOs and the contract use the same names. Local loop variables can be named `column`/`row` (as in `FakeHeatmapFeed`).
@@ -155,7 +165,22 @@ int y = (int)Math.Floor((latitude - _minLat) / _cellSizeLat);
 
 Changing the aggregation or the snapshot affects `GridAggregator`, the contract (a new version), both sets of DTOs and history, so agree on it first.
 
-### 1.4 Dashboard mockup (Balsamiq, added 2026-12-01)
+### 1.4 History is stored as participant counts, not grid cells (team decision, recorded 2026-12-01)
+
+**Grid cells are not stored in the database.** History (ID-37, ID-38, ID-39) consists of "snapshots" (history entries): the number of participants in an event, and in each of its zones, at a given timestamp.
+
+- **`HistoryEntry`**: a weak entity of `Event`. Key: the event's key + `timestamp`. Attribute: `participantCount`.
+- **`ZoneHistoryEntry`**: a weak entity of `Zone`. Key: the zone's key + `timestamp`. Attribute: `participantCount`.
+- ID-38 plays these counts back over time. ID-39 deletes history entries older than 24 months.
+- Do **not** suggest storing grid cells (`x`, `y`, `count`) or a `cell` attribute on `HistoryEntry`. Earlier text in this file that says history stores grid cells is outdated.
+- **The live heatmap keeps grid cells** (ID-17): `GridAggregator` and the snapshot over SignalR still use them. Only the database stores counts instead of cells.
+- **`participantCount` is the number of distinct participants** inside the event (`HistoryEntry`) or a zone (`ZoneHistoryEntry`) at a timestamp, not the number of positions. A participant is counted once per window by `sessionId`.
+- **`sessionId` is never persisted.** It may only live in memory in processing-server while counting; main-db only gets `participant_count`.
+- **`PositionReceived` v1 stays as it is.** `eventId` is the history FK, `latitude`/`longitude` feed the live grid and the zone lookup, `sessionId` is used for distinct counting, `accuracy` for the 50 m filter (ID-40) and `timestamp` for the window. `zoneIds` is **not** used (ID-25, decision 9, 2026-12-01): history decides the zones itself with `Boundary.Contains` (§9.4), and `zoneIds` is removed in v2.
+
+The EER and GR diagrams for main-db (made for ID-39) follow this model: `Organizer`, `Event` (natural key `name` + `startTime` as `{PPK}` in the EER, since EER only lists natural keys), `Zone` (weak, `name {PPK}`), `HistoryEntry` and `ZoneHistoryEntry`. Surrogate keys such as `event_id` are only introduced when mapping to the relational schema/GR diagram.
+
+### 1.5 Dashboard mockup (Balsamiq, added 2026-12-01)
 
 The team's Balsamiq mockup is the **target design for the finished dashboard**. It shows the end product, not what exists today. Source: Balsamiq Cloud, project **SEP3**, board "New board 1" (<https://balsamiq.cloud/svx64zp/p4fmaj5/rA310>, readable with the Balsamiq MCP tools). An export is in `docs/architecture/design/balsamiq/board.png`, and the screen-by-screen description with the mapping to user stories is in `docs/architecture/design/balsamiq/README.md`. The project "CrowdControl – Dashboard" in the same space has 12 older/separate boards; the SEP3 board is the one the team pointed to.
 
@@ -174,9 +199,9 @@ The team's Balsamiq mockup is the **target design for the finished dashboard**. 
 - **Delete confirmations** state the consequences: a deleted event stops receiving positions; a deleted zone disappears from the overview but its positions still count in the heatmap.
 - The mockup's labels are English, but user-facing text is Danish by default (§10). Agree on the UI language before copying labels.
 
-### 1.5 Visual style: clean and minimal (added 2026-12-01)
+### 1.6 Visual style: clean and minimal (added 2026-12-01)
 
-The Balsamiq mockup (§1.4) decides **what** is on each screen; `docs/architecture/design/balsamiq/material-dashboard.png` decides **how it looks**. It is a screenshot of Creative Tim's free "Material Dashboard" (Bootstrap 5.3, MIT license; source: <https://github.com/creativetimofficial/material-dashboard-free>, live demo: <https://demos.creative-tim.com/material-dashboard-free/pages/dashboard.html>). The team wants the finished dashboard to look like it, with a **clean, minimalistic look**:
+The Balsamiq mockup (§1.5) decides **what** is on each screen; `docs/architecture/design/balsamiq/material-dashboard.png` decides **how it looks**. It is a screenshot of Creative Tim's free "Material Dashboard" (Bootstrap 5.3, MIT license; source: <https://github.com/creativetimofficial/material-dashboard-free>, live demo: <https://demos.creative-tim.com/material-dashboard-free/pages/dashboard.html>). The team wants the finished dashboard to look like it, with a **clean, minimalistic look**:
 
 - Light grey page background; the sidebar is a floating white card with rounded corners and a margin to the viewport edges.
 - Dark active nav item (dark gradient, white text, soft shadow); other nav items are plain text with a light hover.
@@ -237,8 +262,8 @@ CrowdControl/
 │   │   ├── krav/                    # user-stories.md, non-functional-requirements.md
 │   │   └── ssd/                     # systemsekvensdiagrammer
 │   ├── design/
-│   │   ├── balsamiq/                # dashboard mockup (board.png + README.md, §1.4) and the
-│   │   │                            # visual reference material-dashboard.png (§1.5)
+│   │   ├── balsamiq/                # dashboard mockup (board.png + README.md, §1.5) and the
+│   │   │                            # visual reference material-dashboard.png (§1.6)
 │   │   ├── c1/                      # systemkontekst (drawio)
 │   │   ├── c2/                      # containere (drawio)
 │   │   ├── c3/                      # komponenter pr. container (drawio)
@@ -349,7 +374,7 @@ Alle har de samme konfigurationer ved den grønne startknap. De ligger i git og 
 - **VS Code:** `.vscode/launch.json` + `tasks.json` (de eneste filer i `.vscode/`, der er i git). Compounds `Alt – lokal` og `Alt – LAN` starter ingestion, Api og dashboard sammen. They build the Api once first (preLaunchTask) and start it with the built output; the dashboard builds itself, since the two solutions no longer share any project.
 - **Dashboard** (`Dashboard – …`, port 5111) is a standalone static site and the only way to open the dashboard; the Api serves REST + SignalR only. It calls the Api via `ApiBaseUrl` in `wwwroot/appsettings.json` (`http://{host}:5262`, `{host}` = the host name the dashboard was opened on). The Api allows the dashboard's origin via CORS (`Dashboard:Origins`; all origins in Development/Offline).
 - **Fake data:** the dashboard uses `FakeHeatmapFeed` when it is opened with `?feed=fake` (http://localhost:5111/?feed=fake), and the real Api otherwise. `Dashboard – offline` opens that address (`launchUrl`), so it runs without the Api and docker. The launch profile's environment cannot make this choice: .NET 10 fixes a standalone WebAssembly app's environment at build time (`WasmApplicationEnvironmentName`, written into `dotnet.js`), so `ASPNETCORE_ENVIRONMENT` never reaches the browser and `IsEnvironment(...)` in the dashboard's `Program.cs` is always `Development` during development.
-- **Storage in the Api:** `Persistence:Mode` in the Api's `appsettings.json` chooses the repositories. `InMemory` (the default today, in all three modes) keeps events in memory, so they are lost when the Api restarts. `Database` is for the EF Core repositories and fails at startup until they exist (§9.2). `MainDbContext` and `Database.Migrate()` are registered in both modes. Manual requests for the event endpoints are in `processing-server/src/CrowdControl.Api/Events.http`.
+- **Storage in the Api:** `Persistence:Mode` in the Api's `appsettings.json` chooses the repositories. `Database` (the default since 2026-12-01, in all three modes) uses the EF Core repositories (`EfEventRepository`, `EfHistoryRepository`) against main-db (§9.4), so docker's main-db must be running. `InMemory` keeps events and history in memory, so they are lost when the Api restarts. A hosted PostgreSQL such as **Neon** is used when `ConnectionStrings:MainDb` is set in user secrets (the Api has a `UserSecretsId`; loaded in Development and Offline) or as the environment variable `ConnectionStrings__MainDb`; never in `appsettings.json`. `MainDbConnectionString.Normalize` accepts both Npgsql's format and Neon's `postgresql://` URL, and the Api logs `main-db: host:port/database` at startup. Use Neon's direct connection (recommended for migrations), not the pooler. Steps in `README.md` ("Hosted main-db (Neon)"). Added for ID-39 (2026-12-01); no Neon project exists yet. `MainDbContext` and `Database.Migrate()` are registered in both modes, so the tables are created in main-db either way. Manual requests for the event endpoints are in `processing-server/src/CrowdControl.Api/Events.http`.
 - Links are printed at startup by `bootstrap/…/startup/` (Java) and `Api/StartupLinks.cs` (C#: the Api's address and the dashboard's, each also per LAN IP, plus the fake-data link). The dashboard's dev server (`WebAssembly.DevServer`) cannot be extended and only prints `Now listening on`, which is why the Api prints the dashboard's links. New applications must print their link too.
 
 ---
@@ -424,7 +449,7 @@ Hvert modul har `<parent>` = `dk.crowdcontrol:ingestion-server:0.0.1-SNAPSHOT`. 
 | `adapter-rabbit-out` | `application`, `spring-boot-starter-amqp` | `spring-boot-starter-amqp-test` |
 | `adapter-persistence-postgis` | `application`, `spring-boot-starter-jdbc`, `spring-boot-starter-flyway`, `org.flywaydb:flyway-database-postgresql`, `org.postgresql:postgresql` (scope runtime) | `spring-boot-starter-jdbc-test`, `spring-boot-starter-flyway-test` |
 | `adapter-processing-client` | `application`, `spring-boot-starter-restclient` | – |
-| `adapter-in-memory` | `application`, `spring-boot-starter` | – |
+| `adapter-in-memory` | `application`, `spring-boot-starter` | `org.junit.jupiter:junit-jupiter` |
 | `bootstrap` | `application`, alle `adapter-*`, `spring-boot-starter` | `spring-boot-starter-test` |
 
 Kun `bootstrap` har dette i sin pom, så kun det modul bygges til en kørbar jar:
@@ -611,7 +636,7 @@ builder.Services.AddScoped<MapService>();
 
 New Api calls from the dashboard become a port in Core, a real adapter and a fake in Adapters, and start in `contracts/` (section 10).
 
-The layout and screens follow the Balsamiq mockup (§1.4), and the styling follows §1.5 (`wwwroot/css/theme.css`, not linked yet).
+The layout and screens follow the Balsamiq mockup (§1.5), and the styling follows §1.6 (`wwwroot/css/theme.css`, not linked yet).
 
 ---
 
@@ -672,7 +697,7 @@ CI uses path filters: `processing-server/**` only builds the Api solution, `dash
 - [x] **Flyt dashboardet til egen mappe/solution (`dashboard/`), se afsnit 9.1.**
 - [x] **Moved main-db's host port from 5432 to 5434 (2026-10-29):** a PostgreSQL installed directly on Windows (e.g. the service `postgresql-x64-18`) also uses 5432, so the Api connected to it instead of docker's main-db and failed with `28P01: password authentication failed for user "crowdcontrol"`. Only the host port changed (`"5434:5432"` in `docker-compose.yml`, `Port=5434` in the Api's `appsettings.json`); the container port stays 5432, and event-db (5433) and ingestion are not affected. Merged in PR #29. **Everyone must run `docker compose up -d` once after pulling**, so main-db is recreated with the new port mapping; until then it still listens on 5432 and the Api (now on 5434) cannot connect. Check with `docker compose ps` that main-db shows `0.0.0.0:5434->5432`. The data in the volume is kept.
 - [ ] **Central package management:** add a `Directory.Packages.props` to both `processing-server/` and `dashboard/` (separate small PR), so `Microsoft.AspNetCore.*` versions (10.0.13 today) cannot drift apart between the two solutions.
-- [ ] **Open question: where does grid aggregation belong?** §3 says `CrowdControl.Domain` holds grid aggregation, but `GridAggregator` lives in `Application/MonitorEvent/`. Decide whether the aggregation rule moves to `Domain` (e.g. when history, ID-10, makes stored grid cells a domain concept) or whether §3 should be corrected. (The polygon geometry already moved to `Domain` in ID-25: `Boundary.Contains`.)
+- [ ] **Open question: where does grid aggregation belong?** §3 says `CrowdControl.Domain` holds grid aggregation, but `GridAggregator` lives in `Application/MonitorEvent/`. Decide whether the aggregation rule moves to `Domain` (history does not store grid cells, see §1.4) or whether §3 should be corrected. (The polygon geometry already moved to `Domain` in ID-25: `Boundary.Contains`.)
 - [ ] **Open question: the time check trusts the client's clock (ID-41).** `Event.accepts` (`ingestion-server/domain/.../Event.java`) checks the position's `timestamp` from the mobile app against the event's start and end time, not the server's clock. A client can send a timestamp inside the event even when the server's time is outside it, and the position is accepted. Options: check against the server's time when the position is received, or only accept a small difference between `timestamp` and the server's time (e.g. a few seconds plus the send interval). Requires a change in the domain and possibly in `contracts/` (what `timestamp` means), so agree on it in the team first.
 - [ ] **HeatmapSnapshot v2 (to-do, no deadline; best done once events and zones exist in the Api).** v1 deliberately describes the snapshot as the Api sends it today, so the dashboard move stayed a pure move. Reviewed on 2026-10-29: a lot is sent along the chain Java → Api → dashboard and never used.
 
@@ -690,8 +715,8 @@ CI uses path filters: `processing-server/**` only builds the Api solution, `dash
   *Api → dashboard (`HeatmapSnapshot.v1` over SignalR and `GET /heatmap`).* `map.js` only uses `cells`, `minLat`, `minLon`, `cellSizeLat` and `cellSizeLon`. `eventName` and `timestamp` are not shown. `zones` (`name`, `capacity`, `count`) has no UI yet: no zone counts, no 90 % notification, no marking when capacity is exceeded. Only `FakeHeatmapFeed` fills them in.
 
   *Decisions for v2* (`contracts/schemas/signalr/HeatmapSnapshot.v2.json`):
-  1. **What does `count` mean?** Proposal: the number of distinct `sessionId`s within a time window (e.g. the last send interval or the last 60 s), so it means "participants right now". This is the most important decision, since it changes both cell and zone counts.
-  2. ~~**Who decides which zones a position is in?**~~ Decided 2026-12-01: processing-server alone (§1). `zoneIds` is removed from `PositionReceived` in v2, and Java stops looking up zones.
+  1. ~~**What does `count` mean?**~~ Decided (2026-12-01, §1.4): the number of distinct participants (`sessionId`s) at a timestamp, for the event and each zone. The window length is still open.
+  2. ~~**Who decides which zones a position is in?**~~ Decided 2026-12-01: processing-server alone (§1). `zoneIds` is removed from `PositionReceived` in v2, and Java stops looking up zones. Zone history follows it too (§9.4), so nothing in C# reads `zoneIds` any more.
   3. **`eventId` in the snapshot and `zoneId` on each `ZoneCount`,** so the dashboard tells events and zones apart by ID instead of by name. Requires one aggregator per event.
   4. ~~**Threshold for `accuracy`**~~ Decided in ID-40: a fixed 50 m in C#. A value per event would need a field in `contracts/`.
   5. **Keep `timestamp` and `eventName`?** They are cheap and useful (e.g. "last updated at …"), but then the dashboard should show them.
@@ -738,7 +763,7 @@ The dashboard is its own container in C2, but it used to live in `CrowdControl.P
 
 - [ ] **ID-23: publish `EventCreated`.** Today ingestion-server only learns about a new event via `GET /events/active` at its own startup. ID-13's last acceptance criterion ("Ingestion-serveren kender eventet") is met that way; without a restart needs an `IEventPublisher` port with a fake and a RabbitMQ adapter in C#, and a listener in Java's `adapter-rabbit-in`. The contract (`EventCreated.v1.json`, `messaging.yaml`) is already complete.
 - [x] **`GET /events/{eventId}`** in `processing-api.yaml` and `EventsController` (done in ID-25, §9.3).
-- [ ] **EF Core repositories and a migration** for events (and later zones), then `Persistence:Mode` → `Database` (§4.1). `Event` and `Boundary` need a private parameterless constructor for EF Core, and `Zones`/`GeoPoints` are private fields behind read-only lists that EF must map.
+- [x] **EF Core repositories and a migration** for events, zones and history (2026-12-01, §9.4). `Persistence:Mode` defaults to `Database`.
 - [x] **`Zone` has an `Id`** and `EventMapping` sends the event's zones (done in ID-25, §9.3).
 - [ ] **Team decisions:**
   - Should "the end time must be in the future" be added to ID-13's acceptance criteria in `user-stories.md`?
@@ -775,6 +800,31 @@ The roadmap is the team doc "Køreplan: ID-25 Opret zoner" (<https://claude.ai/a
 - Main sent zones inside `POST`/`PUT /events` (`required Zones` in the request DTOs). That broke the build and the contract, and the Api never read them, so the field was removed. Zones are created with `POST /events/{eventId}/zones` (decision 1): `EditEvent.razor`'s "Add zone" only adds to a local list and saves nothing. It can use `IEventsApi.CreateZoneAsync`, or the content of `EventZones.razor` can move into Edit Event as a component.
 - `EditEvent.razor` never assigns `area`, so "Save Event" sends `Area = null` and gets a 400. It also uses `IEventFeed` (`async void`), so errors are lost; `IEventsApi.GetEventAsync` returns the same event with 404 handling.
 - `map.js` `changePolygonDrawing` is not called yet and has three bugs: `polygonPoints.foreach` (should be `forEach`), `window.polygondrawing` (should be `polygonDrawing`) and `onMapClickMarker`, which does not exist.
+
+### 9.4 EF Core mapping of the GR diagram (2026-12-01)
+
+main-db follows the GR diagram (§1.4): `organizers`, `events`, `event_perimeters`, `zones`, `zone_boundaries`, `history_entries`, `zone_history_entries`. Migration `InitialGrSchema` in `Infrastructure.Persistence/Migrations/`.
+
+**Decisions:**
+
+- **The Event aggregate is stored through persistence records** (`Infrastructure.Persistence/Entities/`: `EventRecord`, `EventPerimeterRecord`, `ZoneRecord`, `ZoneBoundaryRecord`), mapped to and from the domain in `EventRecordMapping`. Reason: the corners' order needs a real `corner_no` column, which the domain should not know about, and the domain needs no EF constructors. `HistoryEntry`, `ZoneHistoryEntry` and `Organizer` are flat and mapped directly.
+- **PKs are named `id`** (snake_case of `Id`); FKs are `event_id`/`zone_id`.
+- **Alternate keys are unique indexes**, not `HasAlternateKey`, since EF Core never lets alternate key values change and name/start time can be edited (ID-33). A duplicate (name, start time) gives a 400 in both `Database` and `InMemory` mode.
+- **Compositions cascade:** deleting an event deletes its perimeter, zones and history; deleting a zone deletes its boundary and history.
+- **Corners are updated in place by number** when an event is edited, so EF Core updates rows instead of deleting and inserting the same key.
+- **`SaveAsync` inserts, `UpdateAsync` updates** (the split from §9.2, merged from main on 2026-12-01). `UpdateAsync` loads the stored rows and copies the domain event onto them (`EventRecordMapping.CopyFrom`); both translate a duplicate (name, start time) into a 400.
+- **Updating an event never deletes zones.** `EventService.EditAsync` keeps the zones (`Event.Update`), and the repository only adds or updates zone rows; deleting zones is ID-36.
+- `history_entries.timestamp` and `zone_history_entries.timestamp` have an index for ID-39's delete query.
+- `MainDbModelTests` fail when a configuration changes without a new migration.
+
+**ID-39 delete job (done 2026-12-01):** `DeleteExpiredHistoryService` (Application) deletes event and zone history entries older than 24 months through `IHistoryRepository.DeleteOlderThanAsync` (EF: `ExecuteDeleteAsync`). `ExpiredHistoryCleaner` (Api) runs it at startup and then once a day. Entries exactly 24 months old are kept. **Events and zones are never deleted** (team decision): they are needed for history playback, where participants in the zones and the event area are replayed over time (ID-37/38).
+
+**Not done:** seeding the organizer account. Zones created with `POST /events/{eventId}/zones` (ID-25, §9.3) are stored through `UpdateAsync`, so real events now get `zone_history_entries`.
+
+**Zones in history follow ID-25's decision 9 (2026-12-01, ID-38):** `ParticipantCounter` keeps the window's positions per event and `sessionId` in memory. At the end of the window, `RecordHistoryService` reads each event's zones from `IEventRepository` (one lookup per event per window) and counts a participant in a zone when at least one of their positions in the window is inside it (`Boundary.Contains`, on the edge counts as inside). The live counts use the same rule. Consequences:
+- A zone created during an event is counted from the next window, without ingestion knowing it (ID-23 not needed for this).
+- Every zone of the event gets an entry each window, also with 0 participants, so playback (ID-38) can tell "empty" from "no data". Events without positions in the window get no entry.
+- Positions for an event that is not in main-db (e.g. ingestion's demo event) are skipped. Before, they made the FK fail and the whole window was lost.
 
 ---
 
