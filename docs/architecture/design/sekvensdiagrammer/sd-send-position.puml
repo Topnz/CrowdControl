@@ -7,10 +7,14 @@ participant "Spring-container" as Spring
 participant "InMemoryRateLimiter" as RL
 participant "InMemoryActiveEventRepository" as Repo
 participant "PositionPublisher\n(Rabbit / Logging)" as Pub
+participant "ActiveEventSource\n(Processing / Empty)" as Src
 participant "UseCaseConfig" as UCC
 participant "ReceivePositionService" as Svc
+participant "SyncActiveEventsService" as Sync
 participant "PositionController" as Ctrl
 participant "DemoEventSeeder" as Seed
+participant "ActiveEventSync" as Runner
+participant "Processing-server" as Proc
 actor "Deltager (app.js)" as D
 
 == Opstart ==
@@ -19,24 +23,51 @@ App -> Spring : SpringApplication.run(...)
 Spring -> Spring : component scan af dk.crowdcontrol.ingestion.*
 Spring -> RL : new(minInterval = 1s)
 Spring -> Repo : new()
-alt profil "local"
+alt profile "offline"
     Spring -> Pub : new LoggingPositionPublisher()
-else ellers
+    Spring -> Src : new EmptyActiveEventSource()
+else otherwise
     Spring -> Pub : new RabbitPositionPublisher(amqpTemplate, "positions")
+    Spring -> Src : new ProcessingActiveEventSource(restClientBuilder, baseUrl)
 end
 Spring -> UCC : receivePositionUseCase(RL, Repo, Pub)
 UCC -> Svc : new ReceivePositionService(RL, Repo, Pub)
 UCC --> Spring : ReceivePositionUseCase-bean
+Spring -> UCC : syncActiveEventsUseCase(Src, Repo)
+UCC -> Sync : new SyncActiveEventsService(Src, Repo)
+UCC --> Spring : SyncActiveEventsUseCase-bean
 Spring -> Ctrl : new PositionController(useCase)
 Spring -> Spring : start webserver (Tomcat)
-Spring -> Seed : run(args)
-Seed -> Repo : createOrReplace(demo-event + 2 zoner)
+
+note over Spring, Runner : Both are ApplicationRunners; their order is not fixed.
+opt crowdcontrol.demo-event.enabled = true
+    Spring -> Seed : run(args)
+    Seed -> Repo : createOrReplace(demo-event + 2 zoner)
+end
+Spring -> Runner : run(args)
+Runner -> Sync : sync()
+Sync -> Src : fetchActiveEvents()
+alt processing-server answers (EmptyActiveEventSource returns [] without a call)
+    Src -> Proc : GET /events/active
+    Proc --> Src : 200 List<EventDto>
+    Src -> Src : EventMapper.toDomain(dto), skips invalid events
+    Src --> Sync : List<Event>
+    loop for each event
+        Sync -> Repo : createOrReplace(event)
+    end
+    Sync --> Runner : number of events
+else processing-server cannot be reached
+    Src -> Proc : GET /events/active
+    Src -->x Sync : RestClientException
+    Sync -->x Runner : RestClientException
+    Runner -> Runner : log a warning and continue without events
+end
 
 == Deltager ==
 D -> Spring : GET /?event={id}
 Spring --> D : index.html, app.js (static/)
-D -> D : klik samtykke → setInterval(sendPosition)
-loop hvert interval
+D -> D : clicks consent → sessionId = crypto.randomUUID(),\nsendPosition() now and setInterval(sendPosition, 5 s)
+loop every interval, until the participant stops sharing
     D -> D : navigator.geolocation.getCurrentPosition()
     D -> Spring : POST /positions (JSON)
     Spring -> Spring : JSON → PositionRequest + @Valid
@@ -56,13 +87,18 @@ loop hvert interval
             Pub --> Svc : (sendt til køen / logget)
             Svc --> Ctrl : return
             Ctrl --> D : 202 Accepted
-            D -> D : "Din position deles."
+            D -> D : status "Deler position" (ID-22)
         else exception
             Svc -->x Ctrl : RateLimitExceeded / OutsideActiveEvent
             note over Ctrl, Spring : RestExceptionHandler
             Spring --> D : 429 / 422 (ProblemDetail)
+            D -> D : 422: "Deler ikke" and a message; 429: ignored
         end
     end
+end
+
+opt the participant clicks "Stop deling" (ID-18)
+    D -> D : clearInterval(timer), sessionId = null,\nstatus "Deler ikke"
 end
 
 @enduml
