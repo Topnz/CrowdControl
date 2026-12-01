@@ -6,6 +6,7 @@ using CrowdControl.Application.MonitorEvent;
 using CrowdControl.Application.RecordHistory;
 using CrowdControl.Infrastructure.Messaging;
 using CrowdControl.Infrastructure.Persistence;
+using CrowdControl.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -94,7 +95,17 @@ if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Offline"))
     app.Logger.LogInformation("main-db: {Database}",
         MainDbConnectionString.Describe(MainDbConnectionString.Normalize(app.Configuration.GetConnectionString("MainDb")!)));
     using var scope = app.Services.CreateScope();
-    scope.ServiceProvider.GetRequiredService<MainDbContext>().Database.Migrate();
+    MainDbContext db = scope.ServiceProvider.GetRequiredService<MainDbContext>();
+    db.Database.Migrate();
+
+    // Demo data in an empty main-db, so the dashboard has something to show. Only in Database
+    // mode (InMemory would not see it), and never when main-db already has events.
+    bool databaseMode = (app.Configuration["Persistence:Mode"] ?? "Database") == "Database";
+    if (databaseMode && app.Configuration.GetValue("Seed:DemoData", false)
+        && await MainDbSeeder.SeedIfEmptyAsync(db, DateTime.UtcNow, CancellationToken.None))
+    {
+        app.Logger.LogInformation("main-db was empty and has been seeded with demo data (Seed:DemoData)");
+    }
 }
 
 app.UseCors();

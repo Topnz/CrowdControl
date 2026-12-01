@@ -826,6 +826,8 @@ main-db follows the GR diagram (§1.4): `organizers`, `events`, `event_perimeter
 - Every zone of the event gets an entry each window, also with 0 participants, so playback (ID-38) can tell "empty" from "no data". Events without positions in the window get no entry.
 - Positions for an event that is not in main-db (e.g. ingestion's demo event) are skipped. Before, they made the FK fail and the whole window was lost.
 
+**Demo data (2026-12-01):** `MainDbSeeder` (`Infrastructure.Persistence/Seeding/`) fills an **empty** main-db at startup (after `Migrate()`, Development/Offline, `Persistence:Mode = Database`, `Seed:DemoData = true` in `appsettings.json`). It only runs when the `events` table is empty, so it seeds once and never touches real data; set `Seed:DemoData` to `false` to stop it, also after deleting all events. Content: "Roskilde Festival (demo)" (running, started two hours before seeding, ends 14 days after; Arena reaches its capacity), "Smukfest (demo)" (starts 30 days after seeding) and "Distortion (demo)" (ended a week before seeding), each with zones, and history entries every 5 minutes for the time that has passed. Built through the domain, so it follows the same rules as the Api. The organizer account is not seeded (separate to-do). On the shared Neon database, whoever starts the Api first against an empty database seeds it for the whole team.
+
 ---
 
 ## 10. Regler for Claude Code i dette repo
