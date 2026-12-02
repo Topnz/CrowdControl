@@ -41,6 +41,12 @@ internal sealed class FakeEventRepository : IEventRepository
         return Task.FromResult(active);
     }
 
+    public Task<IReadOnlyList<Event>> GetAllAsync(CancellationToken ct)
+    {
+        IReadOnlyList<Event> all = Saved.ToList();
+        return Task.FromResult(all);
+    }
+
     public Task<Event?> GetEventAsync(Guid id)
     {
         return Task.FromResult(Saved.FirstOrDefault(storedEvent => storedEvent.Id == id));

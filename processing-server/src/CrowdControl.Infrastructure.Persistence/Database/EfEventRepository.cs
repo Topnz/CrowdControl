@@ -61,6 +61,13 @@ public sealed class EfEventRepository(MainDbContext db) : IEventRepository
         return records.Select(record => record.ToDomain()).ToList();
     }
 
+    public async Task<IReadOnlyList<Event>> GetAllAsync(CancellationToken ct)
+    {
+        List<EventRecord> records = await WithChildren(db.Events.AsNoTracking()).ToListAsync(ct);
+
+        return records.Select(record => record.ToDomain()).ToList();
+    }
+
     public async Task<Event?> GetEventAsync(Guid id)
     {
         EventRecord? record = await WithChildren(db.Events.AsNoTracking())

@@ -7,8 +7,9 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 namespace CrowdControl.Api.Controllers;
 
 /// <summary>
-/// Creates events (ID-13), gets one event, creates zones in an event (ID-25) and lists the
-/// events that have not ended yet, which ingestion-server fetches at startup. Follows
+/// Creates events (ID-13), gets one event, creates zones in an event (ID-25), lists every event
+/// for the dashboard (ID-24) and lists the events that have not ended yet, which
+/// ingestion-server fetches at startup. Follows
 /// contracts/openapi/processing-api.yaml. ArgumentException (invalid input) becomes a 400 and
 /// EventNotFoundException a 404.
 /// </summary>
@@ -16,6 +17,18 @@ namespace CrowdControl.Api.Controllers;
 [Route("events")]
 public class EventsController(EventService eventService) : ControllerBase
 {
+    /// <summary>
+    /// Every event with its zones, also ended ones, for the dashboard's Active Events and
+    /// Past Events (ID-24). The dashboard splits and sorts them by their times.
+    /// </summary>
+    [HttpGet]
+    public async Task<ActionResult<List<EventDto>>> ListEvents(CancellationToken ct)
+    {
+        IReadOnlyList<Event> events = await eventService.GetAllAsync(ct);
+
+        return Ok(events.Select(existingEvent => existingEvent.ToDto()).ToList());
+    }
+
     [HttpPost]
     public async Task<ActionResult<EventDto>> CreateEvent(CreateEventRequestDto request, CancellationToken ct)
     {

@@ -92,4 +92,14 @@ public class EventService(IEventRepository eventRepository, IEventChangePublishe
         ct.ThrowIfCancellationRequested();
         return eventRepository.GetActiveAsync(DateTime.UtcNow, ct);
     }
+
+    /// <summary>
+    /// Every event with its zones, also ended ones (GET /events). The dashboard splits them into
+    /// Active Events and Past Events itself (ID-24, ID-37), so no time is needed here.
+    /// </summary>
+    public Task<IReadOnlyList<Event>> GetAllAsync(CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return eventRepository.GetAllAsync(ct);
+    }
 }
