@@ -93,8 +93,10 @@ else gyldigt UUID
         InfoCtrl --> D : 200 EventInfo(eventId, name, startTime,\nendTime, sendIntervalSeconds)
     end
 end
-alt 200
-    D -> D : sessionId = crypto.randomUUID(),\nsendPosition() nu og setInterval(sendPosition,\nsendIntervalSeconds × 1000)
+alt 200 og telefonens ur er før endTime
+    D -> D : sessionId = crypto.randomUUID(), gemmer endTime,\nsendPosition() nu og setInterval(sendPosition,\nsendIntervalSeconds × 1000), scheduleEndTimer() (ID-21)
+else 200, men telefonens ur er allerede forbi endTime
+    D -> D : "Eventet er slut. Delingen er stoppet.",\ndelingen starter ikke
 else 404
     D -> D : "Eventet findes ikke eller er afsluttet.",\ndelingen starter ikke, knappen aktiveres igen
 else anden fejl eller intet netværk
@@ -102,7 +104,8 @@ else anden fejl eller intet netværk
 end
 
 == Send position ==
-loop hvert sendeinterval, indtil deltageren stopper delingen
+loop hvert sendeinterval, indtil deltageren stopper delingen, eller eventet slutter
+    D -> D : eventHasEnded()? Ja: stopSharing(...) (se nedenfor)
     D -> D : navigator.geolocation.getCurrentPosition()
     D -> Spring : POST /positions (JSON)
     Spring -> Spring : JSON → PositionRequest + @Valid
@@ -150,6 +153,11 @@ end
 
 opt the participant clicks "Stop deling" (ID-18)
     D -> D : clearInterval(timer), sessionId = null,\nstatus "Deler ikke"
+end
+
+opt eventet slutter (ID-21)
+    note over D : Opdages af scheduleEndTimer() præcis ved endTime\n(højst ét døgn pr. timer), eller af tjekket i sendPosition()\nhvis telefonen har sat timeren på pause.
+    D -> D : stopSharing("Eventet er slut. Delingen er stoppet."):\nclearInterval, clearTimeout, sessionId = null, endTime = null,\nstatus "Deler ikke"
 end
 
 @enduml

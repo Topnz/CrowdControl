@@ -16,7 +16,7 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 >
 > **In this sprint, not started (decided 2026-12-01):** publish `EventCreated` to ingestion (ID-23), so ingestion knows new events without a restart (§9.2).
 >
-> **ID-28 and ID-29 (rate limit and send interval) are in a PR from branch `feat/id-28-29-send-interval` (2026-12-02), not merged yet** (§9.6). Left: try the mobile app in a browser against `Ingestion – offline`, and look at the updated diagrams (PlantUML preview, draw.io), since they were not rendered.
+> **ID-28 and ID-29 (rate limit and send interval) are merged (PR #45, 2026-12-02)** (§9.6). **ID-21 (sharing stops when the event ends) is coded on branch `feat/id-21-auto-stop`** (§9.7). Left for all three: try the mobile app in a browser against `Ingestion – offline` (for ID-21 with a short demo event, see §9.7), and look at the updated diagrams (PlantUML preview, draw.io), since they were not rendered.
 >
 > **ID-39: events are now deleted completely 24 months after they ended (PR #42, 2026-12-01).** This replaces the earlier team decision to keep events forever (§9.4), so tell the team: past events disappear from the history list (ID-37) after 24 months. Not tried against a real main-db yet. To try it, insert an event with SQL whose `end_time` is more than 24 months ago (`POST /events` rejects an end time in the past), add a zone and a history entry, restart the Api, and check that the event, its zones and history are gone and the log says `Slettede 1 events …`.
 >
@@ -888,6 +888,19 @@ Coded on branch `feat/id-28-29-send-interval`, in four steps.
 - The consent text in `index.html` says positions are sent "med få sekunders mellemrum", which does not fit a long interval (ID-15).
 
 **Diagrams** (Danish, §10). Updated: `sekvensdiagrammer/sd-send-position.puml`, `kommunikationsprotokol/protocol-send-position.puml`, `protocol-send-position-fejl.puml`, `klassediagram/klassediagram-system.puml` (not rendered; no PlantUML on the machine), `c4/c4-ingestion-modtag-position.drawio` and `kommunikationsprotokol/protocol-overview.puml`.
+
+### 9.7 ID-21: sharing stops when the event ends (2026-12-02)
+
+Only `mobile-app/app.js` changes; ingestion-server already sends `endTime` in `GET /events/{eventId}` (§9.6). The consent text in `index.html` already promised "Delingen stopper automatisk, når eventet slutter" (NFR-L3); now the app keeps that promise.
+
+- `fetchEventInfo()` (was `fetchSendInterval()`) returns the interval and the end time. On consent the app keeps `endTime`; if the phone's clock is already past it (the server said 200, but the clocks differ), sharing does not start.
+- Sharing stops with "Eventet er slut. Delingen er stoppet." in two ways: `sendPosition()` checks the end time before reading the position (the check to rely on, since phones pause timers while the screen is off), and `scheduleEndTimer()` stops exactly at the end time. `stopSharing()` clears both.
+- **Pitfalls, keep them:**
+  - `setTimeout` cannot wait longer than 2^31 ms (about 24.8 days) and runs at once if asked to, so the end-time timer waits at most one day at a time and sets itself again (`MAX_END_TIMER_MS`). The demo event lasts 30 days.
+  - Java sends times with up to nine decimals (`…:24.413632500Z`), but JavaScript only promises to read three, so `parseTime()` cuts the rest off. An end time that cannot be read means sharing does not start, since it could not stop by itself.
+  - The app uses the phone's clock, like the server's time check of `timestamp` (open question under ID-41, §9).
+- **To try it:** start ingestion with a short demo event, `.\mvnw.cmd -pl bootstrap -am spring-boot:run "-Dspring-boot.run.profiles=offline" "-Dspring-boot.run.arguments=--crowdcontrol.demo-event.duration=3m"`, open `http://localhost:8080/?event=00000000-0000-0000-0000-000000000001`, consent, and wait: the app should show the message, the consent button should be back, and DevTools should show no more `POST /positions`. Not tried in a browser yet (2026-12-02).
+- Diagrams updated: `sekvensdiagrammer/sd-send-position.puml` (stores `endTime`, the check in the loop, `opt` "eventet slutter"), `kommunikationsprotokol/protocol-send-position.puml` and `protocol-overview.puml`.
 
 ## 10. Regler for Claude Code i dette repo
 
