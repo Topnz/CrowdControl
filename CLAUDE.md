@@ -16,6 +16,8 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 >
 > **In this sprint, not started (decided 2026-12-01):** publish `EventCreated` to ingestion (ID-23), so ingestion knows new events without a restart (§9.2).
 >
+> **ID-28 and ID-29 (rate limit and send interval) are in a PR from branch `feat/id-28-29-send-interval` (2026-12-02), not merged yet** (§9.5). Left: try the mobile app in a browser against `Ingestion – offline`, and look at the updated diagrams (PlantUML preview, draw.io), since they were not rendered.
+>
 > **ID-39: events are now deleted completely 24 months after they ended (PR #42, 2026-12-01).** This replaces the earlier team decision to keep events forever (§9.4), so tell the team: past events disappear from the history list (ID-37) after 24 months. Not tried against a real main-db yet. To try it, insert an event with SQL whose `end_time` is more than 24 months ago (`POST /events` rejects an end time in the past), add a zone and a history entry, restart the Api, and check that the event, its zones and history are gone and the log says `Slettede 1 events …`.
 >
 > **ID-25 (create zones) is merged (PR #37, 2026-12-01)**, and so are its diagrams and tests (PR #43, §9.3 "Diagrams and tests"). Left: run the written system test `docs/architecture/test/system-test-id25.md` against the real Api and fill in the results. The follow-ups for Edit Event (ID-33) after the merge with main are in §9.3 ("After the merge with Edit Event"); tell whoever owns `EditEvent.razor`.
@@ -97,7 +99,7 @@ Konsekvenser for arkitekturen:
 - **Zones are handled only in processing-server (decided 2026-12-01).** Zones are created there, and processing-server alone decides which zones a position lies in (`Boundary.Contains` in the C# domain), and counts them and checks capacity. Ingestion-server does not need the zones.
   - Until the cleanup is done, Java still looks up the zones (`Event.zonesContaining`, `FilteredPosition`) and sends `zoneIds` in `PositionReceived.v1`, where the field is required. C# ignores it.
   - The cleanup is a breaking contract change and is not part of ID-25 (best with ID-26, agree with the Java developer): `PositionReceived.v2` without `zoneIds`, then remove the zone lookup from Java (`FilteredPosition`, `PosData`, `Event.zonesContaining`) and `ZoneIds` from the C# `PositionReceived`.
-- Sendeinterval og eventets sluttid skal kunne hentes af mobil-appen (via ingestion-server), da appen skal sende i det valgte interval og stoppe automatisk. Det kræver felter i `contracts/`.
+- Sendeinterval og eventets sluttid skal kunne hentes af mobil-appen (via ingestion-server), da appen skal sende i det valgte interval og stoppe automatisk. Done for the interval with `GET /events/{eventId}` (ID-29, §9.5); stopping at the end time is ID-21.
 - Hver position har nøjagtighed i meter (`accuracy` fra Geolocation API), som sendes med hele vejen til processing-server, så upræcise positioner kan frasorteres før zone-optælling (ID-40).
 - Raw positions are not persisted. Only participant counts per event and zone at a timestamp are stored (history entries, §1.4, not grid cells), and they are deleted automatically after 24 months (fast opbevaringstid, ikke konfigurerbar). An event is deleted completely, with its zones, 24 months after it ended (§9.4). Opbevaringstiden står som fast tekst på samtykkesiden.
 
@@ -297,9 +299,10 @@ CrowdControl/
 │       └── shared/
 │           └── common.v1.json       # GeoPoint, Polygon, Zone, Event (AMQP + REST)
 │
-├── mobile-app/                      # ren HTML/JS, intet build-værktøj, CSS kun inline
+├── mobile-app/                      # plain HTML/JS/CSS, no build tool
 │   ├── index.html                   # samtykke-knap
-│   └── app.js                       # Geolocation API → POST /positions
+│   ├── styles.css                   # the page's styling
+│   └── app.js                       # GET /events/{eventId}, then Geolocation API → POST /positions
 │
 ├── ingestion-server/                # Java 21, Spring Boot 4.1.1, Maven multi-module
 │   ├── pom.xml                      # parent, packaging=pom
@@ -645,7 +648,7 @@ The layout and screens follow the Balsamiq mockup (§1.5), and the styling follo
 ## 7. Mobile-app
 
 - "Appen" er udelukkende et sted, hvor brugeren accepterer at dele sin geolocation. Den skal på sigt embeddes i et andet system.
-- Kun `index.html` (information om indsamlede data og opbevaringstid på 24 måneder, samtykke-knap, stop-knap, status for deling) og `app.js` (Geolocation API → `POST /positions` i det interval, arrangøren har valgt, med et pseudonymt `sessionId`; stopper automatisk ved eventets sluttid). CSS står i en `<style>`-blok i `index.html` (ingen separate CSS-filer). Ingen frameworks, intet build-værktøj (ingen npm/Vite).
+- Kun `index.html` (information om indsamlede data og opbevaringstid på 24 måneder, samtykke-knap, stop-knap, status for deling) og `app.js` (Geolocation API → `POST /positions` i det interval, arrangøren har valgt, med et pseudonymt `sessionId`; stopper automatisk ved eventets sluttid). The styling is in `styles.css`, linked from `index.html`. Ingen frameworks, intet build-værktøj (ingen npm/Vite).
 - `ingestion-server/bootstrap/pom.xml` kopierer `mobile-app/` til `static/` med `maven-resources-plugin:copy-resources` (fase `process-resources`), så siden serveres af ingestion-server uden et manuelt kopi-trin. Bevidst ikke som `<resource>`, da IntelliJ så viser mappen som `mobile-app [bootstrap]`. Kør derfor ingestion-server via Maven (`spring-boot:run`) eller med "Delegate IDE build/run actions to Maven" slået til, hvis mobil-appen skal serveres.
 - Payloaden i `app.js` skal følge `contracts/openapi/ingestion-api.yaml`.
 
@@ -843,6 +846,28 @@ main-db follows the GR diagram (§1.4): `organizers`, `events`, `event_perimeter
 **Demo data (2026-12-01):** `MainDbSeeder` (`Infrastructure.Persistence/Seeding/`) fills an **empty** main-db at startup (after `Migrate()`, Development/Offline, `Persistence:Mode = Database`, `Seed:DemoData = true` in `appsettings.json`). It only runs when the `events` table is empty, so it seeds once and never touches real data; set `Seed:DemoData` to `false` to stop it, also after deleting all events. Content: "Roskilde Festival (demo)" (running, started two hours before seeding, ends 14 days after; Arena reaches its capacity), "Smukfest (demo)" (starts 30 days after seeding) and "Distortion (demo)" (ended a week before seeding), each with zones, and history entries every 5 minutes for the time that has passed. Built through the domain, so it follows the same rules as the Api. The organizer account is not seeded (separate to-do). On the shared Neon database, whoever starts the Api first against an empty database seeds it for the whole team.
 
 ---
+
+### 9.5 ID-28 and ID-29: rate limit and send interval (2026-12-02)
+
+Coded on branch `feat/id-28-29-send-interval`, in four steps.
+
+**ID-29: the mobile app sends at the event's interval.**
+- The organiser already sets the interval in `CreateEvent.razor`/`EditEvent.razor` (the input's placeholder text "noget trejde" still needs a real label; tell whoever owns those pages).
+- `GET /events/{eventId}` in ingestion-server (`EventInfoController` → `GetEventInfoUseCase` → `GetEventInfoService`) returns `EventInfo` from `ingestion-api.yaml`. Upcoming and running events give 200; unknown or ended events (at or after the end time) give 404 (`EventNotFoundException`); an ID that is not a UUID gives 400.
+- `app.js` fetches it on consent (`fetchSendInterval`) and only then creates the session ID and starts `setInterval` with `sendIntervalSeconds`. 404 shows "Eventet findes ikke eller er afsluttet." and does not start sharing; other failures show the usual error text. The fixed `INTERVAL_MS = 5000` is gone.
+
+**ID-28: the rate limit follows the event's interval.**
+- **Decided 2026-12-02:** a device may get one position through per **80 % of the event's send interval** (`Event.minTimeBetweenPositions()`, e.g. 8 s for 10 s). The 20 % is tolerance for network delay. A position rejected with 422 (outside the area or time span) **counts towards the limit**, so a client cannot send positions outside the area as often as it likes. NFR-F7 and the 429 description in `ingestion-api.yaml` say the same.
+- `ReceivePositionService` now looks up the event first (unknown event: 422, without using the allowance), then asks `RateLimiter.allow(sessionId, minTimeBetween)` (429), then checks area and time (422).
+- `InMemoryRateLimiter` stores the earliest time of each session's next allowed position and removes passed entries at most once a minute (`CLEANUP_INTERVAL`), so session IDs are forgotten soon after they stop mattering. The setting `crowdcontrol.rate-limit.min-interval` is removed.
+
+**Known limits (for the report, not bugs):**
+- Ingestion only knows events from its startup until ID-23 is done, so `GET /events/{eventId}` gives 404 for an event created after ingestion started.
+- The limit is in memory, so it only holds with one ingestion-server.
+- A client can make a new session ID at any time and get a new allowance. This cannot be prevented while sharing is pseudonymous (ID-16).
+- The consent text in `index.html` says positions are sent "med få sekunders mellemrum", which does not fit a long interval (ID-15).
+
+**Diagrams** (Danish, §10). Updated: `sekvensdiagrammer/sd-send-position.puml`, `kommunikationsprotokol/protocol-send-position.puml`, `protocol-send-position-fejl.puml`, `klassediagram/klassediagram-system.puml` (not rendered; no PlantUML on the machine), `c4/c4-ingestion-modtag-position.drawio` and `kommunikationsprotokol/protocol-overview.puml`.
 
 ## 10. Regler for Claude Code i dette repo
 

@@ -5,15 +5,28 @@ title Send position_Fejl
 participant "Mobil-app" as App
 participant "Ingestion-server" as Ing
 
-App -> Ing : 1: HTTP POST /positions JSON PositionRequest(sessionId, eventId,\nlatitude, longitude, accuracy, timestamp)
-alt ugyldig JSON eller felter mangler
+== Hent sendeinterval (ved samtykke) ==
+App -> Ing : 1: HTTP GET /events/{eventId}
+alt eventId er ikke et UUID
     Ing --> App : 2: HTTP 400 Bad Request JSON ProblemDetail(status, detail)
-else sessionId har sendt for tit
-    Ing --> App : 2: HTTP 429 Too Many Requests JSON ProblemDetail(status, detail)
-else ukendt event eller uden for område/tidsrum
-    Ing --> App : 2: HTTP 422 Unprocessable Content JSON ProblemDetail(status, detail)
+else ukendt event, eller eventet er afsluttet
+    Ing --> App : 2: HTTP 404 Not Found JSON ProblemDetail(status, detail)
 end
 
-note right of Ing : Hvis positionen afvises, sendes den\nikke videre til RabbitMQ.\nServeren tjekker i rækkefølgen\n400 → 429 → 422.
+note right of Ing : Mobil-appen starter ikke delingen.
+
+== Send position ==
+App -> Ing : 3: HTTP POST /positions JSON PositionRequest(sessionId, eventId,\nlatitude, longitude, accuracy, timestamp)
+alt ugyldig JSON eller felter mangler
+    Ing --> App : 4: HTTP 400 Bad Request JSON ProblemDetail(status, detail)
+else ukendt event
+    Ing --> App : 4: HTTP 422 Unprocessable Content JSON ProblemDetail(status, detail)
+else sessionId har sendt igen, før der er gået 80 % af eventets sendeinterval (ID-28)
+    Ing --> App : 4: HTTP 429 Too Many Requests JSON ProblemDetail(status, detail)
+else uden for eventets område eller tidsrum
+    Ing --> App : 4: HTTP 422 Unprocessable Content JSON ProblemDetail(status, detail)
+end
+
+note right of Ing : Hvis positionen afvises, sendes den\nikke videre til RabbitMQ.\nServeren tjekker i rækkefølgen\n400 → 422 (ukendt event) → 429\n→ 422 (område/tidsrum).\nEn position, der afvises med 422 for\nområde/tidsrum, tæller med i grænsen.
 
 @enduml
