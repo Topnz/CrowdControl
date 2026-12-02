@@ -192,28 +192,34 @@
 
     private async Task SaveEventBtn()
     {
+        // Set before the first await, so the button is disabled when Blazor renders there; the
+        // check stops a click that was already queued (a double click would send PUT twice)
+        if (saving)
+        {
+            return;
+        }
+        saving = true;
         errorMessages = [];
         statusMessage = null;
 
-        if (string.IsNullOrWhiteSpace(name) || startTime == null || endTime == null || sendInterval == null || area == null)
-        {
-            errorMessages = ["Udfyld navn, start- og sluttid, sendeinterval og område."];
-            return;
-        }
-
-        EditEventRequestDto newEvent = new EditEventRequestDto()
-        {
-            Id = eventId,
-            Name = name,
-            StartTime = startTime.Value,
-            EndTime = endTime.Value,
-            SendIntervalSeconds = sendInterval.Value,
-            Area = area
-        };
-
-        saving = true;
         try
         {
+            if (string.IsNullOrWhiteSpace(name) || startTime == null || endTime == null || sendInterval == null || area == null)
+            {
+                errorMessages = ["Udfyld navn, start- og sluttid, sendeinterval og område."];
+                return;
+            }
+
+            EditEventRequestDto newEvent = new EditEventRequestDto()
+            {
+                Id = eventId,
+                Name = name,
+                StartTime = startTime.Value,
+                EndTime = endTime.Value,
+                SendIntervalSeconds = sendInterval.Value,
+                Area = area
+            };
+
             // The returned event is the server's version, so the page shows what was stored
             currentEvent = await EventsApi.EditEventAsync(eventId, newEvent);
             setEventData();
