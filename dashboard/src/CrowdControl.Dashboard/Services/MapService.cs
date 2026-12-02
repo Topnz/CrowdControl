@@ -20,14 +20,31 @@ public class MapService : IAsyncDisposable
         _feed = feed;
     }
 
-    public async Task InitializeAsync()
+    /// <param name="startHeatmapFeed">False on a page without live data, e.g. History, so no
+    /// SignalR connection is opened.</param>
+    public async Task InitializeAsync(bool startHeatmapFeed = true)
     {
-        _dotNetReference = DotNetObjectReference.Create(this);
+        // Kept when the map is drawn again after RemoveMapAsync
+        _dotNetReference ??= DotNetObjectReference.Create(this);
 
         await _js.InvokeVoidAsync("initMap", _dotNetReference);
         _mapInitialized = true;
 
-        await _feed.StartAsync();
+        if (startHeatmapFeed)
+        {
+            await _feed.StartAsync();
+        }
+    }
+
+    /// <summary>
+    /// Removes the map but keeps the heatmap feed running, e.g. while a page fetches another event
+    /// and shows "Fetching data…" instead of the map. <see cref="InitializeAsync"/> with
+    /// startHeatmapFeed false draws it again.
+    /// </summary>
+    public async Task RemoveMapAsync()
+    {
+        _mapInitialized = false;
+        await _js.InvokeVoidAsync("disposeMap");
     }
 
     private async Task RenderAsync(HeatmapSnapshotDto snapshot)
@@ -47,6 +64,36 @@ public class MapService : IAsyncDisposable
         if (_mapInitialized)
         {
             await _js.InvokeVoidAsync("showEvent", eventToShow.Area, eventToShow.Zones);
+        }
+    }
+
+    /// <summary>
+    /// Draws one snapshot, for a page that listens to the feed itself instead of
+    /// <see cref="AddHeatmapFeed"/>, e.g. to draw only while its event is running.
+    /// </summary>
+    public Task RenderHeatmapAsync(HeatmapSnapshotDto snapshot)
+    {
+        return RenderAsync(snapshot);
+    }
+
+    /// <summary>Removes the heatmap's dots, e.g. when the event has ended.</summary>
+    public async Task ClearHeatmapAsync()
+    {
+        if (_mapInitialized)
+        {
+            await _js.InvokeVoidAsync("renderHeatmap", new HeatmapSnapshotDto());
+        }
+    }
+
+    /// <summary>
+    /// Changes the zones' labels and colours on the map (updateZoneLabels in map.js), after
+    /// <see cref="ShowEventAsync"/> has drawn them.
+    /// </summary>
+    public async Task UpdateZoneLabelsAsync(IEnumerable<ZoneLabel> labels)
+    {
+        if (_mapInitialized)
+        {
+            await _js.InvokeVoidAsync("updateZoneLabels", labels);
         }
     }
 
@@ -111,3 +158,6 @@ public class MapService : IAsyncDisposable
         ).AsTask();
     }
 }
+
+/// <summary>A zone's label on the map: its text and "none", "ok", "warning" or "over" for the colour.</summary>
+public sealed record ZoneLabel(Guid ZoneId, string Text, string Level);

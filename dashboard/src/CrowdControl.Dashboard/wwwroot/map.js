@@ -2,6 +2,8 @@ let map;
 let mapDotNetReference
 let heatLayer;
 let eventLayer;
+// The zones drawn by showEvent, by zoneId, so updateZoneLabels can change their text and colour
+let zoneLayers = new Map();
 let selectedMarker = null;
 
 window.initMap = function (dotnetReference) {
@@ -28,8 +30,13 @@ window.disposeMap = function () {
         map = null;
         heatLayer = null;
         eventLayer = null;
+        zoneLayers = new Map();
     }
 };
+
+// The zone colours: blue by default, amber from 90 % of the capacity, red over it (ID-27).
+// The same values as --cc-info, --cc-warning and --cc-danger in theme.css.
+const zoneColours = { none: '#1a73e8', ok: '#1a73e8', warning: '#fb8c00', over: '#f44335' };
 
 // Draws an event's area (grey outline) and its zones (blue, with the name) and zooms the map to
 // the area. Called again after a zone is created, so the layer is cleared first. Both are
@@ -38,6 +45,7 @@ window.disposeMap = function () {
 window.showEvent = function (area, zones) {
     if (!map || !eventLayer) return;
     eventLayer.clearLayers();
+    zoneLayers = new Map();
 
     const toLatLngs = points => points.map(point => [point.latitude, point.longitude]);
 
@@ -51,17 +59,31 @@ window.showEvent = function (area, zones) {
     }).addTo(eventLayer);
 
     for (const zone of zones) {
-        L.polygon(toLatLngs(zone.area), {
+        const zonePolygon = L.polygon(toLatLngs(zone.area), {
             interactive: false,
-            color: '#1a73e8',
+            color: zoneColours.none,
             weight: 2,
-            fillColor: '#1a73e8',
+            fillColor: zoneColours.none,
             fillOpacity: 0.15
         }).bindTooltip(zone.name, { permanent: true, direction: 'center' })
           .addTo(eventLayer);
+        zoneLayers.set(zone.zoneId, zonePolygon);
     }
 
     map.fitBounds(areaPolygon.getBounds(), { padding: [20, 20] });
+};
+
+// Changes the zones' labels and colours, e.g. "Hall A 452/500" in amber (Active Event page).
+// labels is a list of { zoneId, text, level } with level "none", "ok", "warning" or "over";
+// zones not in the list keep their label.
+window.updateZoneLabels = function (labels) {
+    for (const label of labels) {
+        const zonePolygon = zoneLayers.get(label.zoneId);
+        if (!zonePolygon) continue;
+        const colour = zoneColours[label.level] ?? zoneColours.none;
+        zonePolygon.setTooltipContent(label.text);
+        zonePolygon.setStyle({ color: colour, fillColor: colour });
+    }
 };
 
 // Draws a HeatmapSnapshotDto: one dot per grid cell in the middle of the cell, coloured by count

@@ -33,6 +33,37 @@ public class FakeHeatmapFeedTests
         Assert.NotEmpty(snapshot.Cells);
     }
 
+    // The map and the zone list must agree: a zone's cells add up to the zone's count
+    [Fact]
+    public void CellsInsideAZoneAddUpToTheZonesCount()
+    {
+        FakeHeatmapFeed feed = new FakeHeatmapFeed(TimeSpan.FromSeconds(3), new Random(7));
+
+        HeatmapSnapshotDto snapshot = feed.NextSnapshot();
+
+        foreach (FakeSmukfest.Stage stage in FakeSmukfest.Stages)
+        {
+            int inCells = snapshot.Cells
+                .Where(cell => stage.Contains(
+                    snapshot.MinLat + (cell.Y + 0.5) * snapshot.CellSizeLat,
+                    snapshot.MinLon + (cell.X + 0.5) * snapshot.CellSizeLon))
+                .Sum(cell => cell.Count);
+            Assert.Equal(snapshot.Zones.Single(zone => zone.Name == stage.Name).Count, inCells);
+        }
+    }
+
+    // The zones' names are the demo event's, so the Active Event page finds their counts
+    [Fact]
+    public async Task ZoneNamesMatchTheFakeEventsZones()
+    {
+        HeatmapSnapshotDto snapshot = new FakeHeatmapFeed(TimeSpan.FromSeconds(3), new Random(1)).NextSnapshot();
+        EventDto demo = await new FakeEventsApi().GetEventAsync(FakeEventsApi.DemoEventId);
+
+        Assert.Equal(demo.Zones.Select(zone => zone.Name), snapshot.Zones.Select(zone => zone.Name));
+        Assert.Equal(demo.Area.Min(point => point.Latitude), snapshot.MinLat);
+        Assert.Equal(demo.Area.Min(point => point.Longitude), snapshot.MinLon);
+    }
+
     [Fact]
     public async Task SendsSnapshotsUntilDisposed()
     {

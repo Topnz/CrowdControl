@@ -4,12 +4,17 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CrowdControl.Dashboard</title>
+    <title>CrowdControl</title>
     <base href="/" />
     <link rel="preload" id="webassembly" />
-    <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.min.css" />
+    <!-- Material Dashboard (MIT, Creative Tim), which includes Bootstrap 5.3.3; see lib/material-dashboard/LICENSE.md -->
+    <link rel="stylesheet" href="lib/material-dashboard/css/material-dashboard.min.css" />
+    <!-- CrowdControl's own look on top of it (cc- classes, CLAUDE.md §1.6), then the app's own rules -->
+    <link rel="stylesheet" href="css/theme.css" />
     <link rel="stylesheet" href="css/app.css" />
-    <link rel="icon" type="image/png" href="favicon.png" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <!-- Blazor's bundle of the pages' *.razor.css. There are none today, so this gives a harmless 404
+         until someone adds one; keep the link, so a new *.razor.css works without touching this file. -->
     <link href="CrowdControl.Dashboard.styles.css" rel="stylesheet" />
     <script type="importmap"></script>
 

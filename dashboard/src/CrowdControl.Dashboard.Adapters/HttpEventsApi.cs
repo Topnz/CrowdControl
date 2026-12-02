@@ -22,6 +22,13 @@ public class HttpEventsApi : IEventsApi
         _httpClient = httpClient;
     }
 
+    public async Task<IReadOnlyList<EventDto>> GetEventsAsync(CancellationToken cancellationToken = default)
+    {
+        // No 404 or 400 here: the list is empty when there are no events
+        List<EventDto>? events = await _httpClient.GetFromJsonAsync<List<EventDto>>(_api.Resolve("/events"), cancellationToken);
+        return events ?? [];
+    }
+
     public async Task<EventDto> CreateEventAsync(CreateEventRequestDto request, CancellationToken cancellationToken = default)
     {
         using HttpResponseMessage response = await _httpClient.PostAsJsonAsync(_api.Resolve("/events"), request, cancellationToken);

@@ -14,13 +14,29 @@ public class FakeEventsApiTests
     private readonly FakeEventsApi _api = new FakeEventsApi();
 
     [Fact]
-    public async Task GetEventAsync_DemoEvent_HasAnAreaAndOneZone()
+    public async Task GetEventAsync_DemoEvent_IsTheFakeSmukfestWithItsStagesAsZones()
     {
         EventDto demo = await _api.GetEventAsync(FakeEventsApi.DemoEventId);
 
+        Assert.Equal(FakeSmukfest.Name, demo.Name);
         Assert.Equal(4, demo.Area.Count);
-        Assert.Equal("Scene", Assert.Single(demo.Zones).Name);
+        Assert.Equal(FakeSmukfest.Stages.Select(stage => stage.Name), demo.Zones.Select(zone => zone.Name));
         Assert.True(demo.EndTime > DateTime.UtcNow);
+    }
+
+    // ?feed=fake shows something in both of the sidebar's lists, with a running event that ends soon
+    [Fact]
+    public async Task GetEventsAsync_HasRunningUpcomingAndEndedEventsIncludingTheDemoEvent()
+    {
+        DateTime now = DateTime.UtcNow;
+
+        IReadOnlyList<EventDto> events = await _api.GetEventsAsync();
+
+        Assert.Contains(events, e => e.EventId == FakeEventsApi.DemoEventId);
+        Assert.Contains(events, e => e.StartTime <= now && now < e.EndTime);
+        Assert.Contains(events, e => e.StartTime > now);
+        Assert.Contains(events, e => e.EndTime <= now);
+        Assert.Contains(events, e => e.StartTime <= now && e.EndTime > now && e.EndTime <= now.AddMinutes(5));
     }
 
     [Fact]
@@ -87,7 +103,7 @@ public class FakeEventsApiTests
     public async Task CreateZoneAsync_NameTakenIgnoringCase_ThrowsWithName()
     {
         ApiValidationException exception = await Assert.ThrowsAsync<ApiValidationException>(
-            () => _api.CreateZoneAsync(FakeEventsApi.DemoEventId, Request("SCENE", InsideTheDemoEvent())));
+            () => _api.CreateZoneAsync(FakeEventsApi.DemoEventId, Request("BØGESCENERNE", InsideTheDemoEvent())));
 
         Assert.Single(exception.For("name"));
         Assert.Empty(exception.For("area"));
@@ -107,7 +123,7 @@ public class FakeEventsApiTests
     public async Task CreateZoneAsync_PointOutsideTheEvent_ThrowsWithArea()
     {
         List<GeoPointDto> area = InsideTheDemoEvent();
-        area[1] = new GeoPointDto { Latitude = 55.70, Longitude = 12.567 };
+        area[1] = new GeoPointDto { Latitude = 56.05, Longitude = 9.94 };
 
         ApiValidationException exception = await Assert.ThrowsAsync<ApiValidationException>(
             () => _api.CreateZoneAsync(FakeEventsApi.DemoEventId, Request("Parkering", area)));
@@ -124,7 +140,7 @@ public class FakeEventsApiTests
 
         EventDto second = await _api.GetEventAsync(FakeEventsApi.DemoEventId);
 
-        Assert.Single(second.Zones);
+        Assert.Equal(FakeSmukfest.Stages.Count, second.Zones.Count);
     }
 
     [Fact]
@@ -144,7 +160,8 @@ public class FakeEventsApiTests
         Assert.Equal("Nyt navn", edited.Name);
         EventDto stored = await _api.GetEventAsync(FakeEventsApi.DemoEventId);
         Assert.Equal("Nyt navn", stored.Name);
-        Assert.Equal("Scene", Assert.Single(stored.Zones).Name);
+        // The demo event is the fake Smukfest; editing keeps all its stages
+        Assert.Equal(demo.Zones.Select(zone => zone.Name), stored.Zones.Select(zone => zone.Name));
     }
 
     [Fact]
@@ -211,14 +228,14 @@ public class FakeEventsApiTests
         return new CreateZoneRequestDto { Name = name, Area = area };
     }
 
-    // The demo event covers latitude 55.6741–55.6781 and longitude 12.5653–12.5723
+    // The demo event (the fake Smukfest) covers latitude 56.0285–56.0345 and longitude 9.9330–9.9480
     private static List<GeoPointDto> InsideTheDemoEvent()
     {
         return
         [
-            new GeoPointDto { Latitude = 55.6765, Longitude = 12.5700 },
-            new GeoPointDto { Latitude = 55.6775, Longitude = 12.5700 },
-            new GeoPointDto { Latitude = 55.6775, Longitude = 12.5715 }
+            new GeoPointDto { Latitude = 56.0290, Longitude = 9.9460 },
+            new GeoPointDto { Latitude = 56.0300, Longitude = 9.9460 },
+            new GeoPointDto { Latitude = 56.0300, Longitude = 9.9475 }
         ];
     }
 }

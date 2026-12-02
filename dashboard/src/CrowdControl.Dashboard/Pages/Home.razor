@@ -1,27 +1,120 @@
 ﻿@page "/"
+@using CrowdControl.Dashboard.Core.State
+@using CrowdControl.Dashboard.Services
+@implements IDisposable
+@inject EventListService EventList
 
-@inject IJSRuntime JS
-@inject CrowdControl.Dashboard.Services.MapService MapService
+@* Home after the Balsamiq screen "Dashboard / Home" (CLAUDE.md §1.5): a welcome, three counters
+   from the same lists as the sidebar (ID-24), a quick guide and the privacy promises. The texts
+   are copied word for word from the board. *@
 
-@inject NavigationManager Navigation
+<PageTitle>Home · CrowdControl</PageTitle>
 
-<PageTitle>Home</PageTitle>
+<header class="cc-page-header">
+    <div>
+        <h1>Welcome back, organizer</h1>
+        <p class="cc-page-header__subtitle">CrowdControl gives you a live, anonymous overview of how crowds move at your events.</p>
+    </div>
+    <div class="cc-actions">
+        <a class="cc-btn cc-btn--primary" href="create-event">
+            <span class="material-symbols-rounded" aria-hidden="true">add</span>
+            Create event
+        </a>
+    </div>
+</header>
 
-<h3>Map</h3>
-<button @onclick="() => openCreateEvent()">Create new event</button>
+<div class="cc-grid">
+    <section class="cc-grid cc-grid--stats" aria-label="Events">
+        <div class="cc-card cc-stat">
+            <div>
+                <div class="cc-stat__label">Active right now</div>
+                <div class="cc-stat__value">@Count(RunningCount)</div>
+            </div>
+            <span class="cc-icon-tile" aria-hidden="true"><span class="material-symbols-rounded">sensors</span></span>
+        </div>
+        <div class="cc-card cc-stat">
+            <div>
+                <div class="cc-stat__label">Upcoming</div>
+                <div class="cc-stat__value">@Count(UpcomingCount)</div>
+            </div>
+            <span class="cc-icon-tile" aria-hidden="true"><span class="material-symbols-rounded">event_upcoming</span></span>
+        </div>
+        <div class="cc-card cc-stat">
+            <div>
+                <div class="cc-stat__label">Past</div>
+                <div class="cc-stat__value">@Count(PastCount)</div>
+            </div>
+            <span class="cc-icon-tile" aria-hidden="true"><span class="material-symbols-rounded">history</span></span>
+        </div>
+    </section>
+    @if (EventList.LoadFailed)
+    {
+        <div class="cc-alert cc-alert--danger" role="alert">The events could not be loaded. Check that the Api is running, then reload the page.</div>
+    }
+
+    <div class="cc-grid cc-grid--2">
+        <section class="cc-card">
+            <div class="cc-card__header">
+                <h2 class="cc-card__title">Quick guide</h2>
+            </div>
+            <div class="cc-card__body">
+                <ol class="cc-list">
+                    <li><strong>Create an event</strong> – click + next to Active Events. Enter name, start/end time and send interval, and draw the event area on the map.</li>
+                    <li><strong>Add zones</strong> – draw named zones inside the area and give each a max capacity.</li>
+                    <li><strong>Participants data</strong> – participants must give consent before anything is shared. This can happen via your app.</li>
+                    <li><strong>Monitor live</strong> – the heatmap and participants per zone update by themselves. You are notified when a zone reaches its capacity.</li>
+                    <li><strong>Review history</strong> – finished events are under History, where you can check what happened at any time.</li>
+                </ol>
+            </div>
+        </section>
+
+        <section class="cc-card">
+            <div class="cc-card__header">
+                <h2 class="cc-card__title">
+                    <span class="material-symbols-rounded" aria-hidden="true">shield</span>
+                    Privacy by design
+                </h2>
+            </div>
+            <div class="cc-card__body">
+                <ul class="cc-list">
+                    <li>You only see totals per zone – never a single device.</li>
+                    <li>Participants are pseudonymous: coordinates, time, accuracy and a random session ID only.</li>
+                    <li>Positions less accurate than 50 m are not counted.</li>
+                    <li>Aggregated data is deleted automatically after 24 months.</li>
+                </ul>
+            </div>
+        </section>
+    </div>
+</div>
 
 @code {
-    private bool initialized;
+    private EventLists? Lists => EventList.Lists;
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    private int? RunningCount => Lists?.Active.Count(Lists.IsRunning);
+    private int? UpcomingCount => Lists is null ? null : Lists.Active.Count - RunningCount;
+    private int? PastCount => Lists?.Past.Count;
+
+    protected override async Task OnInitializedAsync()
     {
-        if (firstRender)
-        {
-            initialized = true;
-        }
+        EventList.Changed += OnListsChanged;
+        await EventList.StartAsync();
     }
-    private void openCreateEvent()
+
+    private void OnListsChanged()
     {
-        Navigation.NavigateTo("/create-event");
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    // "1 event", "4 events", or a dash until the lists are loaded
+    private static string Count(int? count) => count switch
+    {
+        null => "–",
+        1 => "1 event",
+        _ => $"{count} events"
+    };
+
+    public void Dispose()
+    {
+        EventList.Changed -= OnListsChanged;
     }
 }

@@ -4,14 +4,14 @@
  * Visual reference: docs/architecture/design/balsamiq/material-dashboard.png (light grey page,
  * floating white sidebar card, dark active nav item, white cards with a soft shadow, dark icon
  * tiles, green/red for good/bad numbers). Screens and content follow the Balsamiq mockup
- * (CLAUDE.md §1.4). The colour, radius and shadow tokens take their values from the free
+ * (CLAUDE.md §1.5). The colour, radius and shadow tokens take their values from the free
  * Material Dashboard (https://github.com/creativetimofficial/material-dashboard-free, MIT,
  * © Creative Tim); the rules and class names are written for CrowdControl.
  *
- * NOT IN USE YET. To use it, add after bootstrap.min.css in wwwroot/index.html:
- *     <link rel="stylesheet" href="css/theme.css" />
- * Every class has the prefix "cc-", so it does not clash with Bootstrap or the template's
- * app.css / *.razor.css. It works with or without Bootstrap.
+ * Linked in wwwroot/index.html after Material Dashboard's own CSS (lib/material-dashboard/, which
+ * includes Bootstrap 5.3.3), so these rules win where both style the same thing. Every class has
+ * the prefix "cc-", so it does not clash with Material Dashboard's or Bootstrap's classes, which
+ * can still be used where this file has nothing (e.g. utilities such as d-flex or mt-3).
  */
 
 /* ------------------------------------------------------------------ */
@@ -27,6 +27,26 @@
     font-weight: 100 900;
     font-display: swap;
     src: url("../fonts/inter/InterVariable.woff2") format("woff2");
+}
+
+/* Material Symbols Rounded, the icon font Material Dashboard uses, self-hosted (no font CDN).
+   One static instance (weight 400, not filled, 24 px optical size) from Google Fonts,
+   https://github.com/google/material-design-icons (Apache License 2.0, see
+   fonts/material-symbols/LICENSE.txt). Material Dashboard's CSS styles the class
+   "material-symbols-rounded"; an icon is its name as text: <span class="material-symbols-rounded">add</span>. */
+@font-face {
+    font-family: "Material Symbols Rounded";
+    font-style: normal;
+    font-weight: 400;
+    font-display: block;
+    src: url("../fonts/material-symbols/MaterialSymbolsRounded.woff2") format("woff2");
+}
+
+.material-symbols-rounded {
+    font-family: "Material Symbols Rounded";
+    font-weight: normal;
+    font-style: normal;
+    user-select: none;
 }
 
 /* ------------------------------------------------------------------ */
@@ -112,24 +132,33 @@
     font-feature-settings: "cv11";     /* Inter: single-storey "a", calmer in small UI text */
 }
 
-/* :where() keeps these element defaults at zero class specificity, so component classes such
-   as .cc-nav__link or .cc-card__title always win over them. */
-:where(.cc-app) :where(h1, h2, h3, h4) {
+/* Element defaults. ".cc-app :where(...)" has the specificity of one class: enough to win over
+   Material Dashboard's element rules (e.g. h1 { font-size: 3rem }), and component classes such
+   as .cc-nav__link or .cc-card__title still win, because they come later in this file. */
+.cc-app :where(h1, h2, h3, h4) {
     color: var(--cc-text);
     font-weight: 600;
     line-height: 1.25;
     margin: 0;
 }
 
-:where(.cc-app) h1 { font-size: 1.5rem; }
-:where(.cc-app) h2 { font-size: 1.25rem; }
-:where(.cc-app) h3 { font-size: 1rem; }
-:where(.cc-app) h4 { font-size: 0.875rem; }
+.cc-app :where(h1) { font-size: 1.5rem; }
+.cc-app :where(h2) { font-size: 1.25rem; }
+.cc-app :where(h3) { font-size: 1rem; }
+.cc-app :where(h4) { font-size: 0.875rem; }
 
-:where(.cc-app) a {
+.cc-app :where(a) {
     color: inherit;
     text-decoration: none;
 }
+
+/* A text link, e.g. "See it under History" */
+.cc-link {
+    color: var(--cc-info);
+    font-weight: 600;
+}
+
+.cc-link:hover { text-decoration: underline; }
 
 .cc-muted   { color: var(--cc-text-muted); }
 .cc-subtle  { color: var(--cc-text-subtle); }
@@ -192,6 +221,14 @@
     font-size: 1.125rem;
     font-weight: 700;
     letter-spacing: -0.01em;
+}
+
+/* The logo image (img/crowdcontrol-logo.svg) inside .cc-sidebar__logo; it links to Home */
+.cc-sidebar__logo-img {
+    display: block;
+    width: 100%;
+    max-width: 11rem;
+    height: auto;
 }
 
 .cc-sidebar__version {
@@ -348,13 +385,71 @@
     opacity: 0.8;
 }
 
+/* A Material Symbols icon used as .cc-nav__icon: sized by the font, not by width/height */
+.cc-nav__icon.material-symbols-rounded {
+    width: auto;
+    height: auto;
+    font-size: 1.125rem;
+    color: inherit;
+}
+
+/* "Active Events" / "Past Events": a button that shows or hides the event list below it */
+.cc-nav__toggle {
+    flex: 1 1 auto;
+    width: 100%;
+    border: 0;
+    background: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.cc-nav__toggle:focus-visible { outline: none; box-shadow: var(--cc-focus-ring); }
+
+.cc-nav__chevron {
+    margin-left: auto;
+    font-size: 1.125rem;
+    transition: transform var(--cc-transition);
+}
+
+.cc-nav__toggle[aria-expanded="false"] .cc-nav__chevron { transform: rotate(-90deg); }
+
+/* A nav row with an action at the end, e.g. "Active Events" with "+" (create event) */
+.cc-nav__row {
+    display: flex;
+    align-items: center;
+    gap: var(--cc-space-1);
+}
+
+/* Shown in an event list that has no events */
+.cc-nav__empty {
+    padding: var(--cc-space-1) var(--cc-space-3) var(--cc-space-1) calc(var(--cc-space-3) + var(--cc-space-4));
+    font-size: var(--cc-font-size-sm);
+    color: var(--cc-text-subtle);
+}
+
 /* Live dot in front of a running event */
 .cc-live-dot {
+    flex: 0 0 auto;
     width: 0.5rem;
     height: 0.5rem;
     border-radius: 50%;
     background: var(--cc-success);
     box-shadow: 0 0 0 3px var(--cc-success-soft);
+}
+
+/* The same dot in grey for an upcoming event, so the names in Active Events line up */
+.cc-live-dot--upcoming {
+    background: var(--cc-border-strong);
+    box-shadow: 0 0 0 3px var(--cc-surface-muted);
+}
+
+/* An event's name in the sidebar: one line, cut with "…" when it is too long (hover shows it all) */
+.cc-nav__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* ------------------------------------------------------------------ */
@@ -381,7 +476,24 @@
 }
 
 .cc-card__title {
+    display: flex;
+    align-items: center;
+    gap: var(--cc-space-2);
     font-size: 1rem;
+    font-weight: 600;
+}
+
+/* A list inside a card, e.g. Home's quick guide (numbered) and privacy promises */
+.cc-list {
+    display: grid;
+    gap: var(--cc-space-3);
+    margin: 0;
+    padding-left: 1.25rem;
+    color: var(--cc-text-muted);
+}
+
+.cc-list strong {
+    color: var(--cc-text);
     font-weight: 600;
 }
 
@@ -522,6 +634,16 @@
     gap: var(--cc-space-1);
     margin-bottom: var(--cc-space-4);
 }
+
+/* Fields side by side with a button at the end, e.g. History's From / To / Show / Load */
+.cc-form-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--cc-space-4);
+}
+
+.cc-form-row .cc-field { margin-bottom: 0; }
 
 .cc-label {
     font-size: var(--cc-font-size-sm);
@@ -671,24 +793,28 @@
 .cc-badge--danger  { background: var(--cc-danger-soft);  color: var(--cc-danger); }
 .cc-badge--info    { background: var(--cc-info-soft);    color: var(--cc-info); }
 
-/* Capacity bar. Set the width inline: style="width: 90%" (capped at 100 %). */
+/* Capacity bar: a <progress class="cc-progress" value="452" max="500">, so no inline width is
+   needed (no inline CSS, CLAUDE.md §10) and screen readers read the value. A value above max is
+   shown as a full bar. The filled part is styled per browser engine. */
 .cc-progress {
+    --cc-progress-color: var(--cc-dark);
+    display: block;
+    width: 100%;
     height: 0.375rem;
+    border: 0;
     border-radius: var(--cc-radius-pill);
     background: var(--cc-border);
     overflow: hidden;
+    -webkit-appearance: none;
+    appearance: none;
 }
 
-.cc-progress__bar {
-    height: 100%;
-    max-width: 100%;
-    border-radius: inherit;
-    background: var(--cc-dark);
-    transition: width 400ms ease;
-}
+.cc-progress::-webkit-progress-bar   { background: var(--cc-border); border-radius: inherit; }
+.cc-progress::-webkit-progress-value { background: var(--cc-progress-color); border-radius: inherit; transition: width 400ms ease; }
+.cc-progress::-moz-progress-bar      { background: var(--cc-progress-color); border-radius: inherit; }
 
-.cc-progress__bar--warning { background: var(--cc-warning); }   /* >= 90 % of capacity (ID-27) */
-.cc-progress__bar--danger  { background: var(--cc-danger); }    /* over capacity */
+.cc-progress--warning { --cc-progress-color: var(--cc-warning); }   /* >= 90 % of capacity (ID-27) */
+.cc-progress--danger  { --cc-progress-color: var(--cc-danger); }    /* over capacity */
 
 /* One zone in the zone list next to the live map */
 .cc-zone {
@@ -715,6 +841,20 @@
     font-size: var(--cc-font-size-sm);
     color: var(--cc-text-muted);
     font-variant-numeric: tabular-nums;
+}
+
+/* The zone's percentage or "Over capacity" at the end of its head */
+.cc-zone__state {
+    font-size: var(--cc-font-size-sm);
+    font-variant-numeric: tabular-nums;
+}
+
+.cc-zone--danger .cc-zone__state { color: var(--cc-danger); }
+
+/* Edit / Delete under a zone */
+.cc-zone__actions {
+    display: flex;
+    gap: var(--cc-space-2);
 }
 
 .cc-zone--warning { border-color: var(--cc-warning); }
@@ -775,6 +915,16 @@
     font-size: var(--cc-font-size-sm);
     color: var(--cc-text-muted);
 }
+
+/* The status line under an event's title: "Live – updated 3 s ago   Participants in event area: 812" */
+.cc-event-status {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--cc-space-5);
+    margin-bottom: var(--cc-space-4);
+}
+
+.cc-event-status strong { color: var(--cc-text); }
 
 /* ------------------------------------------------------------------ */
 /* 11. Alerts, dialogs and toasts                                     */
@@ -882,6 +1032,22 @@
     text-align: center;
 }
 
+.cc-auth__logo {
+    display: inline-block;
+    width: 100%;
+    max-width: 13rem;
+    height: auto;
+}
+
+.cc-app :where(.cc-auth__title) {
+    margin: 0 0 var(--cc-space-4);
+    font-size: 1.25rem;
+    font-weight: 600;
+    text-align: center;
+}
+
+.cc-auth__notice { margin-bottom: var(--cc-space-4); }
+
 /* ------------------------------------------------------------------ */
 /* 13. Empty and loading states                                       */
 /* ------------------------------------------------------------------ */
@@ -899,12 +1065,44 @@
     animation: cc-shimmer 1.4s infinite linear;
 }
 
+/* "Fetching data…" filling the page while an event is loaded, instead of the map */
+.cc-fetching {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cc-space-4);
+    min-height: 70vh;
+    text-align: center;
+}
+
+.cc-app :where(.cc-fetching__text) {
+    margin: 0;
+    font-size: 2rem;
+    font-weight: 600;
+    color: var(--cc-text-muted);
+}
+
+.cc-fetching__spinner {
+    width: 3rem;
+    height: 3rem;
+    border: 4px solid var(--cc-border);
+    border-top-color: var(--cc-text);
+    border-radius: 50%;
+    animation: cc-spin 0.9s linear infinite;
+}
+
+@keyframes cc-spin {
+    to { transform: rotate(360deg); }
+}
+
 @keyframes cc-shimmer {
     from { background-position: 200% 0; }
     to   { background-position: -200% 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .cc-skeleton { animation: none; }
-    .cc-progress__bar, .cc-btn, .cc-nav__link { transition: none; }
+    .cc-skeleton, .cc-fetching__spinner { animation: none; }
+    .cc-btn, .cc-nav__link, .cc-nav__chevron { transition: none; }
+    .cc-progress::-webkit-progress-value { transition: none; }
 }

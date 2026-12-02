@@ -19,8 +19,11 @@ builder.Services.AddScoped(serviceProvider => new HttpClient { BaseAddress = api
 // launch profile's ASPNETCORE_ENVIRONMENT never reaches the browser.
 builder.Services.AddHeatmapFeed(api, serviceProvider => FakeFeedRequested(serviceProvider.GetRequiredService<NavigationManager>().Uri));
 builder.Services.AddEventsApi(api, serviceProvider => FakeFeedRequested(serviceProvider.GetRequiredService<NavigationManager>().Uri));
+builder.Services.AddHistoryApi(serviceProvider => FakeFeedRequested(serviceProvider.GetRequiredService<NavigationManager>().Uri));
 
 builder.Services.AddScoped<MapService>();
+// The sidebar's and Home's event lists (ID-24), shared so the Api is asked once
+builder.Services.AddScoped<EventListService>();
 
 await builder.Build().RunAsync();
 

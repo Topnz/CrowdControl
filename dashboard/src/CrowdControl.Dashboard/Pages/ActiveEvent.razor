@@ -1,35 +1,356 @@
 @page "/Active-Event"
-
-@inject IJSRuntime JS
-@inject CrowdControl.Dashboard.Services.MapService MapService
+@page "/events/{EventId:guid}"
+@using System.Globalization
+@using CrowdControl.Dashboard.Core.Contracts
+@using CrowdControl.Dashboard.Core.Ports
+@using CrowdControl.Dashboard.Core.State
+@using CrowdControl.Dashboard.Services
 @implements IAsyncDisposable
-
+@inject IEventsApi EventsApi
+@inject IHeatmapFeed HeatmapFeed
+@inject MapService MapService
 @inject NavigationManager Navigation
 
-<PageTitle>Active event</PageTitle>
+@* An upcoming or running event, after the Balsamiq screen "Active Event – Overview" (CLAUDE.md
+   §1.5): the event's details, a live status line, the map with the area, zones and heatmap, and
+   the zones with their counts against capacity. The sidebar's Active Events link here (ID-24).
+   Counts and capacities come from the heatmap snapshot, matched by zone name (ZoneStatus); with
+   ?feed=fake they are the fake Smukfest's. Edit event and + Add zone go to the existing pages;
+   Delete event and the zones' Edit/Delete do nothing yet (ID-35, ID-34, ID-36). *@
 
+<PageTitle>@(currentEvent?.Name ?? "Event") · CrowdControl</PageTitle>
 
-<div id="map" class="event-map"></div>
+@if (loadError is not null)
+{
+    <div class="cc-alert cc-alert--danger" role="alert">@loadError</div>
+}
+else if (currentEvent is null)
+{
+    <div class="cc-fetching" role="status">
+        <span class="cc-fetching__spinner" aria-hidden="true"></span>
+        <p class="cc-fetching__text">Fetching data…</p>
+    </div>
+}
+else
+{
+    <header class="cc-page-header">
+        <div>
+            <h1>@currentEvent.Name</h1>
+            <p class="cc-page-header__subtitle">@Details(currentEvent)</p>
+        </div>
+        <div class="cc-actions">
+            <a class="cc-btn cc-btn--secondary cc-btn--sm" href="@($"edit-event/{currentEvent.EventId}")">
+                <span class="material-symbols-rounded" aria-hidden="true">edit</span> Edit event
+            </a>
+            <a class="cc-btn cc-btn--secondary cc-btn--sm" href="@($"events/{currentEvent.EventId}/zones")">
+                <span class="material-symbols-rounded" aria-hidden="true">add</span> Add zone
+            </a>
+            @* Not implemented yet: deleting an event is ID-35 (with the "Delete event?" dialog) *@
+            <button type="button" class="cc-btn cc-btn--danger-outline cc-btn--sm">
+                <span class="material-symbols-rounded" aria-hidden="true">delete</span> Delete event
+            </button>
+        </div>
+    </header>
+}
 
+@if (currentEvent is not null)
+{
+    <div class="cc-live-status cc-event-status" aria-live="polite">
+        @if (State == EventState.Ended)
+        {
+            <span>This event has ended.</span>
+            <a class="cc-link" href="@($"history/{currentEvent.EventId}")">See it under History</a>
+        }
+        else if (State == EventState.Upcoming)
+        {
+            <span class="cc-live-dot cc-live-dot--upcoming" aria-hidden="true"></span>
+            <span>Not live yet – starts @Format(currentEvent.StartTime)</span>
+        }
+        else
+        {
+            <span class="cc-live-dot" aria-hidden="true"></span>
+            <span><strong>Live</strong> – @UpdatedText</span>
+            <span>Participants in event area: <strong>@(snapshot is null ? "–" : ParticipantsInArea.ToString("N0", CultureInfo.InvariantCulture))</strong></span>
+        }
+    </div>
+}
+
+@* The map is only rendered once the event is loaded; until then the page says "Fetching data…" *@
+@if (currentEvent is not null)
+{
+    <div class="cc-grid cc-grid--map">
+        <section class="cc-card" aria-label="Map">
+            <div id="map" class="cc-map"></div>
+        </section>
+
+        <section class="cc-card">
+            <div class="cc-card__header">
+                <h2 class="cc-card__title">Zones (@zones.Count)</h2>
+            </div>
+            <div class="cc-card__body">
+                @if (zones.Count == 0)
+                {
+                    <p class="cc-muted">The event has no zones yet.</p>
+                }
+                @foreach (ZoneStatus zone in zones)
+                {
+                    <div class="@ZoneClass(zone)">
+                        <div class="cc-zone__head">
+                            <span>@zone.Zone.Name</span>
+                            <span class="cc-zone__state">@StateText(zone)</span>
+                        </div>
+                        <span class="cc-zone__count">@CountText(zone)</span>
+                        @if (zone.Capacity is int capacity && zone.Count is int count)
+                        {
+                            <progress class="@ProgressClass(zone)" value="@count" max="@capacity"
+                                      aria-label="@($"{zone.Zone.Name}: {count} of {capacity} participants")"></progress>
+                        }
+                        @* Not implemented yet: editing and deleting zones are ID-34 and ID-36 *@
+                        <div class="cc-zone__actions">
+                            <button type="button" class="cc-btn cc-btn--secondary cc-btn--sm">
+                                <span class="material-symbols-rounded" aria-hidden="true">edit</span> Edit
+                            </button>
+                            <button type="button" class="cc-btn cc-btn--secondary cc-btn--sm">
+                                <span class="material-symbols-rounded" aria-hidden="true">delete</span> Delete
+                            </button>
+                        </div>
+                    </div>
+                }
+            </div>
+            <div class="cc-card__footer">
+                <a class="cc-btn cc-btn--secondary cc-btn--sm cc-btn--block" href="@($"events/{currentEvent.EventId}/zones")">
+                    <span class="material-symbols-rounded" aria-hidden="true">add</span> Add zone
+                </a>
+            </div>
+        </section>
+    </div>
+}
 
 @code {
-    private bool initialized;
+    /// <summary>The event's ID from /events/{id}; Guid.Empty on the old route /Active-Event.</summary>
+    [Parameter] public Guid EventId { get; set; }
+
+    private enum EventState { Upcoming, Running, Ended }
+
+    private EventDto? currentEvent;
+    private string? loadError;
+    private HeatmapSnapshotDto? snapshot;
+    private IReadOnlyList<ZoneStatus> zones = [];
+
+    private bool mapReady;
+    private bool feedStarted;
+    private Guid shownEventId;
+    private readonly CancellationTokenSource disposed = new CancellationTokenSource();
+
+    private EventState State =>
+        currentEvent is null || DateTime.UtcNow >= currentEvent.EndTime ? EventState.Ended
+        : DateTime.UtcNow < currentEvent.StartTime ? EventState.Upcoming
+        : EventState.Running;
+
+    // The snapshot (v1) counts positions per cell; this is the sum over the event's grid
+    private int ParticipantsInArea => snapshot?.Cells.Sum(cell => cell.Count) ?? 0;
+
+    private string UpdatedText
+    {
+        get
+        {
+            if (snapshot is null)
+            {
+                return "waiting for data";
+            }
+
+            int seconds = Math.Max(0, (int)(DateTime.UtcNow - snapshot.Timestamp).TotalSeconds);
+            return seconds < 60 ? $"updated {seconds} s ago" : $"updated {seconds / 60} min ago";
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (currentEvent?.EventId == EventId && loadError is null)
+        {
+            return;
+        }
+
+        // Another event: remove the map first, since its element disappears while "Fetching data…" shows
+        if (mapReady)
+        {
+            mapReady = false;
+            shownEventId = Guid.Empty;
+            await MapService.RemoveMapAsync();
+        }
+
+        currentEvent = null;
+        loadError = null;
+        snapshot = null;
+        zones = [];
+
+        if (EventId == Guid.Empty)
+        {
+            loadError = "No event is chosen. Pick one under Active Events.";
+            return;
+        }
+
+        try
+        {
+            currentEvent = await EventsApi.GetEventAsync(EventId, disposed.Token);
+            zones = ZoneStatus.For(currentEvent, snapshot);
+        }
+        catch (EventNotFoundException)
+        {
+            Navigation.NavigateTo("/events/not-found");
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception)
+        {
+            loadError = "The event could not be loaded. Check that the Api is running, then reload the page.";
+        }
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
-            await MapService.InitializeAsync();
-            MapService.AddHeatmapFeed();
-            initialized = true;
+            // The page listens to the feed itself, so it can stop drawing when the event ends
+            HeatmapFeed.SnapshotReceived += OnSnapshotAsync;
+            _ = TickAsync(disposed.Token);
         }
+
+        // The map's element exists from the first render after the event is loaded
+        if (!mapReady && currentEvent is not null)
+        {
+            await MapService.InitializeAsync(startHeatmapFeed: !feedStarted);
+            feedStarted = true;
+            mapReady = true;
+        }
+
+        if (mapReady && currentEvent is not null && shownEventId != currentEvent.EventId)
+        {
+            shownEventId = currentEvent.EventId;
+            await MapService.ShowEventAsync(currentEvent);
+            await MapService.ClearHeatmapAsync();
+            await UpdateMapLabelsAsync();
+        }
+    }
+
+    private async Task OnSnapshotAsync(HeatmapSnapshotDto received)
+    {
+        await InvokeAsync(async () =>
+        {
+            if (currentEvent is null || State != EventState.Running)
+            {
+                return;
+            }
+
+            snapshot = received;
+            zones = ZoneStatus.For(currentEvent, snapshot);
+            StateHasChanged();
+            await MapService.RenderHeatmapAsync(received);
+            await UpdateMapLabelsAsync();
+        });
+    }
+
+    // Renders once a second, so "updated 3 s ago" counts up and the page notices when the event
+    // starts or ends; the heatmap is cleared when it has ended
+    private async Task TickAsync(CancellationToken cancellationToken)
+    {
+        using PeriodicTimer timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                await InvokeAsync(async () =>
+                {
+                    if (State == EventState.Ended && snapshot is not null)
+                    {
+                        snapshot = null;
+                        await MapService.ClearHeatmapAsync();
+                    }
+                    StateHasChanged();
+                });
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private Task UpdateMapLabelsAsync()
+    {
+        IEnumerable<ZoneLabel> labels = zones.Select(zone => new ZoneLabel(
+            zone.Zone.ZoneId,
+            zone.Count is int count
+                ? $"{zone.Zone.Name} {count}{(zone.Capacity is int capacity ? $"/{capacity}" : "")}"
+                : zone.Zone.Name,
+            zone.Level.ToString().ToLowerInvariant()));
+        return MapService.UpdateZoneLabelsAsync(labels);
+    }
+
+    // "30 Nov 2026, 10:00 – 16:00 · Send interval: 30 s · 3 zones", in the browser's time zone
+    private static string Details(EventDto e)
+    {
+        DateTime start = e.StartTime.ToLocalTime();
+        DateTime end = e.EndTime.ToLocalTime();
+        string endText = end.Date == start.Date
+            ? end.ToString("HH:mm", CultureInfo.InvariantCulture)
+            : Format(e.EndTime);
+        string zoneText = e.Zones.Count == 1 ? "1 zone" : $"{e.Zones.Count} zones";
+        return $"{Format(e.StartTime)} – {endText} · Send interval: {e.SendIntervalSeconds} s · {zoneText}";
+    }
+
+    private static string Format(DateTime utc) =>
+        utc.ToLocalTime().ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture);
+
+    private static string ZoneClass(ZoneStatus zone) => zone.Level switch
+    {
+        ZoneLevel.Over => "cc-zone cc-zone--danger",
+        ZoneLevel.Warning => "cc-zone cc-zone--warning",
+        _ => "cc-zone"
+    };
+
+    private static string ProgressClass(ZoneStatus zone) => zone.Level switch
+    {
+        ZoneLevel.Over => "cc-progress cc-progress--danger",
+        ZoneLevel.Warning => "cc-progress cc-progress--warning",
+        _ => "cc-progress"
+    };
+
+    private static string StateText(ZoneStatus zone) => zone.Level switch
+    {
+        ZoneLevel.Over => "Over capacity",
+        _ when zone.Percent is int percent => $"{percent} %",
+        _ => ""
+    };
+
+    // "452 / 500 participants", "64 / 60 participants (107 %)", "38 participants" or "No data yet"
+    private static string CountText(ZoneStatus zone)
+    {
+        if (zone.Count is not int count)
+        {
+            return "No data yet";
+        }
+
+        string number = count.ToString("N0", CultureInfo.InvariantCulture);
+        if (zone.Capacity is not int capacity)
+        {
+            return $"{number} participants";
+        }
+
+        string text = $"{number} / {capacity.ToString("N0", CultureInfo.InvariantCulture)} participants";
+        return zone.Level == ZoneLevel.Over ? $"{text} ({zone.Percent} %)" : text;
     }
 
     public async ValueTask DisposeAsync()
     {
-        if (initialized)
+        // Unsubscribed before the first await, like MapService.DisposeAsync, because Blazor starts
+        // the next page without waiting for this method
+        HeatmapFeed.SnapshotReceived -= OnSnapshotAsync;
+        disposed.Cancel();
+        if (mapReady || feedStarted)
         {
             await MapService.DisposeAsync();
         }
+        disposed.Dispose();
     }
 }

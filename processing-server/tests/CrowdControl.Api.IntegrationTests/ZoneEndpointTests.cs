@@ -165,6 +165,36 @@ public class ZoneEndpointTests : IDisposable
         Assert.Equal(eventId, onlyEvent.GetProperty("eventId").GetGuid());
     }
 
+    // GET /events (ID-24) sits on the same route as POST /events; an empty Api answers []
+    [Fact]
+    public async Task ListEvents_NoEvents_Returns200WithEmptyArray()
+    {
+        HttpResponseMessage response = await _client.GetAsync("/events");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        JsonElement events = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(JsonValueKind.Array, events.ValueKind);
+        Assert.Empty(events.EnumerateArray());
+    }
+
+    // The listed event has its zones, like GET /events/{eventId}, so the dashboard needs no extra call
+    [Fact]
+    public async Task ListEvents_ReturnsTheCreatedEventWithItsZone()
+    {
+        Guid eventId = await CreateEventAsync();
+        HttpResponseMessage created = await _client.PostAsJsonAsync($"/events/{eventId}/zones",
+            ZoneRequest("Stage A", Rectangle(55.672, 55.674, 12.565, 12.570)));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        HttpResponseMessage response = await _client.GetAsync("/events");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        JsonElement events = await response.Content.ReadFromJsonAsync<JsonElement>();
+        JsonElement onlyEvent = Assert.Single(events.EnumerateArray());
+        Assert.Equal(eventId, onlyEvent.GetProperty("eventId").GetGuid());
+        Assert.Equal("Stage A", Assert.Single(onlyEvent.GetProperty("zones").EnumerateArray()).GetProperty("name").GetString());
+    }
+
     // PUT /events/{eventId} (ID-33): the zones are kept; the event is identified by the path only
     [Fact]
     public async Task EditEvent_ValidChange_Returns200AndKeepsTheZones()

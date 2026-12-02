@@ -105,7 +105,7 @@ public class EventContractTests
         AssertValid(ZoneSchema, zone.ToDto(), "Zone in common.v1.json");
     }
 
-    // GET /events/{eventId} and GET /events/active, made by the real mapping: the event's zones
+    // GET /events, GET /events/{eventId} and GET /events/active, made by the real mapping: the event's zones
     // are now sent (they were always [] before ID-25)
     [Fact]
     public void MappedEventWithZone_MatchesContract()

@@ -7,6 +7,24 @@ servers:
   - url: http://localhost:5262
 paths:
   /events:
+    get:
+      summary: List every event with its zones (called by the dashboard)
+      description: |
+        Upcoming, running and ended events, so the dashboard can show Active Events and
+        Past Events (ID-24, ID-37). The list is in no particular order: the dashboard decides
+        from startTime and endTime which list an event belongs to, and sorts them, so an event
+        moves to Past Events when its end time passes without a new call. Events are deleted
+        24 months after they ended (ID-39), so the list does not grow without limit.
+      operationId: listEvents
+      responses:
+        '200':
+          description: Every event, also ended ones; an empty array when there are none
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '../schemas/shared/common.v1.json#/$defs/Event'
     post:
       summary: Create Event
       operationId: createEvent

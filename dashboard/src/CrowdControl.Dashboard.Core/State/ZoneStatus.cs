@@ -1,0 +1,86 @@
+using CrowdControl.Dashboard.Core.Contracts;
+
+namespace CrowdControl.Dashboard.Core.State;
+
+/// <summary>How full a zone is, which decides its colour on the Active Event page.</summary>
+public enum ZoneLevel
+{
+    /// <summary>No count yet, or the zone has no capacity.</summary>
+    None,
+
+    /// <summary>Below 90 % of the capacity.</summary>
+    Ok,
+
+    /// <summary>At least 90 % of the capacity, up to and including the capacity (amber, ID-27).</summary>
+    Warning,
+
+    /// <summary>More participants than the capacity (red, "Over capacity").</summary>
+    Over
+}
+
+/// <summary>
+/// One zone of an event with its latest count from the heatmap snapshot, for the zone list and
+/// the labels on the map (Balsamiq "Active Event – Overview").
+/// <para>
+/// HeatmapSnapshot v1 has no zone IDs, so the count is found by the zone's name, which is unique
+/// within an event ignoring case (ID-25, decision 4). The 90 % here only colours the zone; the
+/// notification itself belongs to processing-server (ID-27, CLAUDE.md §9.1).
+/// </para>
+/// </summary>
+public sealed class ZoneStatus
+{
+    /// <summary>The share of the capacity from which a zone is shown as nearly full.</summary>
+    public const double WarningShare = 0.9;
+
+    private ZoneStatus(ZoneDto zone, int? count, int? capacity)
+    {
+        Zone = zone;
+        Count = count;
+        Capacity = capacity;
+    }
+
+    public ZoneDto Zone { get; }
+
+    /// <summary>The latest count, or null when the snapshot has no count for the zone.</summary>
+    public int? Count { get; }
+
+    /// <summary>The zone's capacity from the snapshot, or null when it has none.</summary>
+    public int? Capacity { get; }
+
+    /// <summary>The count as a whole percentage of the capacity, or null without both.</summary>
+    public int? Percent => Count is int count && Capacity is int capacity && capacity > 0
+        ? (int)Math.Round(100.0 * count / capacity, MidpointRounding.AwayFromZero)
+        : null;
+
+    public ZoneLevel Level => LevelFor(Count, Capacity);
+
+    /// <summary>How full a zone with this count and capacity is; also used for history (ID-38).</summary>
+    public static ZoneLevel LevelFor(int? count, int? capacity)
+    {
+        if (count is not int participants || capacity is not int limit || limit <= 0)
+        {
+            return ZoneLevel.None;
+        }
+
+        if (participants > limit)
+        {
+            return ZoneLevel.Over;
+        }
+
+        return participants >= WarningShare * limit ? ZoneLevel.Warning : ZoneLevel.Ok;
+    }
+
+    /// <summary>
+    /// Each of the event's zones, in the event's order, with its count from
+    /// <paramref name="snapshot"/> (null when there is no snapshot yet).
+    /// </summary>
+    public static IReadOnlyList<ZoneStatus> For(EventDto e, HeatmapSnapshotDto? snapshot)
+    {
+        return e.Zones.Select(zone =>
+        {
+            ZoneCountDto? count = snapshot?.Zones.FirstOrDefault(
+                candidate => string.Equals(candidate.Name, zone.Name, StringComparison.OrdinalIgnoreCase));
+            return new ZoneStatus(zone, count?.Count, count?.Capacity);
+        }).ToList();
+    }
+}

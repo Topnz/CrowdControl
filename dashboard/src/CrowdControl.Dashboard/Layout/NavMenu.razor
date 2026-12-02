@@ -1,29 +1,188 @@
-﻿<div class="top-row ps-3 navbar navbar-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="">CrowdControl.Dashboard</a>
-        <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-    </div>
+@using System.Globalization
+@using CrowdControl.Dashboard.Core.Contracts
+@using CrowdControl.Dashboard.Core.State
+@using CrowdControl.Dashboard.Services
+@implements IDisposable
+@inject EventListService EventList
+@inject NavigationManager Navigation
+
+@* The sidebar from the Balsamiq mockup: the logo (links to Home), DASHBOARD with Active Events,
+   HISTORY with Past Events, and PROFILE. The event lists are ID-24: see EventLists for the order. *@
+<div class="cc-sidebar__brand">
+    <a class="cc-sidebar__logo" href="" aria-label="CrowdControl, go to Home">
+        <img class="cc-sidebar__logo-img" src="img/crowdcontrol-logo.svg" alt="CrowdControl" />
+    </a>
+    <span class="cc-sidebar__version">version 1.0.0</span>
 </div>
 
-<div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
-    <nav class="nav flex-column">
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
-            </NavLink>
+<div class="cc-sidebar__section"><span class="cc-eyebrow">Dashboard</span></div>
+<ul class="cc-nav">
+    <li class="cc-nav__row">
+        <button type="button" class="cc-nav__link cc-nav__toggle" aria-expanded="@activeOpen" @onclick="() => activeOpen = !activeOpen">
+            <span class="cc-nav__icon material-symbols-rounded" aria-hidden="true">sensors</span>
+            Active Events
+            <span class="cc-nav__chevron material-symbols-rounded" aria-hidden="true">expand_more</span>
+        </button>
+        <NavLink class="cc-btn cc-btn--ghost cc-btn--icon" href="create-event" title="Create event" aria-label="Create event">
+            <span class="material-symbols-rounded" aria-hidden="true">add</span>
+        </NavLink>
+    </li>
+    @if (activeOpen)
+    {
+        @if (lists is null)
+        {
+            <li class="cc-nav__empty">@LoadingText</li>
+        }
+        else if (lists.Active.Count == 0)
+        {
+            <li class="cc-nav__empty">No active or upcoming events</li>
+        }
+        else
+        {
+            @foreach (EventDto activeEvent in lists.Active)
+            {
+                bool running = lists.IsRunning(activeEvent);
+                <li>
+                    <NavLink class="cc-nav__link cc-nav__link--sub" href="@($"events/{activeEvent.EventId}")" title="@Tooltip(activeEvent)">
+                        <span class="@(running ? "cc-live-dot" : "cc-live-dot cc-live-dot--upcoming")" aria-hidden="true"></span>
+                        <span class="visually-hidden">@(running ? "Live:" : "Upcoming:")</span>
+                        <span class="cc-nav__label">@activeEvent.Name</span>
+                    </NavLink>
+                </li>
+            }
+        }
+    }
+</ul>
+
+<div class="cc-sidebar__section"><span class="cc-eyebrow">History</span></div>
+<ul class="cc-nav">
+    <li>
+        <button type="button" class="cc-nav__link cc-nav__toggle" aria-expanded="@pastOpen" @onclick="() => pastOpen = !pastOpen">
+            <span class="cc-nav__icon material-symbols-rounded" aria-hidden="true">history</span>
+            Past Events
+            <span class="cc-nav__chevron material-symbols-rounded" aria-hidden="true">expand_more</span>
+        </button>
+    </li>
+    @if (pastOpen)
+    {
+        @if (lists is null)
+        {
+            <li class="cc-nav__empty">@LoadingText</li>
+        }
+        else if (lists.Past.Count == 0)
+        {
+            <li class="cc-nav__empty">No past events</li>
+        }
+        else
+        {
+            @foreach (EventDto pastEvent in lists.Past)
+            {
+                <li>
+                    <NavLink class="cc-nav__link cc-nav__link--sub" href="@($"history/{pastEvent.EventId}")" title="@Tooltip(pastEvent)">
+                        <span class="cc-nav__label">@pastEvent.Name</span>
+                    </NavLink>
+                </li>
+            }
+        }
+    }
+</ul>
+
+<div class="cc-sidebar__section"><span class="cc-eyebrow">Profile</span></div>
+<ul class="cc-nav">
+    <li>
+        <NavLink class="cc-nav__link" href="settings">
+            <span class="cc-nav__icon material-symbols-rounded" aria-hidden="true">settings</span>
+            Settings
+        </NavLink>
+    </li>
+    <li>
+        @* The "Sign Out?" dialog from Balsamiq opens Sign In; nothing is signed out until login exists (ID-19, ID-32) *@
+        <button type="button" class="cc-nav__link cc-nav__toggle" @onclick="OpenSignOut">
+            <span class="cc-nav__icon material-symbols-rounded" aria-hidden="true">logout</span>
+            Sign Out
+        </button>
+    </li>
+</ul>
+
+@if (signOutOpen)
+{
+    <div class="cc-dialog-backdrop" @onclick="() => signOutOpen = false">
+        <div class="cc-dialog" role="alertdialog" aria-modal="true" aria-labelledby="sign-out-title" aria-describedby="sign-out-body"
+             @onclick:stopPropagation="true" @onkeydown="OnDialogKey">
+            <h2 id="sign-out-title" class="cc-dialog__title">Sign Out?</h2>
+            <p id="sign-out-body" class="cc-dialog__body">Are you sure, that you wish to sign out?</p>
+            <div class="cc-dialog__actions">
+                <button type="button" class="cc-btn cc-btn--secondary" @ref="cancelButton" @onclick="() => signOutOpen = false">Cancel</button>
+                <button type="button" class="cc-btn cc-btn--danger" @onclick="SignOut">Sign Out</button>
+            </div>
         </div>
-    </nav>
-</div>
+    </div>
+}
 
 @code {
-    private bool collapseNavMenu = true;
+    // Both lists start open, as in the mockup
+    private bool activeOpen = true;
+    private bool pastOpen = true;
 
-    private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
+    private bool signOutOpen;
+    private bool focusDialog;
+    private ElementReference cancelButton;
 
-    private void ToggleNavMenu()
+    // Loaded, split and kept up to date by EventListService, which Home shares
+    private EventLists? lists => EventList.Lists;
+
+    private string LoadingText => EventList.LoadFailed ? "Could not load events" : "Loading…";
+
+    protected override async Task OnInitializedAsync()
     {
-        collapseNavMenu = !collapseNavMenu;
+        EventList.Changed += OnListsChanged;
+        await EventList.StartAsync();
+    }
+
+    private void OnListsChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    // Shown when hovering an event, in the browser's time zone, e.g. "Name: 2 Dec 2026 10:00 – 2 Dec 2026 22:00"
+    private static string Tooltip(EventDto e)
+    {
+        const string format = "d MMM yyyy HH:mm";
+        return $"{e.Name}: {e.StartTime.ToLocalTime().ToString(format, CultureInfo.InvariantCulture)} – {e.EndTime.ToLocalTime().ToString(format, CultureInfo.InvariantCulture)}";
+    }
+
+    private void OpenSignOut()
+    {
+        signOutOpen = true;
+        focusDialog = true;
+    }
+
+    // Focus Cancel when the dialog opens, so Escape and Tab work in it at once
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusDialog && signOutOpen)
+        {
+            focusDialog = false;
+            await cancelButton.FocusAsync();
+        }
+    }
+
+    private void OnDialogKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            signOutOpen = false;
+        }
+    }
+
+    private void SignOut()
+    {
+        signOutOpen = false;
+        Navigation.NavigateTo("sign-in");
+    }
+
+    public void Dispose()
+    {
+        EventList.Changed -= OnListsChanged;
     }
 }

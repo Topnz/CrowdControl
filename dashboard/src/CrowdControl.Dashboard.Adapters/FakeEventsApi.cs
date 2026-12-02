@@ -4,8 +4,11 @@ using CrowdControl.Dashboard.Core.Ports;
 namespace CrowdControl.Dashboard.Adapters;
 
 /// <summary>
-/// <see cref="IEventsApi"/> without the Api (?feed=fake): one demo event in memory, which zones
-/// can be added to and which can be edited, and new events can be created next to it. It answers like the Api, with the same keys and messages:
+/// <see cref="IEventsApi"/> without the Api (?feed=fake): a running demo event, the fake Smukfest
+/// (<see cref="FakeSmukfest"/>) with its five stages as zones, which zones can be added to and which
+/// can be edited; new events can be created next to it. More events in every state fill the sidebar's
+/// lists (ID-24): another running one that ends two minutes after the page was opened (to see it move
+/// to Past Events), upcoming ones and ended ones. The names are the Balsamiq mockup's. It answers like the Api, with the same keys and messages:
 /// an empty name or fewer than 3 points ("name"/"area", like the DTO's attributes), a zone
 /// outside the event ("area") and a taken name ignoring case ("name").
 /// "Outside the event" is only checked roughly, against the event's bounding box: the exact rule
@@ -21,12 +24,33 @@ public class FakeEventsApi : IEventsApi
     /// <summary>The demo event's ID, e.g. for a link while developing.</summary>
     public static readonly Guid DemoEventId = new Guid("0193a5c4-7b2e-7c1a-9f00-000000000001");
 
+    /// <summary>Last year's fake Smukfest, an ended event with zones, for the History page.</summary>
+    public static readonly Guid PastSmukfestId = new Guid("0193a5c4-7b2e-7c1a-9f00-000000000002");
+
     private readonly List<EventDto> _events = [];
     private readonly object _lock = new object();
 
     public FakeEventsApi()
     {
-        _events.Add(CreateDemoEvent());
+        DateTime now = DateTime.UtcNow;
+        _events.Add(CreateDemoEvent(now));
+        _events.Add(OtherEvent("Friday Bar Week 44", now.AddHours(-3), now.AddMinutes(2)));
+        _events.Add(OtherEvent("Study Start 2026", now.AddDays(2), now.AddDays(2).AddHours(8)));
+        _events.Add(OtherEvent("Friday Bar Week 46", now.AddDays(9), now.AddDays(9).AddHours(6)));
+        _events.Add(OtherEvent("Company Dating Autumn", now.AddDays(30), now.AddDays(30).AddHours(6)));
+        _events.Add(OtherEvent("Friday Bar Week 42", now.AddDays(-7), now.AddDays(-7).AddHours(6)));
+        _events.Add(PastSmukfest(now));
+        _events.Add(OtherEvent("Company Dating Spring", now.AddMonths(-8), now.AddMonths(-8).AddHours(6)));
+        _events.Add(OtherEvent("Study Start 2025", now.AddYears(-1), now.AddYears(-1).AddHours(8)));
+    }
+
+    public Task<IReadOnlyList<EventDto>> GetEventsAsync(CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            IReadOnlyList<EventDto> copies = _events.Select(Copy).ToList();
+            return Task.FromResult(copies);
+        }
     }
 
     public Task<EventDto> CreateEventAsync(CreateEventRequestDto request, CancellationToken cancellationToken = default)
@@ -227,35 +251,56 @@ public class FakeEventsApi : IEventsApi
             && point.Longitude <= area.Max(corner => corner.Longitude);
     }
 
-    // The same area as FakeHeatmapFeed's grid (20 × 20 cells from 55.6741, 12.5653), so the
-    // fake heatmap and the fake event lie on top of each other on the map
-    private static EventDto CreateDemoEvent()
+    // The fake Smukfest, where FakeHeatmapFeed sends its crowd, so the heatmap, the zones and their
+    // counts lie on top of each other on the map. Running: it started yesterday and lasts four days.
+    private static EventDto CreateDemoEvent(DateTime now)
     {
-        DateTime now = DateTime.UtcNow;
         return new EventDto
         {
             EventId = DemoEventId,
-            Name = "Demo-event (fake)",
-            StartTime = now.AddHours(-1),
-            EndTime = now.AddHours(11),
-            SendIntervalSeconds = 10,
+            Name = FakeSmukfest.Name,
+            StartTime = now.AddDays(-1),
+            EndTime = now.AddDays(3),
+            SendIntervalSeconds = 30,
+            Area = FakeSmukfest.Area(),
+            Zones = FakeSmukfest.Zones()
+        };
+    }
+
+    // Last year's fake Smukfest: the same site and stages, four days that ended four months ago
+    private static EventDto PastSmukfest(DateTime now)
+    {
+        DateTime start = now.Date.AddDays(-124).AddHours(12);
+        return new EventDto
+        {
+            EventId = PastSmukfestId,
+            Name = "Smukfest 2025 (fake)",
+            StartTime = start,
+            EndTime = start.AddDays(4),
+            SendIntervalSeconds = 30,
+            Area = FakeSmukfest.Area(),
+            Zones = FakeSmukfest.Zones()
+        };
+    }
+
+    // The other events share the demo event's area and have no zones
+    private static EventDto OtherEvent(string name, DateTime start, DateTime end)
+    {
+        return new EventDto
+        {
+            EventId = Guid.CreateVersion7(),
+            Name = name,
+            StartTime = start,
+            EndTime = end,
+            SendIntervalSeconds = 30,
             Area = Rectangle(55.6741, 55.6781, 12.5653, 12.5723),
-            Zones =
-            [
-                new ZoneDto { ZoneId = Guid.CreateVersion7(), Name = "Scene", Area = Rectangle(55.6745, 55.6760, 12.5660, 12.5690) }
-            ]
+            Zones = []
         };
     }
 
     private static List<GeoPointDto> Rectangle(double south, double north, double west, double east)
     {
-        return
-        [
-            new GeoPointDto { Latitude = south, Longitude = west },
-            new GeoPointDto { Latitude = north, Longitude = west },
-            new GeoPointDto { Latitude = north, Longitude = east },
-            new GeoPointDto { Latitude = south, Longitude = east }
-        ];
+        return FakeSmukfest.Rectangle(south, north, west, east);
     }
 
     // Copies are returned, so a page cannot change the fake's data by changing a DTO

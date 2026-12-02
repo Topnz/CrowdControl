@@ -12,6 +12,9 @@ public interface IEventRepository
 
     Task<IReadOnlyList<Event>> GetActiveAsync(DateTime now, CancellationToken ct);
 
+    /// <summary>Every event with its zones, also ended ones, in no particular order (GET /events, ID-24).</summary>
+    Task<IReadOnlyList<Event>> GetAllAsync(CancellationToken ct);
+
     Task<Event?> GetEventAsync(Guid id);
 
     /// <summary>

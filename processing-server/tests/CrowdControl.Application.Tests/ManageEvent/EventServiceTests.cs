@@ -4,8 +4,9 @@ using CrowdControl.Domain;
 namespace CrowdControl.Application.Tests.ManageEvent;
 
 /// <summary>
-/// EventService creates and saves events (ID-13) and lists the events that have not ended yet,
-/// which GET /events/active returns to ingestion-server.
+/// EventService creates and saves events (ID-13), lists the events that have not ended yet,
+/// which GET /events/active returns to ingestion-server, and lists every event for the
+/// dashboard (GET /events, ID-24).
 /// </summary>
 public class EventServiceTests
 {
@@ -105,6 +106,30 @@ public class EventServiceTests
         Assert.Contains(running, active);
         Assert.Contains(upcoming, active);
         Assert.DoesNotContain(ended, active);
+    }
+
+    // The dashboard needs ended events too, for Past Events, and splits the list itself (ID-24)
+    [Fact]
+    public async Task GetAllAsync_ReturnsUpcomingRunningAndEndedEvents()
+    {
+        DateTime now = DateTime.UtcNow;
+        Event ended = new Event("Ended", now.AddDays(-2), now.AddDays(-1), 10, new Boundary(Triangle()));
+        await _repository.SaveAsync(ended, CancellationToken.None);
+        Event running = await _service.CreateAsync("Running", now.AddHours(-1), now.AddHours(1), 10, Triangle(), CancellationToken.None);
+        Event upcoming = await _service.CreateAsync("Upcoming", now.AddDays(1), now.AddDays(2), 10, Triangle(), CancellationToken.None);
+
+        IReadOnlyList<Event> all = await _service.GetAllAsync(CancellationToken.None);
+
+        Assert.Equal(3, all.Count);
+        Assert.Contains(ended, all);
+        Assert.Contains(running, all);
+        Assert.Contains(upcoming, all);
+    }
+
+    [Fact]
+    public async Task GetAllAsync_NoEvents_ReturnsEmptyList()
+    {
+        Assert.Empty(await _service.GetAllAsync(CancellationToken.None));
     }
 
     [Fact]

@@ -140,6 +140,10 @@ Content-Type: application/json
 GET {{baseUrl}}/events/active
 Accept: application/json
 
+### 8b. Every event, also ended ones (the dashboard's Active Events and Past Events, ID-24) -> 200
+GET {{baseUrl}}/events
+Accept: application/json
+
 # ---------------------------------------------------------------------------------------------
 # Zones (ID-25) and GET /events/{eventId}.
 # Run request 1 first and paste the eventId from its response here (Rider and VS Code use
