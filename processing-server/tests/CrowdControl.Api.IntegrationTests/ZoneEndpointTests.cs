@@ -165,6 +165,66 @@ public class ZoneEndpointTests : IDisposable
         Assert.Equal(eventId, onlyEvent.GetProperty("eventId").GetGuid());
     }
 
+    // PUT /events/{eventId} (ID-33): the zones are kept, the body's id must match the path
+    [Fact]
+    public async Task EditEvent_ValidChange_Returns200AndKeepsTheZones()
+    {
+        Guid eventId = await CreateEventAsync();
+        await _client.PostAsJsonAsync($"/events/{eventId}/zones", ZoneRequest("Foran scenen", Rectangle(55.672, 55.675, 12.565, 12.570)));
+
+        HttpResponseMessage response = await _client.PutAsJsonAsync($"/events/{eventId}", EditRequest(eventId, "Omdøbt festival"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        JsonElement edited = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Omdøbt festival", edited.GetProperty("name").GetString());
+        Assert.Equal(20, edited.GetProperty("sendIntervalSeconds").GetInt32());
+        Assert.Equal("Foran scenen", Assert.Single(edited.GetProperty("zones").EnumerateArray()).GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task EditEvent_IdInBodyDiffersFromPath_Returns400ForIdAndChangesNothing()
+    {
+        Guid eventId = await CreateEventAsync();
+
+        HttpResponseMessage response = await _client.PutAsJsonAsync($"/events/{eventId}", EditRequest(Guid.NewGuid(), "Forkert event"));
+
+        await AssertValidationErrorAsync(response, "id");
+        JsonElement stored = await (await _client.GetAsync($"/events/{eventId}")).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Testfestival", stored.GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task EditEvent_UnknownEvent_Returns404()
+    {
+        Guid unknownId = Guid.NewGuid();
+
+        HttpResponseMessage response = await _client.PutAsJsonAsync($"/events/{unknownId}", EditRequest(unknownId, "Findes ikke"));
+
+        await AssertEventNotFoundAsync(response);
+    }
+
+    [Fact]
+    public async Task EditEvent_PathThatIsNotAGuid_Returns404()
+    {
+        HttpResponseMessage response = await _client.PutAsJsonAsync("/events/not-a-guid", EditRequest(Guid.NewGuid(), "X"));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    private static object EditRequest(Guid id, string name)
+    {
+        DateTimeOffset start = DateTimeOffset.UtcNow.AddHours(1);
+        return new
+        {
+            id,
+            name,
+            startTime = start,
+            endTime = start.AddHours(12),
+            sendIntervalSeconds = 20,
+            area = Rectangle(South, North, West, East)
+        };
+    }
+
     private async Task<Guid> CreateEventAsync()
     {
         DateTimeOffset start = DateTimeOffset.UtcNow.AddHours(1);

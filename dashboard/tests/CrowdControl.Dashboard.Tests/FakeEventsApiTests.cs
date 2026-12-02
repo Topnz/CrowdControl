@@ -117,6 +117,20 @@ public class FakeEventsApiTests
     }
 
     [Fact]
+    public async Task EditEventAsync_EndInThePast_ThrowsValidationForEndTime()
+    {
+        EventDto demo = await _api.GetEventAsync(FakeEventsApi.DemoEventId);
+        EditEventRequestDto request = EditRequest(demo, demo.Name, demo.Area);
+        request.StartTime = DateTimeOffset.UtcNow.AddHours(-3);
+        request.EndTime = DateTimeOffset.UtcNow.AddHours(-1);
+
+        ApiValidationException exception = await Assert.ThrowsAsync<ApiValidationException>(
+            () => _api.EditEventAsync(FakeEventsApi.DemoEventId, request));
+
+        Assert.Equal(["End time must be in the future"], exception.For("endTime"));
+    }
+
+    [Fact]
     public async Task EditEventAsync_AreaThatLeavesTheZoneOutside_ThrowsValidationForArea()
     {
         EventDto demo = await _api.GetEventAsync(FakeEventsApi.DemoEventId);

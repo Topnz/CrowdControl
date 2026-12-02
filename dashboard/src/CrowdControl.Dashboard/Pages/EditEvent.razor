@@ -126,8 +126,10 @@
     private void setEventData()
     {
         name = currentEvent.Name;
-        startTime = currentEvent.StartTime;
-        endTime = currentEvent.EndTime;
+        // The Api sends UTC, but <input type="datetime-local"> shows and reads the browser's local
+        // time, so the times are converted; otherwise saving would shift them by the UTC offset
+        startTime = new DateTimeOffset(currentEvent.StartTime).ToLocalTime();
+        endTime = new DateTimeOffset(currentEvent.EndTime).ToLocalTime();
         sendInterval = currentEvent.SendIntervalSeconds;
         area = currentEvent.Area;
         Zones = currentEvent.Zones;
@@ -164,12 +166,7 @@
 
     private async Task EditAreabtn()
     {
-        foreach(GeoPointDto geoPoint in area)
-        {
-            Console.WriteLine(geoPoint.Latitude);
-            Console.WriteLine(geoPoint.Longitude);
-        }
-        
+        // area is null when the event could not be loaded
         if (area == null)
             return;
 
@@ -204,7 +201,7 @@
 
         try
         {
-            if (string.IsNullOrWhiteSpace(name) || startTime == null || endTime == null || sendInterval == null || area == null)
+            if (currentEvent == null || string.IsNullOrWhiteSpace(name) || startTime == null || endTime == null || sendInterval == null || area == null)
             {
                 errorMessages = ["Udfyld navn, start- og sluttid, sendeinterval og område."];
                 return;
@@ -223,13 +220,16 @@
             // The returned event is the server's version, so the page shows what was stored
             currentEvent = await EventsApi.EditEventAsync(eventId, newEvent);
             setEventData();
-            await MapService.ShowEventAsync(currentEvent);
+            // Set before redrawing, so a map error cannot hide that the event was saved
             statusMessage = "Eventet er gemt.";
+            await MapService.ShowEventAsync(currentEvent);
         }
         catch (ApiValidationException exception)
         {
-            // The Api's messages are English for now (CLAUDE.md §9.2)
-            errorMessages = exception.Errors.SelectMany(error => error.Value).ToList();
+            errorMessages = exception.Errors
+                .SelectMany(error => Translate(error.Key, error.Value))
+                .Distinct()
+                .ToList();
         }
         catch (EventNotFoundException)
         {
@@ -245,8 +245,28 @@
         }
     }
 
+    // The Api's messages are English (CLAUDE.md §9.2), but users read Danish, so the known keys get
+    // Danish text, as on EventZones.razor. Keys come normalized from HttpEventsApi ("name",
+    // "endTime", "area[1].latitude"); other keys keep the Api's text.
+    private static IEnumerable<string> Translate(string key, string[] apiMessages)
+    {
+        string field = key.Split('.', '[')[0];
+        return field switch
+        {
+            "name" => ["Navnet mangler, eller der findes allerede et event med samme navn og starttid."],
+            "startTime" or "endTime" => ["Sluttiden skal ligge efter starttiden og i fremtiden."],
+            "sendInterval" or "sendIntervalSeconds" => ["Sendeintervallet skal være mindst 1 sekund."],
+            "area" or "points" => ["Området skal have mindst 3 hjørner, kanterne må ikke krydse hinanden, og alle eventets zoner skal ligge inden for det."],
+            _ => apiMessages
+        };
+    }
+
     private async Task AddZoneBtn()
     {
+        // Zones is null when the event could not be loaded
+        if (Zones == null)
+            return;
+
         Zones.Add(new ZoneDto{ZoneId=Guid.NewGuid(),Name=zoneName,Area=polygon});
         await FinishDrawing();
         polygon = null;

@@ -112,13 +112,20 @@ public class FakeEventsApi : IEventsApi
                 throw new ApiValidationException(errors);
             }
 
-            // Like Event.Update in the domain; the rough bounding-box check stands in for
-            // "the new area must not leave a zone outside"
+            // Like EventService.EditAsync (the end must be in the future), then Event.Update in the
+            // domain; the rough bounding-box check stands in for "the new area must not leave a zone outside"
+            if (request.EndTime <= DateTimeOffset.UtcNow)
+            {
+                throw new ApiValidationException(new Dictionary<string, string[]>
+                {
+                    ["endTime"] = ["End time must be in the future"]
+                });
+            }
             if (request.EndTime <= request.StartTime)
             {
                 throw new ApiValidationException(new Dictionary<string, string[]>
                 {
-                    ["endTime"] = ["The end time must be after the start time"]
+                    ["endTime"] = ["End time must be after start time"]
                 });
             }
             if (existingEvent.Zones.Any(zone => !zone.Area.All(point => IsInsideBoundingBox(area, point))))

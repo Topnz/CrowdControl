@@ -8,7 +8,7 @@
     "id": {
       "type": "string",
       "format": "uuid",
-      "description": "The event's ID. Required by the Api today, but the ID in the path is the one used; send the same value."
+      "description": "The event's ID. Must be the same as eventId in the path; a different value gives 400 with the key id."
     },
     "name": {
       "type": "string",
