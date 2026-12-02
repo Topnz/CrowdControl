@@ -422,11 +422,26 @@
 
 /* Live dot in front of a running event */
 .cc-live-dot {
+    flex: 0 0 auto;
     width: 0.5rem;
     height: 0.5rem;
     border-radius: 50%;
     background: var(--cc-success);
     box-shadow: 0 0 0 3px var(--cc-success-soft);
+}
+
+/* The same dot in grey for an upcoming event, so the names in Active Events line up */
+.cc-live-dot--upcoming {
+    background: var(--cc-border-strong);
+    box-shadow: 0 0 0 3px var(--cc-surface-muted);
+}
+
+/* An event's name in the sidebar: one line, cut with "…" when it is too long (hover shows it all) */
+.cc-nav__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* ------------------------------------------------------------------ */

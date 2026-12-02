@@ -23,6 +23,21 @@ public class FakeEventsApiTests
         Assert.True(demo.EndTime > DateTime.UtcNow);
     }
 
+    // ?feed=fake shows something in both of the sidebar's lists, with a running event that ends soon
+    [Fact]
+    public async Task GetEventsAsync_HasRunningUpcomingAndEndedEventsIncludingTheDemoEvent()
+    {
+        DateTime now = DateTime.UtcNow;
+
+        IReadOnlyList<EventDto> events = await _api.GetEventsAsync();
+
+        Assert.Contains(events, e => e.EventId == FakeEventsApi.DemoEventId);
+        Assert.Contains(events, e => e.StartTime <= now && now < e.EndTime);
+        Assert.Contains(events, e => e.StartTime > now);
+        Assert.Contains(events, e => e.EndTime <= now);
+        Assert.Contains(events, e => e.StartTime <= now && e.EndTime > now && e.EndTime <= now.AddMinutes(5));
+    }
+
     [Fact]
     public async Task GetEventAsync_UnknownId_ThrowsEventNotFound()
     {

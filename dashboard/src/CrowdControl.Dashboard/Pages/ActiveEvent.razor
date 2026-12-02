@@ -1,4 +1,7 @@
 @page "/Active-Event"
+@* /events/{id} is where the sidebar's Active Events link to (ID-24). The page does not use the
+   ID yet: it is rebuilt after the Balsamiq screen "Active Event – Overview" in its own step. *@
+@page "/events/{EventId:guid}"
 
 @inject IJSRuntime JS
 @inject CrowdControl.Dashboard.Services.MapService MapService
@@ -13,6 +16,8 @@
 
 
 @code {
+    [Parameter] public Guid EventId { get; set; }
+
     private bool initialized;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

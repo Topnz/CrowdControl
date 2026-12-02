@@ -4,8 +4,10 @@ using CrowdControl.Dashboard.Core.Ports;
 namespace CrowdControl.Dashboard.Adapters;
 
 /// <summary>
-/// <see cref="IEventsApi"/> without the Api (?feed=fake): one demo event in memory, which zones
-/// can be added to. It answers like the Api, with the same keys and messages:
+/// <see cref="IEventsApi"/> without the Api (?feed=fake): a running demo event, which zones can be
+/// added to, and more events in every state for the sidebar's lists (ID-24): another running one
+/// that ends two minutes after the page was opened (to see it move to Past Events), upcoming ones
+/// and ended ones. The names are the Balsamiq mockup's. It answers like the Api, with the same keys and messages:
 /// an empty name or fewer than 3 points ("name"/"area", like the DTO's attributes), a zone
 /// outside the event ("area") and a taken name ignoring case ("name").
 /// "Outside the event" is only checked roughly, against the event's bounding box: the exact rule
@@ -23,7 +25,24 @@ public class FakeEventsApi : IEventsApi
 
     public FakeEventsApi()
     {
-        _events.Add(CreateDemoEvent());
+        DateTime now = DateTime.UtcNow;
+        _events.Add(CreateDemoEvent(now));
+        _events.Add(OtherEvent("Friday Bar Week 44", now.AddHours(-3), now.AddMinutes(2)));
+        _events.Add(OtherEvent("Study Start 2026", now.AddDays(2), now.AddDays(2).AddHours(8)));
+        _events.Add(OtherEvent("Friday Bar Week 46", now.AddDays(9), now.AddDays(9).AddHours(6)));
+        _events.Add(OtherEvent("Company Dating Autumn", now.AddDays(30), now.AddDays(30).AddHours(6)));
+        _events.Add(OtherEvent("Friday Bar Week 42", now.AddDays(-7), now.AddDays(-7).AddHours(6)));
+        _events.Add(OtherEvent("Company Dating Spring", now.AddMonths(-8), now.AddMonths(-8).AddHours(6)));
+        _events.Add(OtherEvent("Study Start 2025", now.AddYears(-1), now.AddYears(-1).AddHours(8)));
+    }
+
+    public Task<IReadOnlyList<EventDto>> GetEventsAsync(CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            IReadOnlyList<EventDto> copies = _events.Select(Copy).ToList();
+            return Task.FromResult(copies);
+        }
     }
 
     public Task<EventDto> GetEventAsync(Guid eventId, CancellationToken cancellationToken = default)
@@ -101,9 +120,8 @@ public class FakeEventsApi : IEventsApi
 
     // The same area as FakeHeatmapFeed's grid (20 × 20 cells from 55.6741, 12.5653), so the
     // fake heatmap and the fake event lie on top of each other on the map
-    private static EventDto CreateDemoEvent()
+    private static EventDto CreateDemoEvent(DateTime now)
     {
-        DateTime now = DateTime.UtcNow;
         return new EventDto
         {
             EventId = DemoEventId,
@@ -116,6 +134,21 @@ public class FakeEventsApi : IEventsApi
             [
                 new ZoneDto { ZoneId = Guid.CreateVersion7(), Name = "Scene", Area = Rectangle(55.6745, 55.6760, 12.5660, 12.5690) }
             ]
+        };
+    }
+
+    // The other events share the demo event's area and have no zones
+    private static EventDto OtherEvent(string name, DateTime start, DateTime end)
+    {
+        return new EventDto
+        {
+            EventId = Guid.CreateVersion7(),
+            Name = name,
+            StartTime = start,
+            EndTime = end,
+            SendIntervalSeconds = 30,
+            Area = Rectangle(55.6741, 55.6781, 12.5653, 12.5723),
+            Zones = []
         };
     }
 

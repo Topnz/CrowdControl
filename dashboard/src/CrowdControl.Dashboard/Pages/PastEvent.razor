@@ -1,4 +1,7 @@
 @page "/Past-Event"
+@* /history/{id} is where the sidebar's Past Events link to (ID-24). The page does not use the
+   ID yet: it is rebuilt after the Balsamiq screen "History" in its own step. *@
+@page "/history/{EventId:guid}"
 
 @inject IJSRuntime JS
 @inject CrowdControl.Dashboard.Services.MapService MapService
@@ -12,6 +15,8 @@
 
 
 @code {
+    [Parameter] public Guid EventId { get; set; }
+
     private bool initialized;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

@@ -10,6 +10,12 @@ namespace CrowdControl.Dashboard.Core.Ports;
 /// </summary>
 public interface IEventsApi
 {
+    /// <summary>
+    /// Every event with its area and zones, also ended ones, in no particular order (GET /events,
+    /// ID-24). <see cref="State.EventLists"/> splits them into Active Events and Past Events.
+    /// </summary>
+    Task<IReadOnlyList<EventDto>> GetEventsAsync(CancellationToken cancellationToken = default);
+
     /// <summary>One event with its area and zones (GET /events/{eventId}).</summary>
     /// <exception cref="EventNotFoundException">The Api answered 404.</exception>
     Task<EventDto> GetEventAsync(Guid eventId, CancellationToken cancellationToken = default);

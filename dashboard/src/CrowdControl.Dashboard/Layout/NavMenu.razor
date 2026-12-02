@@ -1,5 +1,13 @@
+@using System.Globalization
+@using CrowdControl.Dashboard.Core.Contracts
+@using CrowdControl.Dashboard.Core.Ports
+@using CrowdControl.Dashboard.Core.State
+@implements IDisposable
+@inject IEventsApi EventsApi
+@inject NavigationManager Navigation
+
 @* The sidebar from the Balsamiq mockup: the logo (links to Home), DASHBOARD with Active Events,
-   HISTORY with Past Events, and PROFILE. The event lists are filled in by ID-24. *@
+   HISTORY with Past Events, and PROFILE. The event lists are ID-24: see EventLists for the order. *@
 <div class="cc-sidebar__brand">
     <a class="cc-sidebar__logo" href="" aria-label="CrowdControl, go to Home">
         <img class="cc-sidebar__logo-img" src="img/crowdcontrol-logo.svg" alt="CrowdControl" />
@@ -21,7 +29,28 @@
     </li>
     @if (activeOpen)
     {
-        <li class="cc-nav__empty">No active or upcoming events</li>
+        @if (lists is null)
+        {
+            <li class="cc-nav__empty">@LoadingText</li>
+        }
+        else if (lists.Active.Count == 0)
+        {
+            <li class="cc-nav__empty">No active or upcoming events</li>
+        }
+        else
+        {
+            @foreach (EventDto activeEvent in lists.Active)
+            {
+                bool running = lists.IsRunning(activeEvent);
+                <li>
+                    <NavLink class="cc-nav__link cc-nav__link--sub" href="@($"events/{activeEvent.EventId}")" title="@Tooltip(activeEvent)">
+                        <span class="@(running ? "cc-live-dot" : "cc-live-dot cc-live-dot--upcoming")" aria-hidden="true"></span>
+                        <span class="visually-hidden">@(running ? "Live:" : "Upcoming:")</span>
+                        <span class="cc-nav__label">@activeEvent.Name</span>
+                    </NavLink>
+                </li>
+            }
+        }
     }
 </ul>
 
@@ -36,7 +65,25 @@
     </li>
     @if (pastOpen)
     {
-        <li class="cc-nav__empty">No past events</li>
+        @if (lists is null)
+        {
+            <li class="cc-nav__empty">@LoadingText</li>
+        }
+        else if (lists.Past.Count == 0)
+        {
+            <li class="cc-nav__empty">No past events</li>
+        }
+        else
+        {
+            @foreach (EventDto pastEvent in lists.Past)
+            {
+                <li>
+                    <NavLink class="cc-nav__link cc-nav__link--sub" href="@($"history/{pastEvent.EventId}")" title="@Tooltip(pastEvent)">
+                        <span class="cc-nav__label">@pastEvent.Name</span>
+                    </NavLink>
+                </li>
+            }
+        }
     }
 </ul>
 
@@ -58,7 +105,112 @@
 </ul>
 
 @code {
+    // setTimeout, which Task.Delay uses in the browser, cannot wait longer than about 24.8 days,
+    // so a change further away is waited for one day at a time
+    private static readonly TimeSpan MaxWait = TimeSpan.FromDays(1);
+
     // Both lists start open, as in the mockup
     private bool activeOpen = true;
     private bool pastOpen = true;
+
+    private IReadOnlyList<EventDto> events = [];
+    private EventLists? lists;
+    private bool loadFailed;
+
+    private readonly CancellationTokenSource disposed = new CancellationTokenSource();
+    private CancellationTokenSource? nextChange;
+
+    private string LoadingText => loadFailed ? "Could not load events" : "Loading…";
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Loaded again after every navigation, so an event created or edited on another page
+        // shows up in the lists without a reload
+        Navigation.LocationChanged += OnLocationChanged;
+        await LoadAsync();
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        _ = InvokeAsync(LoadAsync);
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            events = await EventsApi.GetEventsAsync(disposed.Token);
+            loadFailed = false;
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception)
+        {
+            // The Api is down or answered something unreadable. Lists that were loaded before
+            // are kept; only a sidebar that never got any says so.
+            loadFailed = true;
+            StateHasChanged();
+            return;
+        }
+
+        Split();
+        StateHasChanged();
+    }
+
+    // Splits the lists at the current time and waits for the next start or end time, so a
+    // running event moves to Past Events exactly when it ends, without a reload (ID-24)
+    private void Split()
+    {
+        lists = EventLists.Split(events, DateTime.UtcNow);
+
+        nextChange?.Cancel();
+        nextChange?.Dispose();
+        nextChange = null;
+
+        DateTime? next = lists.NextChange();
+        if (next is null)
+        {
+            return;
+        }
+
+        TimeSpan wait = next.Value - DateTime.UtcNow;
+        wait = wait < TimeSpan.Zero ? TimeSpan.Zero : wait > MaxWait ? MaxWait : wait;
+        nextChange = CancellationTokenSource.CreateLinkedTokenSource(disposed.Token);
+        _ = SplitAfterAsync(wait, nextChange.Token);
+    }
+
+    private async Task SplitAfterAsync(TimeSpan wait, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(wait, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        await InvokeAsync(() =>
+        {
+            Split();
+            StateHasChanged();
+        });
+    }
+
+    // Shown when hovering an event, in the browser's time zone, e.g. "2 Dec 2026 10:00 – 2 Dec 2026 22:00"
+    private static string Tooltip(EventDto e)
+    {
+        const string format = "d MMM yyyy HH:mm";
+        return $"{e.Name}: {e.StartTime.ToLocalTime().ToString(format, CultureInfo.InvariantCulture)} – {e.EndTime.ToLocalTime().ToString(format, CultureInfo.InvariantCulture)}";
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+        disposed.Cancel();
+        disposed.Dispose();
+        nextChange?.Dispose();
+    }
 }
