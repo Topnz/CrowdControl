@@ -16,9 +16,8 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 >
 > **Open review findings for Create/Edit Event (PR #49 and #48, 2026-12-02):** listed in §9.9. Each one is removed from §9.9 when it is fixed or the team decides to leave it; remove this item when §9.9 is empty.
 > Plan agreed with the user for the next session (nothing of it is coded yet). **The user approved it on 2026-12-02 (ID-13 and ID-33): start on it right away in the first reply, without asking again**, beginning with PR #49 on `fix/id-13-create-event` (check out that branch first if the session started elsewhere). Stop and ask only if something does not match what is written here. Update this item as the steps are done, and remove it when both are pushed.
-> - Done (2026-12-02): on `fix/id-13-create-event` (PR #49, ID-13), the Create Event parts of items 1–8 are fixed and pushed.
-> - On `fix/id-33-save-event` (PR #48, ID-33): it has **2 local commits that are not pushed** (`6dbfefa`, `afc784d`; they are not on the Windows machine, so they must be on another machine). Apply item 1 there too (`EditEvent.razor`: set `saving` before the first `await` in `SaveEventBtn` and `AddZoneBtn`), then push.
-> - Afterwards both PRs are ready to merge; whichever is merged second gets small conflicts in `IEventsApi.cs`, `IEventFeed.cs` and `FakeEventsApi.cs` (keep both sides). After both merges, `IEventFeed` only has the unused `GetEvent` and can be deleted, and §6.4 can list "create an event".
+> - Done (2026-12-02): both PRs are fixed and pushed (PR #49: items 1–8 for Create Event; PR #48: `SaveEventBtn` guards against a double click).
+> - Now both PRs are ready to merge; whichever is merged second gets small conflicts in `IEventsApi.cs`, `IEventFeed.cs` and `FakeEventsApi.cs` (keep both sides). After both merges, `IEventFeed` only has the unused `GetEvent` and can be deleted, and §6.4 can list "create an event".
 >
 > **ID-23: event changes go over RabbitMQ (PR #46, 2026-12-02).** Creating or editing an event, or adding a zone, reaches ingestion in under a second without a restart (§9.8). This also meets ID-33's criterion "slår igennem i ingestion-serveren". Not done: `event.deleted` is only published once ID-35 has a delete endpoint.
 >
@@ -930,10 +929,9 @@ Only `mobile-app/app.js` changes; ingestion-server already sends `endTime` in `G
 
 From the code review of PR #49 (ID-13, `fix/id-13-create-event`). Each item is to be fixed or decided on; **remove an item when it is fixed, or when the team decides not to fix it** (then write the decision where it belongs). Remove this section and its box item when it is empty.
 
-Fixed in PR #49 (2026-12-02), for Create Event: a double click no longer sends `POST /events` twice (`saving` is set before the first `await`, and a queued click returns early); the drawn area is only cleared when the error is about the area; all other failures show a message; a 400 without `errors` shows a general message; `$.` JSON-path keys are normalized in `HttpEventsApi` and `request` gets a Danish text; `FakeEventsApi`'s class doc says that crossing edges are not checked (§9.1: no business rules in the dashboard); `IEventsApi`'s doc comment is updated; `map.js` removes the previous drawing layer and listeners before it starts drawing again. What is left:
+Fixed in PR #49 (2026-12-02), for Create Event: a double click no longer sends `POST /events` twice (`saving` is set before the first `await`, and a queued click returns early); the drawn area is only cleared when the error is about the area; all other failures show a message; a 400 without `errors` shows a general message; `$.` JSON-path keys are normalized in `HttpEventsApi` and `request` gets a Danish text; `FakeEventsApi`'s class doc says that crossing edges are not checked (§9.1: no business rules in the dashboard); `IEventsApi`'s doc comment is updated; `map.js` removes the previous drawing layer and listeners before it starts drawing again. In PR #48, `EditEvent.razor`'s `SaveEventBtn` got the same guard against a queued second click (`AddZoneBtn` makes no Api call, so it needs none). What is left:
 
-1. **Double click in `EditEvent.razor` (PR #48):** `saving` is set after `TakeEditedAreaAsync()`, so the button is not disabled before the first `await`. Set it before the first `await` in `SaveEventBtn` and `AddZoneBtn`, as in `CreateEvent.razor`.
-2. **§6.4 does not list "create an event" for `IEventsApi`.** Left until PR #48 is merged, since it changes the same line.
+1. **§6.4 does not list "create an event" for `IEventsApi`.** Left until PR #48 is merged, since it changes the same line.
 
 ---
 
