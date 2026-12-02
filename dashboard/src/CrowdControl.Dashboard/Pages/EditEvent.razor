@@ -6,7 +6,6 @@
 
 @inject IEventsApi EventsApi
 @inject IJSRuntime JS
-@inject IEventFeed EventFeed
 @inject CrowdControl.Dashboard.Services.MapService MapService
 
 @inject NavigationManager Navigation
@@ -29,9 +28,21 @@
 
 <button @onclick="() => ClearBtn()"> Clear </button>
 
-<button @onclick="() => SaveEventBtn()"> Save Event </button>
+<button @onclick="() => SaveEventBtn()" disabled="@saving"> Save Event </button>
 
 <button @onclick="() => RemoveLastPointbtn()"> Remove Last Point </button>
+
+@if (errorMessages.Count > 0)
+{
+    @foreach (string errorMessage in errorMessages)
+    {
+        <p class="page-error">@errorMessage</p>
+    }
+}
+@if (statusMessage != null)
+{
+    <p>@statusMessage</p>
+}
 
 @if (Zones!=null)
 {
@@ -73,6 +84,12 @@
 
     private bool initialized;
 
+    private bool saving;
+
+    private List<string> errorMessages = [];
+
+    private string? statusMessage;
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
@@ -83,7 +100,21 @@
 
             initialized = true;
 
-            currentEvent = await EventsApi.GetEventAsync(eventId);
+            try
+            {
+                currentEvent = await EventsApi.GetEventAsync(eventId);
+            }
+            catch (EventNotFoundException)
+            {
+                Navigation.NavigateTo("/events/not-found");
+                return;
+            }
+            catch (HttpRequestException)
+            {
+                errorMessages = ["Eventet kunne ikke hentes. Kører Api'et?"];
+                StateHasChanged();
+                return;
+            }
             setEventData();
 
             await MapService.ShowEventAsync(currentEvent);
@@ -161,25 +192,51 @@
 
     private async Task SaveEventBtn()
     {
-        EditEventRequestDto newEvent = new EditEventRequestDto()
-        {
-            Id=eventId,
-            Name=name,
-            StartTime=startTime.Value,
-            EndTime=endTime.Value,
-            SendIntervalSeconds=sendInterval.Value,
-            Area=area
-        };
+        errorMessages = [];
+        statusMessage = null;
 
-        foreach(GeoPointDto geoPoint in area)
+        if (string.IsNullOrWhiteSpace(name) || startTime == null || endTime == null || sendInterval == null || area == null)
         {
-            Console.WriteLine(geoPoint.Latitude);
-            Console.WriteLine(geoPoint.Longitude);
+            errorMessages = ["Udfyld navn, start- og sluttid, sendeinterval og område."];
+            return;
         }
 
-        EventFeed.EditEvent(newEvent,new CancellationToken());
+        EditEventRequestDto newEvent = new EditEventRequestDto()
+        {
+            Id = eventId,
+            Name = name,
+            StartTime = startTime.Value,
+            EndTime = endTime.Value,
+            SendIntervalSeconds = sendInterval.Value,
+            Area = area
+        };
 
-        //Navigation.NavigateTo("/");
+        saving = true;
+        try
+        {
+            // The returned event is the server's version, so the page shows what was stored
+            currentEvent = await EventsApi.EditEventAsync(eventId, newEvent);
+            setEventData();
+            await MapService.ShowEventAsync(currentEvent);
+            statusMessage = "Eventet er gemt.";
+        }
+        catch (ApiValidationException exception)
+        {
+            // The Api's messages are English for now (CLAUDE.md §9.2)
+            errorMessages = exception.Errors.SelectMany(error => error.Value).ToList();
+        }
+        catch (EventNotFoundException)
+        {
+            Navigation.NavigateTo("/events/not-found");
+        }
+        catch (HttpRequestException)
+        {
+            errorMessages = ["Eventet kunne ikke gemmes. Kører Api'et?"];
+        }
+        finally
+        {
+            saving = false;
+        }
     }
 
     private async Task AddZoneBtn()

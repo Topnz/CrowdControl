@@ -34,6 +34,12 @@ public class HttpEventsApi : IEventsApi
         return await ReadAsync<ZoneDto>(response, eventId, cancellationToken);
     }
 
+    public async Task<EventDto> EditEventAsync(Guid eventId, EditEventRequestDto request, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await _httpClient.PutAsJsonAsync(_api.Resolve($"/events/{eventId}"), request, cancellationToken);
+        return await ReadAsync<EventDto>(response, eventId, cancellationToken);
+    }
+
     private static async Task<T> ReadAsync<T>(HttpResponseMessage response, Guid eventId, CancellationToken cancellationToken)
     {
         if (response.StatusCode == HttpStatusCode.NotFound)

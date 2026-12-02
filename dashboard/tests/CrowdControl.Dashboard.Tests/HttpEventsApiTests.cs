@@ -94,6 +94,55 @@ public class HttpEventsApiTests
         await Assert.ThrowsAsync<HttpRequestException>(() => CreateApi(handler).CreateZoneAsync(EventId, Request()));
     }
 
+    [Fact]
+    public async Task EditEventAsync_200_SendsPutAndReturnsTheEvent()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.OK,
+            "{\"eventId\":\"0193a5c4-7b2e-7c1a-9f00-000000000001\",\"name\":\"Roskilde 2\",\"startTime\":\"2026-12-01T10:00:00Z\","
+            + "\"endTime\":\"2026-12-03T22:00:00Z\",\"sendIntervalSeconds\":20,\"area\":[],\"zones\":[]}");
+
+        EventDto result = await CreateApi(handler).EditEventAsync(EventId, EditRequest());
+
+        Assert.Equal("Roskilde 2", result.Name);
+        Assert.Equal(HttpMethod.Put, handler.Request!.Method);
+        Assert.Equal($"http://localhost:5262/events/{EventId}", handler.Request.RequestUri!.ToString());
+        Assert.Contains("\"sendIntervalSeconds\":20", handler.RequestBody);
+    }
+
+    [Fact]
+    public async Task EditEventAsync_400_ThrowsValidation()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.BadRequest,
+            "{\"status\":400,\"errors\":{\"endTime\":[\"The end time must be after the start time\"]}}",
+            "application/problem+json");
+
+        ApiValidationException exception = await Assert.ThrowsAsync<ApiValidationException>(
+            () => CreateApi(handler).EditEventAsync(EventId, EditRequest()));
+
+        Assert.Equal(["The end time must be after the start time"], exception.For("endTime"));
+    }
+
+    [Fact]
+    public async Task EditEventAsync_404_ThrowsEventNotFound()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.NotFound, "{}", "application/problem+json");
+
+        await Assert.ThrowsAsync<EventNotFoundException>(() => CreateApi(handler).EditEventAsync(EventId, EditRequest()));
+    }
+
+    private static EditEventRequestDto EditRequest()
+    {
+        return new EditEventRequestDto
+        {
+            Id = EventId,
+            Name = "Roskilde 2",
+            StartTime = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero),
+            EndTime = new DateTimeOffset(2026, 12, 3, 22, 0, 0, TimeSpan.Zero),
+            SendIntervalSeconds = 20,
+            Area = Request().Area
+        };
+    }
+
     private static HttpEventsApi CreateApi(StubHandler handler)
     {
         return new HttpEventsApi(Api, new HttpClient(handler));
