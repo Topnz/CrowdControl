@@ -4,7 +4,7 @@
 @using CrowdControl.Dashboard.Core.Contracts;
 @using CrowdControl.Dashboard.Core.Ports
 @inject IJSRuntime JS
-@inject IEventFeed CreateEventFeed
+@inject IEventsApi EventsApi
 @inject CrowdControl.Dashboard.Services.MapService MapService
 
 @inject NavigationManager Navigation
@@ -19,9 +19,14 @@
 
 <div id="map" class="event-map"></div>
 
-<button @onclick="() => CreateEventbtn()"> Create event</button>
+<button @onclick="() => CreateEventbtn()" disabled="@saving"> Create event</button>
 
 <button @onclick="() => RemoveLastPointbtn()"> Remove Last point </button>
+
+@foreach (string errorMessage in errorMessages)
+{
+    <p class="page-error">@errorMessage</p>
+}
 
 
 @code {
@@ -36,6 +41,10 @@
     private List<GeoPointDto>?polygon;
 
     private bool initialized;
+
+    private bool saving;
+
+    private List<string> errorMessages = [];
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -60,33 +69,75 @@
 
     private async Task CreateEventbtn()
     {
+        errorMessages = [];
+
+        // finishPolygonDrawing waits for OnPolygonCompleted, so polygon holds the corners when it
+        // returns; with fewer than 3 corners nothing is sent back and polygon stays null
         await FinishDrawing();
-        if(name == null || sendInterval == null || sendInterval < 1 || startTime == null || endTime == null || polygon == null)
+        if (string.IsNullOrWhiteSpace(name) || sendInterval == null || startTime == null || endTime == null || polygon == null)
         {
-            Console.WriteLine(name);
-            Console.WriteLine(sendInterval);
-            Console.WriteLine(startTime);
-            Console.WriteLine(endTime);
-            Console.WriteLine(polygon);
-            Console.WriteLine("Cannot create event");
+            errorMessages = ["Udfyld navn, start- og sluttid og sendeinterval, og tegn eventets område med mindst 3 hjørner."];
+            await RestartDrawingAsync();
             return;
         }
-        
 
-        
-        //Call to create event
-        CreateEventRequestDto createEventRequst = new CreateEventRequestDto
+        CreateEventRequestDto createEventRequest = new CreateEventRequestDto
         {
-            Name = name, 
-            StartTime = startTime.Value, 
-            EndTime = endTime.Value, 
-            SendIntervalSeconds = sendInterval.Value, 
+            Name = name,
+            StartTime = startTime.Value,
+            EndTime = endTime.Value,
+            SendIntervalSeconds = sendInterval.Value,
             Area = polygon
         };
-        CreateEventFeed.CreateEvent(createEventRequst, new CancellationToken());
-        
-        Navigation.NavigateTo("/");
+
+        saving = true;
+        try
+        {
+            await EventsApi.CreateEventAsync(createEventRequest);
+            Navigation.NavigateTo("/");
+        }
+        catch (ApiValidationException exception)
+        {
+            errorMessages = exception.Errors
+                .SelectMany(error => Translate(error.Key, error.Value))
+                .Distinct()
+                .ToList();
+            await RestartDrawingAsync();
+        }
+        catch (HttpRequestException)
+        {
+            errorMessages = ["Eventet kunne ikke oprettes. Kører Api'et?"];
+            await RestartDrawingAsync();
+        }
+        finally
+        {
+            saving = false;
+        }
     }
+
+    // After an error the area can be drawn again; the form keeps its values
+    private async Task RestartDrawingAsync()
+    {
+        polygon = null;
+        await StartDrawing();
+    }
+
+    // The Api's messages are English (CLAUDE.md §9.2), but users read Danish, so the known keys get
+    // Danish text, as on EventZones.razor. Keys come normalized from HttpEventsApi ("name",
+    // "endTime", "area[1].latitude"); other keys keep the Api's text.
+    private static IEnumerable<string> Translate(string key, string[] apiMessages)
+    {
+        string field = key.Split('.', '[')[0];
+        return field switch
+        {
+            "name" => ["Navnet mangler, eller der findes allerede et event med samme navn og starttid."],
+            "startTime" or "endTime" => ["Sluttiden skal ligge efter starttiden og i fremtiden."],
+            "sendInterval" or "sendIntervalSeconds" => ["Sendeintervallet skal være mindst 1 sekund."],
+            "area" or "points" => ["Området skal have mindst 3 hjørner, og kanterne må ikke krydse hinanden."],
+            _ => apiMessages
+        };
+    }
+
     private async Task StartDrawing()
     {
         await MapService.StartPolygonDrawingAsync();

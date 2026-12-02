@@ -24,6 +24,50 @@ public class FakeEventsApiTests
     }
 
     [Fact]
+    public async Task CreateEventAsync_ValidEvent_CanBeFetchedAfterwards()
+    {
+        EventDto created = await _api.CreateEventAsync(CreateRequest("Nyt event", DateTimeOffset.UtcNow.AddHours(1)));
+
+        Assert.NotEqual(Guid.Empty, created.EventId);
+        Assert.Empty(created.Zones);
+        EventDto fetched = await _api.GetEventAsync(created.EventId);
+        Assert.Equal("Nyt event", fetched.Name);
+    }
+
+    [Fact]
+    public async Task CreateEventAsync_EndInThePast_ThrowsValidationForEndTime()
+    {
+        ApiValidationException exception = await Assert.ThrowsAsync<ApiValidationException>(
+            () => _api.CreateEventAsync(CreateRequest("Gammelt event", DateTimeOffset.UtcNow.AddHours(-5))));
+
+        Assert.Equal(["End time must be in the future"], exception.For("endTime"));
+    }
+
+    [Fact]
+    public async Task CreateEventAsync_SameNameAndStartTime_ThrowsValidationForName()
+    {
+        DateTimeOffset start = DateTimeOffset.UtcNow.AddHours(1);
+        await _api.CreateEventAsync(CreateRequest("Dublet", start));
+
+        ApiValidationException exception = await Assert.ThrowsAsync<ApiValidationException>(
+            () => _api.CreateEventAsync(CreateRequest("Dublet", start)));
+
+        Assert.NotEmpty(exception.For("name"));
+    }
+
+    private static CreateEventRequestDto CreateRequest(string name, DateTimeOffset start)
+    {
+        return new CreateEventRequestDto
+        {
+            Name = name,
+            StartTime = start,
+            EndTime = start.AddHours(3),
+            SendIntervalSeconds = 10,
+            Area = InsideTheDemoEvent()
+        };
+    }
+
+    [Fact]
     public async Task GetEventAsync_UnknownId_ThrowsEventNotFound()
     {
         await Assert.ThrowsAsync<EventNotFoundException>(() => _api.GetEventAsync(Guid.NewGuid()));

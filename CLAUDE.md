@@ -773,6 +773,7 @@ The dashboard is its own container in C2, but it used to live in `CrowdControl.P
 
 - [x] **ID-23: publish `EventCreated`** (done 2026-12-02, §9.8). Before, ingestion-server only learned about a new event via `GET /events/active` at its own startup. ID-13's last acceptance criterion ("Ingestion-serveren kender eventet") is met that way; without a restart needs an `IEventPublisher` port with a fake and a RabbitMQ adapter in C#, and a listener in Java's `adapter-rabbit-in`. The contract (`EventCreated.v1.json`, `messaging.yaml`) is already complete.
 - [x] **`GET /events/{eventId}`** in `processing-api.yaml` and `EventsController` (done in ID-25, §9.3).
+- [x] **Create Event awaits `IEventsApi.CreateEventAsync`** (2026-12-02, branch `fix/id-13-create-event`). `IEventFeed.CreateEvent` was `async void`, so a failed `POST /events` terminated the WebAssembly runtime, and it had no fake. Now `HttpEventsApi` turns 400 into `ApiValidationException`, `FakeEventsApi` creates events in memory with the Api's rules (end in the future and after the start, unique name and start time), and `CreateEvent.razor` shows Danish text per key and only navigates to `/` after a 201. Not tried in a browser yet.
 - [x] **EF Core repositories and a migration** for events, zones and history (2026-12-01, §9.4). `Persistence:Mode` defaults to `Database`.
 - [x] **`Zone` has an `Id`** and `EventMapping` sends the event's zones (done in ID-25, §9.3).
 - [ ] **Team decisions:**

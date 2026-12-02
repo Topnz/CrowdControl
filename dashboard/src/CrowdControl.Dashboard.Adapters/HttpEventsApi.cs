@@ -22,6 +22,13 @@ public class HttpEventsApi : IEventsApi
         _httpClient = httpClient;
     }
 
+    public async Task<EventDto> CreateEventAsync(CreateEventRequestDto request, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await _httpClient.PostAsJsonAsync(_api.Resolve("/events"), request, cancellationToken);
+        // POST /events never answers 404, so there is no event ID to report
+        return await ReadAsync<EventDto>(response, Guid.Empty, cancellationToken);
+    }
+
     public async Task<EventDto> GetEventAsync(Guid eventId, CancellationToken cancellationToken = default)
     {
         using HttpResponseMessage response = await _httpClient.GetAsync(_api.Resolve($"/events/{eventId}"), cancellationToken);

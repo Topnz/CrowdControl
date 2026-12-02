@@ -16,17 +16,6 @@ public class EventFeed : IEventFeed
         _httpClient = httpClient;
     }
 
-    public async void CreateEvent(CreateEventRequestDto createEventRequestDto, CancellationToken cancellationToken = default)
-    {
-        Console.WriteLine("Got new event");
-        var response = await _httpClient.PostAsJsonAsync(
-            _api.Resolve("/events"),
-            createEventRequestDto,
-            cancellationToken
-        );
-        
-        Console.WriteLine(response.Content.ReadAsStringAsync().Result);
-    }
     public async void EditEvent(EditEventRequestDto editEventRequestDto, CancellationToken cancellationToken = default)
     {
         Console.WriteLine("Editing event");
