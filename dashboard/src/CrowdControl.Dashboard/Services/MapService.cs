@@ -50,6 +50,36 @@ public class MapService : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Draws one snapshot, for a page that listens to the feed itself instead of
+    /// <see cref="AddHeatmapFeed"/>, e.g. to draw only while its event is running.
+    /// </summary>
+    public Task RenderHeatmapAsync(HeatmapSnapshotDto snapshot)
+    {
+        return RenderAsync(snapshot);
+    }
+
+    /// <summary>Removes the heatmap's dots, e.g. when the event has ended.</summary>
+    public async Task ClearHeatmapAsync()
+    {
+        if (_mapInitialized)
+        {
+            await _js.InvokeVoidAsync("renderHeatmap", new HeatmapSnapshotDto());
+        }
+    }
+
+    /// <summary>
+    /// Changes the zones' labels and colours on the map (updateZoneLabels in map.js), after
+    /// <see cref="ShowEventAsync"/> has drawn them.
+    /// </summary>
+    public async Task UpdateZoneLabelsAsync(IEnumerable<ZoneLabel> labels)
+    {
+        if (_mapInitialized)
+        {
+            await _js.InvokeVoidAsync("updateZoneLabels", labels);
+        }
+    }
+
     public async void AddHeatmapFeed()
     {
         _feed.SnapshotReceived += RenderAsync;
@@ -111,3 +141,6 @@ public class MapService : IAsyncDisposable
         ).AsTask();
     }
 }
+
+/// <summary>A zone's label on the map: its text and "none", "ok", "warning" or "over" for the colour.</summary>
+public sealed record ZoneLabel(Guid ZoneId, string Text, string Level);

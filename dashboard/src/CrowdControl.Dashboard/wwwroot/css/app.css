@@ -86,7 +86,7 @@ h1:focus {
         content: var(--blazor-load-percentage-text, "Loading");
     }
 
-/* The Leaflet map on the event pages (ActiveEvent, CreateEvent, EditEvent, EventZones, PastEvent). */
+/* The Leaflet map on the event pages not rebuilt yet (CreateEvent, EditEvent, EventZones, PastEvent); ActiveEvent uses .cc-map. */
 .event-map {
     height: 400px;
     width: 100%;

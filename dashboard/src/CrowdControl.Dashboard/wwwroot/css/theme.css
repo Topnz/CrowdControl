@@ -152,6 +152,14 @@
     text-decoration: none;
 }
 
+/* A text link, e.g. "See it under History" */
+.cc-link {
+    color: var(--cc-info);
+    font-weight: 600;
+}
+
+.cc-link:hover { text-decoration: underline; }
+
 .cc-muted   { color: var(--cc-text-muted); }
 .cc-subtle  { color: var(--cc-text-subtle); }
 .cc-small   { font-size: var(--cc-font-size-sm); }
@@ -775,24 +783,28 @@
 .cc-badge--danger  { background: var(--cc-danger-soft);  color: var(--cc-danger); }
 .cc-badge--info    { background: var(--cc-info-soft);    color: var(--cc-info); }
 
-/* Capacity bar. Set the width inline: style="width: 90%" (capped at 100 %). */
+/* Capacity bar: a <progress class="cc-progress" value="452" max="500">, so no inline width is
+   needed (no inline CSS, CLAUDE.md §10) and screen readers read the value. A value above max is
+   shown as a full bar. The filled part is styled per browser engine. */
 .cc-progress {
+    --cc-progress-color: var(--cc-dark);
+    display: block;
+    width: 100%;
     height: 0.375rem;
+    border: 0;
     border-radius: var(--cc-radius-pill);
     background: var(--cc-border);
     overflow: hidden;
+    -webkit-appearance: none;
+    appearance: none;
 }
 
-.cc-progress__bar {
-    height: 100%;
-    max-width: 100%;
-    border-radius: inherit;
-    background: var(--cc-dark);
-    transition: width 400ms ease;
-}
+.cc-progress::-webkit-progress-bar   { background: var(--cc-border); border-radius: inherit; }
+.cc-progress::-webkit-progress-value { background: var(--cc-progress-color); border-radius: inherit; transition: width 400ms ease; }
+.cc-progress::-moz-progress-bar      { background: var(--cc-progress-color); border-radius: inherit; }
 
-.cc-progress__bar--warning { background: var(--cc-warning); }   /* >= 90 % of capacity (ID-27) */
-.cc-progress__bar--danger  { background: var(--cc-danger); }    /* over capacity */
+.cc-progress--warning { --cc-progress-color: var(--cc-warning); }   /* >= 90 % of capacity (ID-27) */
+.cc-progress--danger  { --cc-progress-color: var(--cc-danger); }    /* over capacity */
 
 /* One zone in the zone list next to the live map */
 .cc-zone {
@@ -819,6 +831,20 @@
     font-size: var(--cc-font-size-sm);
     color: var(--cc-text-muted);
     font-variant-numeric: tabular-nums;
+}
+
+/* The zone's percentage or "Over capacity" at the end of its head */
+.cc-zone__state {
+    font-size: var(--cc-font-size-sm);
+    font-variant-numeric: tabular-nums;
+}
+
+.cc-zone--danger .cc-zone__state { color: var(--cc-danger); }
+
+/* Edit / Delete under a zone */
+.cc-zone__actions {
+    display: flex;
+    gap: var(--cc-space-2);
 }
 
 .cc-zone--warning { border-color: var(--cc-warning); }
@@ -879,6 +905,16 @@
     font-size: var(--cc-font-size-sm);
     color: var(--cc-text-muted);
 }
+
+/* The status line under an event's title: "Live – updated 3 s ago   Participants in event area: 812" */
+.cc-event-status {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--cc-space-5);
+    margin-bottom: var(--cc-space-4);
+}
+
+.cc-event-status strong { color: var(--cc-text); }
 
 /* ------------------------------------------------------------------ */
 /* 11. Alerts, dialogs and toasts                                     */
@@ -1010,5 +1046,6 @@
 
 @media (prefers-reduced-motion: reduce) {
     .cc-skeleton { animation: none; }
-    .cc-progress__bar, .cc-btn, .cc-nav__link, .cc-nav__chevron { transition: none; }
+    .cc-btn, .cc-nav__link, .cc-nav__chevron { transition: none; }
+    .cc-progress::-webkit-progress-value { transition: none; }
 }

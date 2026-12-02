@@ -4,8 +4,8 @@ using CrowdControl.Dashboard.Core.Ports;
 namespace CrowdControl.Dashboard.Adapters;
 
 /// <summary>
-/// <see cref="IEventsApi"/> without the Api (?feed=fake): a running demo event, which zones can be
-/// added to, and more events in every state for the sidebar's lists (ID-24): another running one
+/// <see cref="IEventsApi"/> without the Api (?feed=fake): a running demo event, the fake Smukfest
+/// (<see cref="FakeSmukfest"/>) with its five stages as zones, which zones can be added to, and more events in every state for the sidebar's lists (ID-24): another running one
 /// that ends two minutes after the page was opened (to see it move to Past Events), upcoming ones
 /// and ended ones. The names are the Balsamiq mockup's. It answers like the Api, with the same keys and messages:
 /// an empty name or fewer than 3 points ("name"/"area", like the DTO's attributes), a zone
@@ -118,22 +118,19 @@ public class FakeEventsApi : IEventsApi
             && point.Longitude <= area.Max(corner => corner.Longitude);
     }
 
-    // The same area as FakeHeatmapFeed's grid (20 × 20 cells from 55.6741, 12.5653), so the
-    // fake heatmap and the fake event lie on top of each other on the map
+    // The fake Smukfest, where FakeHeatmapFeed sends its crowd, so the heatmap, the zones and their
+    // counts lie on top of each other on the map. Running: it started yesterday and lasts four days.
     private static EventDto CreateDemoEvent(DateTime now)
     {
         return new EventDto
         {
             EventId = DemoEventId,
-            Name = "Demo-event (fake)",
-            StartTime = now.AddHours(-1),
-            EndTime = now.AddHours(11),
-            SendIntervalSeconds = 10,
-            Area = Rectangle(55.6741, 55.6781, 12.5653, 12.5723),
-            Zones =
-            [
-                new ZoneDto { ZoneId = Guid.CreateVersion7(), Name = "Scene", Area = Rectangle(55.6745, 55.6760, 12.5660, 12.5690) }
-            ]
+            Name = FakeSmukfest.Name,
+            StartTime = now.AddDays(-1),
+            EndTime = now.AddDays(3),
+            SendIntervalSeconds = 30,
+            Area = FakeSmukfest.Area(),
+            Zones = FakeSmukfest.Zones()
         };
     }
 
@@ -154,13 +151,7 @@ public class FakeEventsApi : IEventsApi
 
     private static List<GeoPointDto> Rectangle(double south, double north, double west, double east)
     {
-        return
-        [
-            new GeoPointDto { Latitude = south, Longitude = west },
-            new GeoPointDto { Latitude = north, Longitude = west },
-            new GeoPointDto { Latitude = north, Longitude = east },
-            new GeoPointDto { Latitude = south, Longitude = east }
-        ];
+        return FakeSmukfest.Rectangle(south, north, west, east);
     }
 
     // Copies are returned, so a page cannot change the fake's data by changing a DTO
