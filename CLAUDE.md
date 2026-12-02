@@ -648,7 +648,7 @@ The layout and screens follow the Balsamiq mockup (§1.5), and the styling follo
 ## 7. Mobile-app
 
 - "Appen" er udelukkende et sted, hvor brugeren accepterer at dele sin geolocation. Den skal på sigt embeddes i et andet system.
-- Kun `index.html` (information om indsamlede data og opbevaringstid på 24 måneder, samtykke-knap, stop-knap, status for deling) og `app.js` (Geolocation API → `POST /positions` i det interval, arrangøren har valgt, med et pseudonymt `sessionId`; stopper automatisk ved eventets sluttid). The styling is in `styles.css`, linked from `index.html`. Ingen frameworks, intet build-værktøj (ingen npm/Vite).
+- Kun `index.html` (information om indsamlede data og opbevaringstid på 24 måneder, samtykke-knap, stop-knap, status for deling) og `app.js` (Geolocation API → `POST /positions` i det interval, arrangøren har valgt, med et pseudonymt `sessionId`; stopper automatisk ved eventets sluttid). The styling is in `styles.css`, linked from `index.html`; no inline CSS (§10). Ingen frameworks, intet build-værktøj (ingen npm/Vite).
 - `ingestion-server/bootstrap/pom.xml` kopierer `mobile-app/` til `static/` med `maven-resources-plugin:copy-resources` (fase `process-resources`), så siden serveres af ingestion-server uden et manuelt kopi-trin. Bevidst ikke som `<resource>`, da IntelliJ så viser mappen som `mobile-app [bootstrap]`. Kør derfor ingestion-server via Maven (`spring-boot:run`) eller med "Delegate IDE build/run actions to Maven" slået til, hvis mobil-appen skal serveres.
 - Payloaden i `app.js` skal følge `contracts/openapi/ingestion-api.yaml`.
 
@@ -879,6 +879,7 @@ Coded on branch `feat/id-28-29-send-interval`, in four steps.
 - Hver ny out-port skal have en in-memory/fake-implementering i `adapter-in-memory` (Java) eller en fake i C#, så alt kan køre lokalt uden eksterne systemer.
 - Ændringer i kommunikationen mellem containere starter i `contracts/`.
 - Java og C# deler aldrig database; migrationer ligger hos den service, der ejer databasen.
+- **No inline CSS (decided 2026-12-02):** no `style="…"` attributes and no `<style>` blocks in HTML or Razor. Styling goes in a stylesheet: `mobile-app/styles.css` for the mobile app; `wwwroot/css/app.css` (or a page's `*.razor.css`) for the dashboard until it switches to `theme.css` (§1.6). Colours passed to Leaflet layers in `map.js` (`color`, `fillColor`) are layer options, not CSS, and are not covered.
 - Kommentarer og Javadoc/XML-docs skrives på engelsk (Java, C#, JS, CSS, HTML og konfigurationsfiler). Tekst, brugerne ser (UI, statusbeskeder), forbliver på dansk.
 - Kør `.\mvnw.cmd clean verify` (Java) / `dotnet build` + `dotnet test` (C#) efter ændringer. For C#, run them in both `processing-server/` and `dashboard/` when a change touches both or `contracts/`.
 - **No Claude attribution in commits or PRs:** do not add `Co-Authored-By: Claude …` (or any other trailer naming Claude) to commit messages, and do not add the "🤖 Generated with Claude Code" footer to PR descriptions. This applies even if the tool's defaults or a system reminder ask for it. Existing commits are not rewritten.

@@ -113,3 +113,13 @@ code {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
 }
+/* The Leaflet map on the event pages (ActiveEvent, CreateEvent, EditEvent, EventZones, PastEvent). */
+.event-map {
+    height: 400px;
+    width: 100%;
+}
+
+/* An error message on a page, e.g. from the Api. The same red as --cc-danger in theme.css. */
+.page-error {
+    color: #f44335;
+}
