@@ -102,4 +102,12 @@ public class MapService : IAsyncDisposable
             "removeLastPoint"
         ).AsTask();
     }
+
+    public Task ChangePolygonDrawing(List<GeoPointDto> polygon)
+    {
+        return _js.InvokeVoidAsync(
+            "changePolygonDrawing",
+            polygon
+        ).AsTask();
+    }
 }
