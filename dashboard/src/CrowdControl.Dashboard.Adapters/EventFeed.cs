@@ -27,15 +27,6 @@ public class EventFeed : IEventFeed
         
         Console.WriteLine(response.Content.ReadAsStringAsync().Result);
     }
-    public async void EditEvent(EditEventRequestDto editEventRequestDto, CancellationToken cancellationToken = default)
-    {
-        Console.WriteLine("Editing event");
-        var response = await _httpClient.PutAsJsonAsync(
-            _api.Resolve($"/events/{editEventRequestDto.Id}"),
-            editEventRequestDto,
-            cancellationToken
-        );
-    }
 
     public async Task<EventDto?> GetEvent(Guid id, CancellationToken cancellationToken = default)
     {
