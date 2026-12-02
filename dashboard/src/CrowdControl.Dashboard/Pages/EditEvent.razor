@@ -96,6 +96,9 @@
 
     private DrawingMode drawingMode = DrawingMode.None;
 
+    // A zone drawn to the end but not saved yet (e.g. its name was taken), so it is not lost
+    private List<GeoPointDto>? drawnZoneArea;
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
@@ -155,6 +158,7 @@
     private async Task DrawZoneBtn()
     {
         polygon = null;
+        drawnZoneArea = null;
         await StartDrawing();
         drawingMode = DrawingMode.Zone;
     }
@@ -170,6 +174,7 @@
         if (area == null)
             return;
 
+        drawnZoneArea = null;
         polygon = area.ToList();
         await MapService.ChangePolygonDrawing(polygon);
         drawingMode = DrawingMode.Area;
@@ -201,6 +206,7 @@
     {
         await CancelDrawing();
         polygon = null;
+        drawnZoneArea = null;
         drawingMode = DrawingMode.None;
     }
 
@@ -284,40 +290,52 @@
     // EventZones.razor. Capacity is not sent yet: CreateZoneRequest has no capacity until ID-27.
     private async Task AddZoneBtn()
     {
+        // Set before the first await, so the button is disabled when Blazor renders there; the
+        // check stops a click that was already queued (a double click would send POST twice)
+        if (saving)
+        {
+            return;
+        }
+        saving = true;
         errorMessages = [];
         statusMessage = null;
 
-        // Zones is null when the event could not be loaded
-        if (Zones == null || currentEvent == null)
-            return;
-
-        if (drawingMode != DrawingMode.Zone)
-        {
-            errorMessages = ["Tryk på \"Draw zone\" og tegn zonen på kortet først. Er du ved at ændre området, så gem det først."];
-            return;
-        }
-
-        polygon = null;
-        await FinishDrawing();
-        List<GeoPointDto>? zoneArea = polygon;
-
-        if (zoneArea == null || zoneArea.Count < 3)
-        {
-            // finishPolygonDrawing does nothing with fewer than 3 corners, so the drawing goes on
-            errorMessages = ["Tegn zonen med mindst 3 hjørner."];
-            return;
-        }
-        if (string.IsNullOrWhiteSpace(zoneName))
-        {
-            errorMessages = ["Giv zonen et navn."];
-            await RestartZoneDrawingAsync();
-            return;
-        }
-
-        saving = true;
         try
         {
-            ZoneDto createdZone = await EventsApi.CreateZoneAsync(eventId, new CreateZoneRequestDto { Name = zoneName, Area = zoneArea });
+            // Zones is null when the event could not be loaded
+            if (Zones == null || currentEvent == null)
+                return;
+
+            if (drawingMode != DrawingMode.Zone)
+            {
+                errorMessages = ["Tryk på \"Draw zone\" og tegn zonen på kortet først. Er du ved at ændre området, så gem det først."];
+                return;
+            }
+
+            // Checked before the drawing is finished, so a missing name does not cost the drawing
+            if (string.IsNullOrWhiteSpace(zoneName))
+            {
+                errorMessages = ["Giv zonen et navn."];
+                return;
+            }
+
+            // A zone finished by an earlier attempt (e.g. its name was taken) is reused
+            if (drawnZoneArea == null)
+            {
+                polygon = null;
+                await FinishDrawing();
+                drawnZoneArea = polygon;
+            }
+
+            if (drawnZoneArea == null || drawnZoneArea.Count < 3)
+            {
+                // finishPolygonDrawing does nothing with fewer than 3 corners, so the drawing goes on
+                drawnZoneArea = null;
+                errorMessages = ["Tegn zonen med mindst 3 hjørner."];
+                return;
+            }
+
+            ZoneDto createdZone = await EventsApi.CreateZoneAsync(eventId, new CreateZoneRequestDto { Name = zoneName, Area = drawnZoneArea });
 
             // The returned zone is the server's version, so the event is not fetched again
             currentEvent.Zones.Add(createdZone);
@@ -326,6 +344,7 @@
             zoneCapacity = null;
             await CancelDrawing();
             polygon = null;
+            drawnZoneArea = null;
             drawingMode = DrawingMode.None;
             await MapService.ShowEventAsync(currentEvent);
         }
@@ -335,7 +354,11 @@
                 .SelectMany(error => TranslateZoneError(error.Key, error.Value))
                 .Distinct()
                 .ToList();
-            await RestartZoneDrawingAsync();
+            // Only an error about the area means the zone has to be drawn again
+            if (exception.Errors.Keys.Any(key => key.StartsWith("area") || key.StartsWith("points")))
+            {
+                await RestartZoneDrawingAsync();
+            }
         }
         catch (EventNotFoundException)
         {
@@ -343,8 +366,8 @@
         }
         catch (HttpRequestException)
         {
+            // The drawn zone is kept, so it can be saved again when the Api answers
             errorMessages = ["Zonen kunne ikke gemmes. Kører Api'et?"];
-            await RestartZoneDrawingAsync();
         }
         finally
         {
@@ -356,6 +379,7 @@
     private async Task RestartZoneDrawingAsync()
     {
         polygon = null;
+        drawnZoneArea = null;
         await StartDrawing();
         drawingMode = DrawingMode.Zone;
     }
