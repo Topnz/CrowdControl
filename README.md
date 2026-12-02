@@ -10,7 +10,7 @@ Everyone has the same run configurations in IntelliJ, Rider and VS Code. Pick th
 
 | Mode | What it does | Needs |
 |---|---|---|
-| **offline** | Runs without RabbitMQ and PostGIS. Ingestion logs the positions instead of passing them on. The dashboard shows fake data. | The Api still uses main-db, so start `Infrastructure (docker compose)` if you run the Api |
+| **offline** | Runs without RabbitMQ and event-db. Ingestion keeps events in memory and logs the positions instead of passing them on. The dashboard shows fake data. | The Api still uses main-db, so start `Infrastructure (docker compose)` if you run the Api |
 | **lokal** | The whole system on your own machine, reachable from `localhost` only. | Docker (started automatically) |
 | **LAN** | Like `lokal`, but others can open links: the mobile app through a Cloudflare tunnel (HTTPS) and the dashboard through your LAN IP. | Docker (started automatically) and `cloudflared` |
 
@@ -89,6 +89,22 @@ By default the Api uses docker's main-db (`ConnectionStrings:MainDb` in the Api'
 4. **Start the Api.** It creates the tables in Neon (EF Core migrations) and logs which database it uses, e.g. `main-db: ep-….neon.tech:5432/maindb`. docker's main-db is then not needed; RabbitMQ and event-db still are in `lokal` and `LAN`.
 
 Every Api that starts against the database runs the migrations. If the whole team shares one Neon database, only start it from a branch whose migrations are on `main`, or give each developer a [Neon branch](https://neon.tech/docs/introduction/branching) of their own.
+
+### Ingestion's event-db
+
+Ingestion keeps a copy of the active events in docker's event-db (plain PostgreSQL 17 on host port 5433, database `eventdb`; created by Flyway at startup). It is rebuilt from the Api at every start, and ended events are deleted automatically once an hour (ID-39), so it never holds anything that must be kept. It always runs in docker, also when the Api uses Neon. At startup ingestion logs which database it uses, e.g. `event-db: localhost:5433/eventdb`.
+
+**Once after pulling the switch from PostGIS to PostgreSQL (2026-12-02):** recreate event-db with an empty volume, so it no longer carries PostGIS' tables. From the repo root:
+
+```bash
+docker compose rm -sf event-db
+docker volume rm crowdcontrol_event-db-data
+docker compose up -d
+```
+
+`docker compose ps` should then show `event-db` with the image `postgres:17`.
+
+`./mvnw clean verify` in `ingestion-server/` needs Docker running, since `JdbcActiveEventRepositoryTest` starts its own `postgres:17` container (Testcontainers). `offline` still runs without Docker.
 
 ### Troubleshooting
 

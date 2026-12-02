@@ -23,7 +23,7 @@ services:
 
   # Owned by ingestion-server (Flyway)
   event-db:
-    image: postgis/postgis:17-3.5
+    image: postgres:17
     environment:
       POSTGRES_DB: eventdb
       POSTGRES_USER: crowdcontrol

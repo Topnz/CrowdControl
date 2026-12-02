@@ -29,7 +29,7 @@
         <module>adapter-rest-in</module>
         <module>adapter-rabbit-in</module>
         <module>adapter-rabbit-out</module>
-        <module>adapter-persistence-postgis</module>
+        <module>adapter-persistence-jdbc</module>
         <module>adapter-processing-client</module>
         <module>adapter-in-memory</module>
         <module>bootstrap</module>
@@ -42,7 +42,7 @@
             <dependency><groupId>dk.crowdcontrol</groupId><artifactId>adapter-rest-in</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>dk.crowdcontrol</groupId><artifactId>adapter-rabbit-in</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>dk.crowdcontrol</groupId><artifactId>adapter-rabbit-out</artifactId><version>${project.version}</version></dependency>
-            <dependency><groupId>dk.crowdcontrol</groupId><artifactId>adapter-persistence-postgis</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>dk.crowdcontrol</groupId><artifactId>adapter-persistence-jdbc</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>dk.crowdcontrol</groupId><artifactId>adapter-processing-client</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>dk.crowdcontrol</groupId><artifactId>adapter-in-memory</artifactId><version>${project.version}</version></dependency>
         </dependencies>

@@ -85,7 +85,7 @@ Kravene er afledt af arkitekturen (C2, `CLAUDE.md`) og user stories i `docs/arch
 | NFR-I1 | Implementering | Ingestion-server: Java 21, Spring Boot 4.1, Maven multi-module. | CLAUDE.md §5 |
 | NFR-I2 | Implementering | Processing-server og dashboard: C#/.NET 10, ASP.NET Core, EF Core, SignalR, Blazor WebAssembly. | CLAUDE.md §6 |
 | NFR-I3 | Implementering | Mobil-appen er ren HTML/JavaScript uden frameworks, CSS-frameworks eller build-værktøj, så den kan embeddes i et andet system. | CLAUDE.md §7 |
-| NFR-I4 | Implementering | Databaser: PostgreSQL med PostGIS (Event-database) og PostgreSQL (Main Database); message broker: RabbitMQ. | C2 |
+| NFR-I4 | Implementering | Databaser: PostgreSQL 17 (Event-database og Main Database); message broker: RabbitMQ. The event-db does not use PostGIS: the check whether a position lies in an area stays in the Java domain (decided 2026-12-02, CLAUDE.md §9.5). | C2 |
 | NFR-IF1 | Interface | Mobil-app → ingestion: REST/JSON over HTTPS efter `contracts/openapi/ingestion-api.yaml`. | C2 |
 | NFR-IF2 | Interface | Java ↔ C#: AMQP efter `contracts/asyncapi/messaging.yaml` og versionerede JSON Schemas (`*.v1.json`); brudændringer kræver ny version. | C2 |
 | NFR-IF3 | Interface | Processing-server → dashboard: SignalR/WebSocket til live-data, REST/JSON til historik og administration. | C2 |
