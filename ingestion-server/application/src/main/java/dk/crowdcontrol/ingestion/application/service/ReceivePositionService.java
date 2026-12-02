@@ -13,7 +13,7 @@ import dk.crowdcontrol.ingestion.domain.Position;
 import java.util.UUID;
 
 /**
- * Accepts positions: rate limiting, event lookup, filtering against area
+ * Accepts positions: event lookup, rate limiting, filtering against area
  * and time span, and finally publishing to processing-server.
  * Deliberately has no Spring annotations; it is wired in UseCaseConfig in bootstrap.
  */
@@ -40,13 +40,14 @@ public class ReceivePositionService implements ReceivePositionUseCase
 
   @Override public void receivePosition(Position position, UUID eventId)
   {
-    // 1. Rate limit first, so a device that sends too often does not cost a lookup
-    if (!rateLimiter.allow(position.getSessionId()))
-      throw new RateLimitExceededException();
-
-    // 2. Find the event
+    // 1. Find the event, since it decides the rate limit
     Event event = activeEventRepository.findById(eventId)
         .orElseThrow(() -> new OutsideActiveEventException("Event " + eventId + " findes ikke"));
+
+    // 2. Rate limit with the event's send interval (ID-28). Before the area check, so a position
+    //    outside the area also uses the device's allowance and cannot be sent as often as the client likes
+    if (!rateLimiter.allow(position.getSessionId(), event.minTimeBetweenPositions()))
+      throw new RateLimitExceededException();
 
     // 3. Filter against the event's area and time span, and find the zones (the rule lives in the domain)
     FilteredPosition filteredPosition = FilteredPosition.from(event, position)

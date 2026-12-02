@@ -12,7 +12,7 @@ Ing --> App : 2: HTTP 200 index.html, app.js, styles.css
 
 App -> Ing : 3: HTTP GET /events/{eventId}
 Ing --> App : 4: HTTP 200 JSON EventInfo(eventId, name, startTime, endTime, sendIntervalSeconds)
-note right of Ing : 3–4 er planlagt (ID-21, ID-29)
+note right of Ing : 3–4: ved samtykke (ID-29). sendIntervalSeconds bestemmer,\nhvor ofte 5 sendes. Appen stopper selv delingen ved endTime (ID-21).
 
 App -> Ing : 5: HTTP POST /positions JSON PositionRequest(sessionId, eventId,\nlatitude, longitude, accuracy, timestamp)
 Ing ->> MQ : 5.1: AMQP basic.publish("", "positions") JSON PositionReceived(sessionId,\neventId, zoneIds, latitude, longitude, accuracy, timestamp)

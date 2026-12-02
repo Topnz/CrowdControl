@@ -2,17 +2,12 @@
  * @file Mobile app logic: sends the participant's position pseudonymously to ingestion-server
  * once the participant has given consent (ID-14), can be stopped at any time (ID-18),
  * and always shows whether the position is being shared right now (ID-22).
+ * Positions are sent as often as the organiser has chosen for the event (ID-29),
+ * and sharing stops by itself when the event ends (ID-21).
  *
- * The payload must follow contracts/openapi/ingestion-api.yaml (POST /positions).
+ * The calls must follow contracts/openapi/ingestion-api.yaml (GET /events/{eventId}, POST /positions).
  * The page is opened with the event's ID in the URL: /?event=<eventId>
  */
-
-/**
- * How often the position is sent, in milliseconds.
- * TODO (ID-29): Must be fetched from the event, so the organiser decides the interval.
- * @type {number}
- */
-const INTERVAL_MS = 5000;
 
 /**
  * Pseudonymous session ID that follows the positions for as long as sharing is on (ID-16).
@@ -46,6 +41,30 @@ const status = document.getElementById("status");
  */
 let timer = null;
 
+/**
+ * The event's end time in milliseconds since 1970 (as Date.now()) while sharing; otherwise null.
+ * Sharing stops by itself when it is reached (ID-21).
+ * @type {number | null}
+ */
+let endTime = null;
+
+/**
+ * ID from setTimeout for the end time while sharing; otherwise null.
+ * @type {number | null}
+ */
+let endTimer = null;
+
+/**
+ * The longest wait for one end-time timer: one day. setTimeout cannot wait longer than
+ * 2^31 ms (about 24.8 days) and runs at once if asked to, so a long event is waited for
+ * one day at a time.
+ * @type {number}
+ */
+const MAX_END_TIMER_MS = 24 * 60 * 60 * 1000;
+
+/** Shown when sharing stops because the event has ended (ID-21). @type {string} */
+const EVENT_ENDED_MESSAGE = "Eventet er slut. Delingen er stoppet.";
+
 showSharing("off");
 
 // Without an eventId the server cannot link the position to an event, so nothing is sent
@@ -55,18 +74,85 @@ if (!eventId) {
 }
 
 // The Geolocation API is only called here, after consent (ID-14)
-button.addEventListener("click", () => {
+button.addEventListener("click", async () => {
   if (!("geolocation" in navigator)) {
     status.textContent = "Din browser understøtter ikke positionsdeling.";
     return;
   }
-  sessionId = crypto.randomUUID();
-  showStopButton(true);
+
+  // Disabled while the event is fetched, so a double click does not start sharing twice
+  button.disabled = true;
   showSharing("pending");
   status.textContent = "";
+
+  const eventInfo = await fetchEventInfo();
+  button.disabled = false;
+  if (eventInfo === null) {
+    showSharing("off");
+    return;
+  }
+
+  // The server said the event has not ended, but the phone's clock may be ahead of the server's
+  if (Date.now() >= eventInfo.endTime) {
+    showSharing("off");
+    status.textContent = EVENT_ENDED_MESSAGE;
+    return;
+  }
+
+  sessionId = crypto.randomUUID();
+  endTime = eventInfo.endTime;
+  showStopButton(true);
   sendPosition();
-  timer = setInterval(sendPosition, INTERVAL_MS);
+  timer = setInterval(sendPosition, eventInfo.intervalMs);
+  scheduleEndTimer();
 });
+
+/**
+ * Fetches the event with GET /events/{eventId}, so positions are sent as often as the
+ * organiser has chosen (ID-29) and sharing stops when the event ends (ID-21).
+ * On failure the reason is shown in the status line.
+ *
+ * @returns {Promise<{intervalMs: number, endTime: number} | null>} the send interval in milliseconds
+ *   and the end time in milliseconds since 1970, or null if sharing cannot start:
+ *   404 when the event does not exist or has ended, and any other failure.
+ */
+async function fetchEventInfo() {
+  try {
+    const response = await fetch(`/events/${encodeURIComponent(eventId)}`);
+    if (response.status === 404) {
+      status.textContent = "Eventet findes ikke eller er afsluttet.";
+      return null;
+    }
+    if (!response.ok) {
+      status.textContent = "Der skete en fejl. Prøv at genindlæse siden.";
+      return null;
+    }
+    const event = await response.json();
+    const end = parseTime(event.endTime);
+    if (Number.isNaN(end)) {
+      // Without an end time sharing could not stop by itself (ID-21), so it does not start
+      status.textContent = "Der skete en fejl. Prøv at genindlæse siden.";
+      return null;
+    }
+    return { intervalMs: event.sendIntervalSeconds * 1000, endTime: end };
+  } catch {
+    // Network failure, or a body that is not JSON
+    status.textContent = "Der skete en fejl. Prøv at genindlæse siden.";
+    return null;
+  }
+}
+
+/**
+ * Reads an ISO 8601 time from the server. Java sends up to nine decimals of a second
+ * (e.g. "2026-12-02T10:11:24.413632500Z"), but JavaScript only promises to read three,
+ * and some browsers give NaN for more, so the extra decimals are cut off first.
+ *
+ * @param {string} text the time as ISO 8601 text.
+ * @returns {number} milliseconds since 1970, or NaN if the text is not a time.
+ */
+function parseTime(text) {
+  return Date.parse(String(text).replace(/(\.\d{3})\d+/, "$1"));
+}
 
 // Stop sharing withdraws consent (ID-18)
 stopButton.addEventListener("click", () => stopSharing("Du har stoppet delingen."));
@@ -80,10 +166,37 @@ stopButton.addEventListener("click", () => stopSharing("Du har stoppet delingen.
 function stopSharing(message) {
   clearInterval(timer);
   timer = null;
+  clearTimeout(endTimer);
+  endTimer = null;
+  endTime = null;
   sessionId = null;
   showStopButton(false);
   showSharing("off");
   status.textContent = message;
+}
+
+/**
+ * @returns {boolean} true if sharing is on and the event's end time has been reached (ID-21).
+ */
+function eventHasEnded() {
+  return endTime !== null && Date.now() >= endTime;
+}
+
+/**
+ * Starts a timer that stops sharing exactly at the event's end time (ID-21), also between
+ * two positions. Waits at most MAX_END_TIMER_MS at a time and then sets itself again,
+ * because setTimeout cannot wait as long as a long event.
+ * Phones may pause timers while the screen is off, so sendPosition checks the end time as well.
+ */
+function scheduleEndTimer() {
+  const wait = Math.min(endTime - Date.now(), MAX_END_TIMER_MS);
+  endTimer = setTimeout(() => {
+    if (eventHasEnded()) {
+      stopSharing(EVENT_ENDED_MESSAGE);
+    } else if (endTime !== null) {
+      scheduleEndTimer();
+    }
+  }, Math.max(wait, 0));
 }
 
 /**
@@ -111,15 +224,23 @@ function showSharing(state) {
 
 /**
  * Gets the current position and sends it to ingestion-server with POST /positions.
- * Called once on consent and then every INTERVAL_MS.
+ * Called once on consent and then once per the event's send interval (ID-29).
  *
  * Answers that arrive after sharing has stopped (or restarted with a new session ID) are ignored,
  * so a late answer cannot show "Deler position" after the participant has pressed stop.
  *
  * If the participant does not grant access to the position, sharing stops and the consent
  * button is shown again, so the participant can try again after granting access.
+ *
+ * If the event has ended, sharing stops instead and no position is read (ID-21). This is
+ * the check to rely on: the end-time timer may have been paused while the screen was off.
  */
 function sendPosition() {
+  if (eventHasEnded()) {
+    stopSharing(EVENT_ENDED_MESSAGE);
+    return;
+  }
+
   const session = sessionId;
   const stillSharing = () => session !== null && session === sessionId;
 

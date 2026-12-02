@@ -1,5 +1,6 @@
 package dk.crowdcontrol.ingestion.adapter.rest;
 
+import dk.crowdcontrol.ingestion.application.port.in.EventNotFoundException;
 import dk.crowdcontrol.ingestion.application.port.in.OutsideActiveEventException;
 import dk.crowdcontrol.ingestion.application.port.in.RateLimitExceededException;
 import org.springframework.http.HttpStatus;
@@ -32,5 +33,15 @@ public class RestExceptionHandler
   public ProblemDetail handleOutsideActiveEvent(OutsideActiveEventException e)
   {
     return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
+  }
+
+  /**
+   * @param e the mobile app asked for an event that is not known or has ended
+   * @return 404 Not Found with the exception's message
+   */
+  @ExceptionHandler(EventNotFoundException.class)
+  public ProblemDetail handleEventNotFound(EventNotFoundException e)
+  {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
   }
 }

@@ -10,7 +10,9 @@ participant "PositionPublisher\n(Rabbit / Logging)" as Pub
 participant "ActiveEventSource\n(Processing / Empty)" as Src
 participant "UseCaseConfig" as UCC
 participant "ReceivePositionService" as Svc
+participant "GetEventInfoService" as Info
 participant "SyncActiveEventsService" as Sync
+participant "EventInfoController" as InfoCtrl
 participant "PositionController" as Ctrl
 participant "DemoEventSeeder" as Seed
 participant "ActiveEventSync" as Runner
@@ -21,7 +23,7 @@ actor "Deltager (app.js)" as D
 Dev -> App : main(args)
 App -> Spring : SpringApplication.run(...)
 Spring -> Spring : component scan af dk.crowdcontrol.ingestion.*
-Spring -> RL : new(minInterval = 1s)
+Spring -> RL : new()\n(systemets ur; grænsen kommer fra eventet)
 Spring -> Repo : new()
 alt profile "offline"
     Spring -> Pub : new LoggingPositionPublisher()
@@ -33,9 +35,13 @@ end
 Spring -> UCC : receivePositionUseCase(RL, Repo, Pub)
 UCC -> Svc : new ReceivePositionService(RL, Repo, Pub)
 UCC --> Spring : ReceivePositionUseCase-bean
+Spring -> UCC : getEventInfoUseCase(Repo)
+UCC -> Info : new GetEventInfoService(Repo, Clock.systemUTC())
+UCC --> Spring : GetEventInfoUseCase-bean
 Spring -> UCC : syncActiveEventsUseCase(Src, Repo)
 UCC -> Sync : new SyncActiveEventsService(Src, Repo)
 UCC --> Spring : SyncActiveEventsUseCase-bean
+Spring -> InfoCtrl : new EventInfoController(useCase)
 Spring -> Ctrl : new PositionController(useCase)
 Spring -> Spring : start webserver (Tomcat)
 
@@ -66,8 +72,40 @@ end
 == Deltager ==
 D -> Spring : GET /?event={id}
 Spring --> D : index.html, app.js (static/)
-D -> D : clicks consent → sessionId = crypto.randomUUID(),\nsendPosition() now and setInterval(sendPosition, 5 s)
-loop every interval, until the participant stops sharing
+D -> D : trykker samtykke (ID-14),\nknappen deaktiveres, status "Starter deling …"
+
+== Hent sendeinterval (ID-29) ==
+D -> Spring : GET /events/{eventId}
+alt eventId er ikke et UUID
+    Spring --> D : 400 Bad Request
+else gyldigt UUID
+    Spring -> InfoCtrl : getEventInfo(eventId)
+    InfoCtrl -> Info : getEventInfo(eventId)
+    Info -> Repo : findById(eventId)
+    Repo --> Info : Optional<Event>
+    alt ukendt event, eller klokken er sluttid eller senere
+        Info -->x InfoCtrl : EventNotFoundException
+        note over InfoCtrl, Spring : RestExceptionHandler
+        Spring --> D : 404 Not Found (ProblemDetail)
+    else kommende eller igangværende event
+        Info --> InfoCtrl : event
+        InfoCtrl -> InfoCtrl : EventInfoResponse.from(event)
+        InfoCtrl --> D : 200 EventInfo(eventId, name, startTime,\nendTime, sendIntervalSeconds)
+    end
+end
+alt 200 og telefonens ur er før endTime
+    D -> D : sessionId = crypto.randomUUID(), gemmer endTime,\nsendPosition() nu og setInterval(sendPosition,\nsendIntervalSeconds × 1000), scheduleEndTimer() (ID-21)
+else 200, men telefonens ur er allerede forbi endTime
+    D -> D : "Eventet er slut. Delingen er stoppet.",\ndelingen starter ikke
+else 404
+    D -> D : "Eventet findes ikke eller er afsluttet.",\ndelingen starter ikke, knappen aktiveres igen
+else anden fejl eller intet netværk
+    D -> D : "Der skete en fejl. Prøv at genindlæse siden.",\ndelingen starter ikke, knappen aktiveres igen
+end
+
+== Send position ==
+loop hvert sendeinterval, indtil deltageren stopper delingen, eller eventet slutter
+    D -> D : eventHasEnded()? Ja: stopSharing(...) (se nedenfor)
     D -> D : navigator.geolocation.getCurrentPosition()
     D -> Spring : POST /positions (JSON)
     Spring -> Spring : JSON → PositionRequest + @Valid
@@ -77,28 +115,49 @@ loop every interval, until the participant stops sharing
         Spring -> Ctrl : receivePosition(request)
         Ctrl -> Ctrl : request.toDomain() → Position
         Ctrl -> Svc : receivePosition(position, eventId)
-        Svc -> RL : allow(sessionId)
-        RL --> Svc : true / false
         Svc -> Repo : findById(eventId)
         Repo --> Svc : Optional<Event>
-        Svc -> Svc : FilteredPosition.from(event, position)
-        alt OK
-            Svc -> Pub : publish(filteredPosition)
-            Pub --> Svc : (sendt til køen / logget)
-            Svc --> Ctrl : return
-            Ctrl --> D : 202 Accepted
-            D -> D : status "Deler position" (ID-22)
-        else exception
-            Svc -->x Ctrl : RateLimitExceeded / OutsideActiveEvent
+        alt ukendt event
+            Svc -->x Ctrl : OutsideActiveEventException
             note over Ctrl, Spring : RestExceptionHandler
-            Spring --> D : 429 / 422 (ProblemDetail)
-            D -> D : 422: "Deler ikke" and a message; 429: ignored
+            Spring --> D : 422 (ProblemDetail)
+            D -> D : "Deler ikke" og en besked
+        else kendt event
+            Svc -> Svc : event.minTimeBetweenPositions()\n(80 % af sendeintervallet, ID-28)
+            Svc -> RL : allow(sessionId, minTimeBetween)
+            RL --> Svc : true / false
+            alt false: for kort tid siden sidste tilladte position
+                Svc -->x Ctrl : RateLimitExceededException
+                note over Ctrl, Spring : RestExceptionHandler
+                Spring --> D : 429 (ProblemDetail)
+                D -> D : ignoreres; intet ændres
+            else true
+                note right of RL : Positionen er nu talt med i grænsen,\nogså hvis den afvises med 422 nedenfor.
+                Svc -> Svc : FilteredPosition.from(event, position)
+                alt uden for eventets område eller tidsrum
+                    Svc -->x Ctrl : OutsideActiveEventException
+                    note over Ctrl, Spring : RestExceptionHandler
+                    Spring --> D : 422 (ProblemDetail)
+                    D -> D : "Deler ikke" og en besked
+                else OK
+                    Svc -> Pub : publish(filteredPosition)
+                    Pub --> Svc : (sendt til køen / logget)
+                    Svc --> Ctrl : return
+                    Ctrl --> D : 202 Accepted
+                    D -> D : status "Deler position" (ID-22)
+                end
+            end
         end
     end
 end
 
 opt the participant clicks "Stop deling" (ID-18)
     D -> D : clearInterval(timer), sessionId = null,\nstatus "Deler ikke"
+end
+
+opt eventet slutter (ID-21)
+    note over D : Opdages af scheduleEndTimer() præcis ved endTime\n(højst ét døgn pr. timer), eller af tjekket i sendPosition()\nhvis telefonen har sat timeren på pause.
+    D -> D : stopSharing("Eventet er slut. Delingen er stoppet."):\nclearInterval, clearTimeout, sessionId = null, endTime = null,\nstatus "Deler ikke"
 end
 
 @enduml
