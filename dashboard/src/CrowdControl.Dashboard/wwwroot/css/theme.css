@@ -65,7 +65,10 @@
     /* Neutral palette (pure greys, matching the reference) */
     --cc-bg: #f5f5f5;                  /* page background */
     --cc-surface: #ffffff;             /* cards, sidebar, dialogs */
-    --cc-surface-muted: #fafafa;       /* table header, hover */
+    --cc-surface-muted: #fafafa;       /* table header, muted backgrounds */
+    --cc-hover: #ececec;               /* hover on buttons, nav links and tools; tonal buttons at rest */
+    --cc-hover-strong: #dedede;        /* hover on a tonal button */
+    --cc-hover-soft: #f2f2f2;          /* hover on table rows, lighter so the text stays calm */
     --cc-border: #e5e5e5;
     --cc-border-strong: #d4d4d4;
     --cc-text: #262626;                /* headings and strong text */
@@ -107,7 +110,7 @@
     --cc-space-6: 2rem;
 
     /* Layout */
-    --cc-sidebar-width: 15.5rem;
+    --cc-sidebar-width: 17.5rem;
     --cc-sidebar-gap: 1rem;            /* distance from the viewport edges (floating card) */
     --cc-transition: 150ms ease;
 }
@@ -208,7 +211,11 @@
     border-radius: var(--cc-radius-lg);
     box-shadow: var(--cc-shadow-sm);
     overflow-y: auto;
+    /* Scrolls with the mouse wheel, touch and keyboard, but without a visible scrollbar */
+    scrollbar-width: none;
 }
+
+.cc-sidebar::-webkit-scrollbar { display: none; }
 
 .cc-sidebar__brand {
     display: flex;
@@ -227,7 +234,7 @@
 .cc-sidebar__logo-img {
     display: block;
     width: 100%;
-    max-width: 11rem;
+    max-width: 13.5rem;                /* fits the sidebar's width minus its padding */
     height: auto;
 }
 
@@ -287,14 +294,27 @@
 /* Page title with subtitle and actions, e.g. "Company Dating Autumn" + Edit / Add zone / Delete */
 .cc-page-header {
     display: flex;
-    align-items: flex-start;
+    align-items: flex-end;             /* the buttons' bottom level with the subtitle's last line */
     justify-content: space-between;
     gap: var(--cc-space-4);
-    margin-bottom: var(--cc-space-5);
+    padding-top: var(--cc-space-5);
+    margin-bottom: var(--cc-space-6);
+}
+
+/* Larger than a card's title, so the page title stands out; class + element beats Material
+   Dashboard's bare h1 */
+.cc-page-header h1 {
+    margin: 0;
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
 }
 
 .cc-page-header__subtitle {
-    margin-top: var(--cc-space-1);
+    margin: var(--cc-space-2) 0 0;
+    font-size: 1rem;
+    line-height: 1.25;                 /* little space under the text, so its bottom meets the buttons' */
     color: var(--cc-text-muted);
 }
 
@@ -303,6 +323,15 @@
     flex-wrap: wrap;
     gap: var(--cc-space-2);
 }
+
+/* A form's buttons across its full width: two equal columns, and a third button (e.g. Delete
+   event) on its own full-width row below, since three do not fit side by side in a narrow card */
+.cc-actions--fill {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cc-actions--fill > .cc-actions__full { grid-column: 1 / -1; }
 
 /* Responsive grid: stat cards, map + zone list, settings sections */
 .cc-grid {
@@ -313,7 +342,7 @@
 .cc-grid--stats  { grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
 .cc-grid--2      { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .cc-grid--map    { grid-template-columns: minmax(0, 1fr) 20rem; }   /* map + side panel */
-.cc-grid--form   { grid-template-columns: 20rem minmax(0, 1fr); }   /* form + map */
+.cc-grid--form   { grid-template-columns: 22rem minmax(0, 1fr); }   /* form + map */
 
 @media (max-width: 992px) {
     .cc-layout { flex-direction: column; }
@@ -340,6 +369,24 @@
     list-style: none;
 }
 
+/* Active Events and Past Events: each list shows 10 events and scrolls on its own after that
+   (mouse wheel, touch, keyboard), without a visible scrollbar, like the sidebar itself */
+.cc-nav__sublist {
+    --cc-nav-sub-height: 2.125rem;     /* one event, see .cc-nav__link--sub */
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: calc(10 * var(--cc-nav-sub-height) + 9 * 2px);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+}
+
+.cc-nav__sublist::-webkit-scrollbar { display: none; }
+
 .cc-nav__link {
     display: flex;
     align-items: center;
@@ -352,7 +399,7 @@
 }
 
 .cc-nav__link:hover {
-    background: var(--cc-surface-muted);
+    background: var(--cc-hover);
 }
 
 /* Blazor's NavLink adds "active" to the current link */
@@ -365,6 +412,8 @@
 
 /* Event entries under Active Events / Past Events */
 .cc-nav__link--sub {
+    /* A fixed height, so the lists' max-height fits exactly 10 events */
+    height: var(--cc-nav-sub-height, auto);
     padding-left: calc(var(--cc-space-3) + var(--cc-space-4));
     font-weight: 400;
     font-size: var(--cc-font-size-sm);
@@ -472,15 +521,17 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--cc-space-3);
-    padding: var(--cc-space-4) var(--cc-space-5) 0;
+    padding: var(--cc-space-5) var(--cc-space-5) 0;
 }
 
 .cc-card__title {
     display: flex;
     align-items: center;
     gap: var(--cc-space-2);
-    font-size: 1rem;
-    font-weight: 600;
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
 }
 
 /* A list inside a card, e.g. Home's quick guide (numbered) and privacy promises */
@@ -489,8 +540,40 @@
     gap: var(--cc-space-3);
     margin: 0;
     padding-left: 1.25rem;
+    font-size: 1rem;
+    line-height: 1.6;
     color: var(--cc-text-muted);
 }
+
+/* A numbered list written "1.", "2.", ... in bold, with the text in its own column so long
+   items line up (Home's Quick guide and Privacy by design) */
+.cc-steps {
+    display: grid;
+    gap: var(--cc-space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: cc-step;
+    font-size: 1rem;
+    line-height: 1.6;
+    color: var(--cc-text-muted);
+}
+
+.cc-steps > li {
+    counter-increment: cc-step;
+    display: grid;
+    grid-template-columns: 1.75rem minmax(0, 1fr);
+    align-items: baseline;
+}
+
+.cc-steps > li::before {
+    content: counter(cc-step) ".";
+    font-weight: 700;
+    color: var(--cc-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.cc-steps strong { color: var(--cc-text); font-weight: 600; }
 
 .cc-list strong {
     color: var(--cc-text);
@@ -507,6 +590,19 @@
     padding: var(--cc-space-4) var(--cc-space-5);
 }
 
+/* A card without a header gets the same space above its content as at its sides */
+.cc-card > .cc-card__body:first-child { padding-top: var(--cc-space-5); }
+
+/* A body that fills the rest of its card (e.g. a form next to a taller map card), with
+   .cc-card__body-end (the form's buttons) pushed to the bottom */
+.cc-card__body--fill {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.cc-card__body-end { margin-top: auto; }
+
 .cc-card__footer {
     display: flex;
     align-items: center;
@@ -518,22 +614,23 @@
 }
 
 /* Stat card: "Active right now 2 events" with a dark icon tile */
+/* A counter on Home: the label above a large number, no icon */
 .cc-stat {
     display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--cc-space-3);
-    padding: var(--cc-space-4) var(--cc-space-5);
+    flex-direction: column;
+    gap: var(--cc-space-2);
+    padding: var(--cc-space-5);
 }
 
 .cc-stat__label {
-    font-size: var(--cc-font-size-sm);
+    font-size: 1.125rem;
+    font-weight: 600;
     color: var(--cc-text-muted);
 }
 
 .cc-stat__value {
-    margin-top: var(--cc-space-1);
-    font-size: 1.5rem;
+    font-size: 2.25rem;
+    line-height: 1.15;
     font-weight: 700;
     letter-spacing: -0.01em;
     font-variant-numeric: tabular-nums;
@@ -542,14 +639,16 @@
 .cc-icon-tile {
     display: inline-grid;
     place-items: center;
-    flex: 0 0 3rem;
-    width: 3rem;
-    height: 3rem;
+    flex: 0 0 3.5rem;
+    width: 3.5rem;
+    height: 3.5rem;
     border-radius: var(--cc-radius);
     background: var(--cc-dark-gradient);
     color: var(--cc-on-dark);
     box-shadow: var(--cc-shadow-dark);
 }
+
+.cc-icon-tile .material-symbols-rounded { font-size: 1.75rem; }
 
 .cc-icon-tile--success { background: var(--cc-success); box-shadow: none; }
 .cc-icon-tile--danger  { background: var(--cc-danger);  box-shadow: none; }
@@ -563,11 +662,11 @@
     align-items: center;
     justify-content: center;
     gap: var(--cc-space-2);
-    padding: 0.5rem 1rem;
+    padding: 0.75rem 1rem;             /* as tall as a .cc-input next to it */
     border: 1px solid transparent;
     border-radius: var(--cc-radius);
     font: inherit;
-    font-size: var(--cc-font-size-sm);
+    font-size: 1rem;
     font-weight: 600;
     line-height: 1.25;
     white-space: nowrap;
@@ -592,13 +691,20 @@
     border-color: var(--cc-border-strong);
     color: var(--cc-text);
 }
-.cc-btn--secondary:hover { background: var(--cc-surface-muted); }
+.cc-btn--secondary:hover { background: var(--cc-hover); }
 
 .cc-btn--ghost {
     background: transparent;
     color: var(--cc-text-muted);
 }
-.cc-btn--ghost:hover { background: var(--cc-surface-muted); color: var(--cc-text); }
+.cc-btn--ghost:hover { background: var(--cc-hover); color: var(--cc-text); }
+
+/* A ghost button that always shows its grey background, e.g. Undo last point under the map */
+.cc-btn--tonal {
+    background: var(--cc-hover);
+    color: var(--cc-text);
+}
+.cc-btn--tonal:hover { background: var(--cc-hover-strong); }
 
 /* Destructive actions: Delete event, Delete zone, Sign out (in the dialog) */
 .cc-btn--danger {
@@ -614,7 +720,8 @@
 }
 .cc-btn--danger-outline:hover { background: var(--cc-danger-soft); }
 
-.cc-btn--sm { padding: 0.3125rem 0.625rem; font-size: var(--cc-font-size-xs); }
+/* Buttons in page headers, lists, tables and under the map, the size of the map tools' text */
+.cc-btn--sm { padding: 0.4375rem 0.875rem; font-size: var(--cc-font-size); }
 .cc-btn--block { width: 100%; }
 
 /* Square icon button, e.g. map zoom or the "+" next to Active Events */
@@ -631,8 +738,8 @@
 .cc-field {
     display: flex;
     flex-direction: column;
-    gap: var(--cc-space-1);
-    margin-bottom: var(--cc-space-4);
+    gap: var(--cc-space-2);
+    margin-bottom: var(--cc-space-5);
 }
 
 /* Fields side by side with a button at the end, e.g. History's From / To / Show / Load */
@@ -646,8 +753,8 @@
 .cc-form-row .cc-field { margin-bottom: 0; }
 
 .cc-label {
-    font-size: var(--cc-font-size-sm);
-    font-weight: 500;
+    font-size: 1rem;
+    font-weight: 600;
     color: var(--cc-text);
 }
 
@@ -657,7 +764,7 @@
 }
 
 .cc-hint {
-    font-size: var(--cc-font-size-xs);
+    font-size: var(--cc-font-size-sm);
     color: var(--cc-text-subtle);
 }
 
@@ -665,12 +772,13 @@
 .cc-select,
 .cc-textarea {
     width: 100%;
-    padding: 0.5rem 0.75rem;
+    padding: 0.625rem 0.875rem;
     border: 1px solid var(--cc-border-strong);
     border-radius: var(--cc-radius);
     background: var(--cc-surface);
     color: var(--cc-text);
     font: inherit;
+    font-size: 1rem;
     transition: border-color var(--cc-transition), box-shadow var(--cc-transition);
 }
 
@@ -704,7 +812,7 @@
 /* Blazor's <ValidationMessage> renders div.validation-message */
 .cc-app .validation-message,
 .cc-field-error {
-    font-size: var(--cc-font-size-xs);
+    font-size: var(--cc-font-size-sm);
     color: var(--cc-danger);
 }
 
@@ -713,8 +821,11 @@
     display: flex;
     gap: var(--cc-space-2);
 }
-.cc-input-row > :first-child { flex: 1 1 auto; }
-.cc-input-row > :last-child  { flex: 0 0 6.5rem; }
+/* min-width 0: a date input is wider than its share by default, which pushed the time
+   field past the right edge of the fields above and below */
+.cc-input-row > * { min-width: 0; }
+.cc-input-row > :first-child { flex: 1 1 0; }
+.cc-input-row > :last-child  { flex: 0 0 9rem; }   /* hh:mm and the browser's clock icon */
 
 /* Settings rows: label + description on the left, control on the right */
 .cc-setting {
@@ -755,7 +866,7 @@
 }
 
 .cc-table tbody tr:last-child td { border-bottom: 0; }
-.cc-table tbody tr:hover td { background: var(--cc-surface-muted); }
+.cc-table tbody tr:hover td { background: var(--cc-hover-soft); }
 
 .cc-table .cc-num {
     text-align: right;
@@ -829,6 +940,34 @@
 
 .cc-zone + .cc-zone { margin-top: var(--cc-space-3); }
 
+/* The zone list next to the live map: 4 zones of a fixed height, then it scrolls (mouse wheel,
+   touch, keyboard; no visible scrollbar, like the sidebar), so the map keeps its size */
+.cc-zone-list {
+    --cc-zone-height: 8.25rem;
+    max-height: calc(4 * var(--cc-zone-height) + 3 * var(--cc-space-3) + 2 * var(--cc-space-4));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+}
+
+.cc-zone-list::-webkit-scrollbar { display: none; }
+
+.cc-zone-list .cc-zone {
+    height: var(--cc-zone-height);
+    justify-content: space-between;
+}
+
+/* A long zone name is cut with "…" instead of making its zone taller */
+.cc-zone-list .cc-zone__head > :first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Add zone stays at the bottom when the map makes the card taller than the list */
+.cc-zone-list + .cc-card__footer { margin-top: auto; }
+
 .cc-zone__head {
     display: flex;
     align-items: baseline;
@@ -876,6 +1015,68 @@
     background: var(--cc-surface-muted);
 }
 
+/* A map fills its card down to the bottom, also when the card next to it (the zone list, the
+   form) makes the row taller; map.js redraws the map when its size changes */
+.cc-card > .cc-map {
+    flex: 1 1 auto;
+    border-radius: inherit;
+}
+
+.cc-card__body--fill > .cc-map { flex: 1 1 auto; }
+
+/* Under a drawing map: the hint on the left, Undo last point on the right */
+.cc-map-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cc-space-2);
+    margin-top: var(--cc-space-3);
+}
+
+/* A map card's toolbar: the drawing tools and the town search wrap onto two rows when narrow */
+.cc-card__header--toolbar {
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+/* "Search town or postcode" in a map's toolbar, with the search icon inside the field */
+.cc-place-search {
+    position: relative;
+    flex: 0 1 16rem;
+    min-width: 12rem;
+}
+
+.cc-place-search .material-symbols-rounded {
+    position: absolute;
+    left: 0.5rem;
+    top: 0.45rem;
+    font-size: 1.1rem;
+    color: var(--cc-text-subtle);
+    pointer-events: none;
+}
+
+.cc-place-search .cc-input { padding-left: 2rem; }
+
+.cc-place-search .cc-field-error {
+    display: block;
+    margin-top: var(--cc-space-1);
+}
+
+/* The hint next to Undo last point, the same size as the button's text */
+.cc-map-footer .cc-hint {
+    font-size: var(--cc-font-size);
+    color: var(--cc-text-muted);
+}
+
+/* Errors at the bottom of a form, above its buttons */
+.cc-form-alert { margin-bottom: var(--cc-space-3); }
+
+.cc-segmented__item:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
 /* Map drawing tools: Draw event area / Draw zone / Move points / Clear */
 .cc-segmented {
     display: inline-flex;
@@ -892,12 +1093,14 @@
     border-radius: var(--cc-radius-sm);
     background: transparent;
     font: inherit;
-    font-size: var(--cc-font-size-sm);
+    font-size: var(--cc-font-size);
+    font-weight: 600;
     color: var(--cc-text-muted);
     cursor: pointer;
 }
 
 .cc-segmented__item:hover { color: var(--cc-text); }
+.cc-segmented__item:not(:disabled):not([aria-pressed="true"]):hover { background: var(--cc-hover); }
 
 .cc-segmented__item--active,
 .cc-segmented__item[aria-pressed="true"] {

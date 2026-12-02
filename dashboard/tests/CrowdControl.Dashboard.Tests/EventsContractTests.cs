@@ -44,7 +44,7 @@ public class EventsContractTests
         EditRequestSchema = JsonSchema.FromText(File.ReadAllText(Path.Combine(ContractsFolder, "EditEventRequest.v1.json")));
     }
 
-    // PUT /events/{eventId} (ID-33), as EditEvent.razor sends it through IEventsApi.EditEventAsync
+    // PUT /events/{eventId} (ID-33), as EventEditor.razor sends it through IEventsApi.EditEventAsync
     [Fact]
     public void EditEventRequest_MatchesContract()
     {

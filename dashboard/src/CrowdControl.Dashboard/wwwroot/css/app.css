@@ -86,7 +86,7 @@ h1:focus {
         content: var(--blazor-load-percentage-text, "Loading");
     }
 
-/* The Leaflet map on the event pages not rebuilt yet (CreateEvent, EditEvent, EventZones, PastEvent); ActiveEvent uses .cc-map. */
+/* The Leaflet map on the pages not rebuilt yet (EditEvent, EventZones); the rebuilt pages use .cc-map. */
 .event-map {
     height: 400px;
     width: 100%;
@@ -119,4 +119,36 @@ h1:focus {
     align-items: flex-end;
     gap: var(--cc-space-3);
     margin-top: var(--cc-space-5);
+}
+
+/* Edit Event's Zones card under the form and the map (Balsamiq "Create / Edit Event") */
+.cc-zones-card { margin-top: var(--cc-space-4); }
+
+.cc-zones-card__actions {
+    white-space: nowrap;
+    text-align: right;
+}
+
+.cc-zones-card .cc-table td { vertical-align: middle; }
+
+/* Home fills the window's height (minus .cc-main's padding), so the Quick guide and Privacy
+   cards stretch to the bottom and spread their items out instead of leaving the page half empty */
+.cc-home {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100vh - var(--cc-sidebar-gap) - var(--cc-space-6));
+}
+
+.cc-home__content {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--cc-space-5);
+}
+
+.cc-home__cards { flex: 1 1 auto; }
+
+.cc-home .cc-steps {
+    flex: 1 1 auto;
+    align-content: space-evenly;
 }

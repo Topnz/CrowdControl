@@ -76,6 +76,15 @@ public class MapService : IAsyncDisposable
         return RenderAsync(snapshot);
     }
 
+    /// <summary>Centres the map on a point at a zoom level (zoomTo in map.js), e.g. a searched town.</summary>
+    public async Task ZoomToAsync(double latitude, double longitude, int zoom)
+    {
+        if (_mapInitialized)
+        {
+            await _js.InvokeVoidAsync("zoomTo", latitude, longitude, zoom);
+        }
+    }
+
     /// <summary>Removes the heatmap's dots, e.g. when the event has ended.</summary>
     public async Task ClearHeatmapAsync()
     {

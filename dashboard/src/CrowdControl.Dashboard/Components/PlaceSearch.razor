@@ -1,0 +1,60 @@
+@using CrowdControl.Dashboard.Core.State
+@using CrowdControl.Dashboard.Services
+@inject MapService MapService
+
+@* A search field for a town or postcode, for a map's toolbar: picking "8000 Aarhus C" from the
+   browser's suggestions (a datalist, so no extra JavaScript) or pressing Enter zooms the map to
+   it. The list is DanishPostcodes (GeoNames, CC BY 4.0). Needs a map drawn by MapService. *@
+
+<form class="cc-place-search" role="search" @onsubmit="SearchAsync">
+    <span class="material-symbols-rounded" aria-hidden="true">search</span>
+    <input class="cc-input" type="search" list="place-options" placeholder="Search town or postcode"
+           aria-label="Search town or postcode" autocomplete="off"
+           @bind="query" @bind:event="oninput" @bind:after="ZoomIfExactAsync" />
+    <datalist id="place-options">
+        @foreach (Postcode postcode in DanishPostcodes.All)
+        {
+            <option value="@postcode.Label"></option>
+        }
+    </datalist>
+    @if (notFound)
+    {
+        <span class="cc-field-error" role="alert">No town or postcode matches "@query"</span>
+    }
+</form>
+
+@code {
+    // Close enough to see a town's streets, far enough to see the whole town
+    private const int TownZoom = 13;
+
+    private string query = "";
+    private bool notFound;
+
+    // Picking a suggestion fills in its full label, which zooms at once; partial text waits for Enter
+    private async Task ZoomIfExactAsync()
+    {
+        notFound = false;
+        Postcode? match = DanishPostcodes.All.FirstOrDefault(
+            postcode => string.Equals(postcode.Label, query.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (match is not null)
+        {
+            await ZoomToAsync(match);
+        }
+    }
+
+    private async Task SearchAsync()
+    {
+        Postcode? match = DanishPostcodes.Find(query);
+        notFound = match is null && query.Trim().Length > 0;
+        if (match is not null)
+        {
+            await ZoomToAsync(match);
+        }
+    }
+
+    private async Task ZoomToAsync(Postcode postcode)
+    {
+        query = postcode.Label;
+        await MapService.ZoomToAsync(postcode.Latitude, postcode.Longitude, TownZoom);
+    }
+}
