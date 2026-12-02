@@ -1,29 +1,323 @@
 @page "/Past-Event"
-@* /history/{id} is where the sidebar's Past Events link to (ID-24). The page does not use the
-   ID yet: it is rebuilt after the Balsamiq screen "History" in its own step. *@
 @page "/history/{EventId:guid}"
-
-@inject IJSRuntime JS
-@inject CrowdControl.Dashboard.Services.MapService MapService
-
+@using System.Globalization
+@using CrowdControl.Dashboard.Core.Contracts
+@using CrowdControl.Dashboard.Core.Ports
+@using CrowdControl.Dashboard.Core.State
+@using CrowdControl.Dashboard.Services
+@implements IAsyncDisposable
+@inject IEventsApi EventsApi
+@inject IHistoryApi HistoryApi
+@inject MapService MapService
 @inject NavigationManager Navigation
 
-<PageTitle>Past Event</PageTitle>
+@* A past event's history, after the Balsamiq screen "History" (CLAUDE.md §1.5, ID-37/38): choose a
+   time range (From, To) and Load, then a moment in it (Show). The map shows the zones with their
+   counts then, and the table each zone's count then (Now) and its highest count in the range
+   (Peak, Peak at). History stores participant counts, not grid cells (§1.4), so there is no
+   heatmap. The sidebar's Past Events link here (ID-24). The Api has no history fields yet, so
+   only ?feed=fake has data (FakeHistoryApi). *@
 
+<PageTitle>@(currentEvent?.Name ?? "History") · CrowdControl</PageTitle>
 
-<div id="map" class="event-map"></div>
+@if (loadError is not null)
+{
+    <div class="cc-alert cc-alert--danger" role="alert">@loadError</div>
+}
+else if (currentEvent is null)
+{
+    <p class="cc-muted">Loading the event…</p>
+}
+else
+{
+    <header class="cc-page-header">
+        <div>
+            <h1>@currentEvent.Name</h1>
+            <p class="cc-page-header__subtitle">@Format(currentEvent.StartTime) – @Format(currentEvent.EndTime)@(currentEvent.EndTime > DateTime.UtcNow ? " · still running, history so far" : "")</p>
+        </div>
+    </header>
 
+    <section class="cc-card cc-history-range" aria-label="Time range">
+        <div class="cc-card__body">
+            <div class="cc-form-row">
+                <div class="cc-field">
+                    <label class="cc-label" for="history-from">From</label>
+                    <input id="history-from" class="cc-input" type="datetime-local" @bind="fromLocal" />
+                </div>
+                <div class="cc-field">
+                    <label class="cc-label" for="history-to">To</label>
+                    <input id="history-to" class="cc-input" type="datetime-local" @bind="toLocal" />
+                </div>
+                <button type="button" class="cc-btn cc-btn--primary" @onclick="LoadAsync" disabled="@loading">Load</button>
+                <div class="cc-field">
+                    <label class="cc-label" for="history-show">Show</label>
+                    <select id="history-show" class="cc-select" @bind="showIndex" @bind:after="ShowMoment" disabled="@(entries.Count == 0)">
+                        @for (int i = 0; i < entries.Count; i++)
+                        {
+                            <option value="@i">@Format(entries[i].Timestamp)</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            @if (rangeError is not null)
+            {
+                <p class="cc-field-error" role="alert">@rangeError</p>
+            }
+        </div>
+    </section>
+}
+
+@* The map is always rendered, so Leaflet has its element when the page is first drawn *@
+<div class="cc-grid cc-grid--map">
+    @* The map element must stay the same element, or Leaflet loses its map: only the badge changes *@
+    <section class="cc-card" aria-label="Map">
+        <div class="cc-card__header">
+            <span class="cc-badge">@(summary?.Shown is HistoryEntryDto shownEntry ? Format(shownEntry.Timestamp) : "No moment chosen")</span>
+        </div>
+        <div class="cc-card__body">
+            <div id="map" class="cc-map"></div>
+        </div>
+    </section>
+
+    @if (currentEvent is not null)
+    {
+        <section class="cc-card">
+            <div class="cc-card__header">
+                <h2 class="cc-card__title">Zones@(summary?.Shown is HistoryEntryDto entry ? $" at {Time(entry.Timestamp)}" : "")</h2>
+            </div>
+            <div class="cc-card__body">
+                @if (summary is null || entries.Count == 0)
+                {
+                    <p class="cc-muted">@(loading ? "Loading the history…" : "No history in this range.")</p>
+                }
+                else
+                {
+                    <table class="cc-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Zone</th>
+                                <th scope="col" class="cc-num">Now</th>
+                                <th scope="col" class="cc-num">Peak</th>
+                                <th scope="col" class="cc-num">Peak at</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (HistoryRow row in summary.Zones)
+                            {
+                                <tr class="@(row.WentOverCapacity ? "cc-row--danger" : null)">
+                                    <td>@row.Name</td>
+                                    <td class="cc-num">@Number(row.Now)</td>
+                                    <td class="cc-num">@Number(row.Peak)</td>
+                                    <td class="cc-num">@(row.PeakAt is DateTime peakAt ? Time(peakAt) : "–")</td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td>@summary.WholeEvent.Name</td>
+                                <td class="cc-num">@Number(summary.WholeEvent.Now)</td>
+                                <td class="cc-num">@Number(summary.WholeEvent.Peak)</td>
+                                <td class="cc-num">@(summary.WholeEvent.PeakAt is DateTime eventPeakAt ? Time(eventPeakAt) : "–")</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                    <p class="cc-small cc-muted cc-history-note">Zones that went over capacity are marked in red.</p>
+                }
+            </div>
+        </section>
+    }
+</div>
 
 @code {
+    /// <summary>The event's ID from /history/{id}; Guid.Empty on the old route /Past-Event.</summary>
     [Parameter] public Guid EventId { get; set; }
 
-    private bool initialized;
+    private EventDto? currentEvent;
+    private string? loadError;
+    private string? rangeError;
+    private bool loading;
+
+    // The range in the browser's time zone, as the datetime-local inputs show it
+    private DateTime fromLocal;
+    private DateTime toLocal;
+
+    private IReadOnlyList<HistoryEntryDto> entries = [];
+    private int showIndex;
+    private HistorySummary? summary;
+
+    private bool mapReady;
+    private Guid shownEventId;
+    private bool labelsChanged;
+    private readonly CancellationTokenSource disposed = new CancellationTokenSource();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (currentEvent?.EventId == EventId && loadError is null)
+        {
+            return;
+        }
+
+        currentEvent = null;
+        loadError = null;
+        rangeError = null;
+        entries = [];
+        summary = null;
+
+        if (EventId == Guid.Empty)
+        {
+            loadError = "No event is chosen. Pick one under Past Events.";
+            return;
+        }
+
+        try
+        {
+            currentEvent = await EventsApi.GetEventAsync(EventId, disposed.Token);
+        }
+        catch (EventNotFoundException)
+        {
+            Navigation.NavigateTo("/events/not-found");
+            return;
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception)
+        {
+            loadError = "The event could not be loaded. Check that the Api is running, then reload the page.";
+            return;
+        }
+
+        // The first day of the event (or until it ended or now), whole minutes, as the inputs show them
+        DateTime end = new[] { currentEvent.StartTime.AddDays(1), currentEvent.EndTime, DateTime.UtcNow }.Min();
+        fromLocal = WholeMinutes(currentEvent.StartTime.ToLocalTime());
+        toLocal = WholeMinutes(end.ToLocalTime());
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (currentEvent is null)
+        {
+            return;
+        }
+
+        rangeError = null;
+        DateTime from = DateTime.SpecifyKind(fromLocal, DateTimeKind.Local).ToUniversalTime();
+        DateTime to = DateTime.SpecifyKind(toLocal, DateTimeKind.Local).ToUniversalTime();
+        if (from >= to)
+        {
+            rangeError = "From must be before To.";
+            return;
+        }
+
+        loading = true;
+        try
+        {
+            EventHistoryDto history = await HistoryApi.GetHistoryAsync(currentEvent.EventId, from, to, disposed.Token);
+            entries = history.Entries;
+        }
+        catch (NotSupportedException)
+        {
+            entries = [];
+            rangeError = "History is not available from the Api yet (ID-37/38). Open the dashboard with ?feed=fake to see made-up history.";
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception)
+        {
+            entries = [];
+            rangeError = "The history could not be loaded. Check that the Api is running, then try again.";
+        }
+        finally
+        {
+            loading = false;
+        }
+
+        // Show the busiest moment of the range first, which is usually what the organiser looks for
+        showIndex = entries.Count == 0 ? 0 : IndexOfPeak();
+        ShowMoment();
+    }
+
+    private int IndexOfPeak()
+    {
+        int peak = 0;
+        for (int i = 1; i < entries.Count; i++)
+        {
+            if (entries[i].ParticipantCount > entries[peak].ParticipantCount)
+            {
+                peak = i;
+            }
+        }
+        return peak;
+    }
+
+    private void ShowMoment()
+    {
+        if (currentEvent is null)
+        {
+            return;
+        }
+
+        DateTime moment = entries.Count == 0 ? DateTime.UtcNow : entries[Math.Clamp(showIndex, 0, entries.Count - 1)].Timestamp;
+        summary = HistorySummary.For(currentEvent, entries, moment);
+        labelsChanged = true;
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
-            initialized = true;
+            // No live data here, so the heatmap feed (SignalR) is not started
+            await MapService.InitializeAsync(startHeatmapFeed: false);
+            mapReady = true;
         }
+
+        if (!mapReady || currentEvent is null)
+        {
+            return;
+        }
+
+        if (shownEventId != currentEvent.EventId)
+        {
+            shownEventId = currentEvent.EventId;
+            await MapService.ShowEventAsync(currentEvent);
+            labelsChanged = true;
+        }
+
+        if (labelsChanged && summary is not null)
+        {
+            labelsChanged = false;
+            await MapService.UpdateZoneLabelsAsync(summary.Zones.Select(row => new ZoneLabel(
+                row.ZoneId!.Value,
+                row.Now is int now ? $"{row.Name} {now}{(row.Capacity is int capacity ? $"/{capacity}" : "")}" : row.Name,
+                row.Level.ToString().ToLowerInvariant())));
+        }
+    }
+
+    private static DateTime WholeMinutes(DateTime time) =>
+        new DateTime(time.Year, time.Month, time.Day, time.Hour, time.Minute, 0, time.Kind);
+
+    // "14 Mar 2026, 12:35" in the browser's time zone
+    private static string Format(DateTime utc) =>
+        utc.ToLocalTime().ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture);
+
+    // "14 Mar · 12:35", short enough for the table
+    private static string Time(DateTime utc) =>
+        utc.ToLocalTime().ToString("d MMM · HH:mm", CultureInfo.InvariantCulture);
+
+    private static string Number(int? value) =>
+        value is int number ? number.ToString("N0", CultureInfo.InvariantCulture) : "–";
+
+    public async ValueTask DisposeAsync()
+    {
+        disposed.Cancel();
+        if (mapReady)
+        {
+            await MapService.DisposeAsync();
+        }
+        disposed.Dispose();
     }
 }

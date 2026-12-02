@@ -24,6 +24,9 @@ public class FakeEventsApi : IEventsApi
     /// <summary>The demo event's ID, e.g. for a link while developing.</summary>
     public static readonly Guid DemoEventId = new Guid("0193a5c4-7b2e-7c1a-9f00-000000000001");
 
+    /// <summary>Last year's fake Smukfest, an ended event with zones, for the History page.</summary>
+    public static readonly Guid PastSmukfestId = new Guid("0193a5c4-7b2e-7c1a-9f00-000000000002");
+
     private readonly List<EventDto> _events = [];
     private readonly object _lock = new object();
 
@@ -36,6 +39,7 @@ public class FakeEventsApi : IEventsApi
         _events.Add(OtherEvent("Friday Bar Week 46", now.AddDays(9), now.AddDays(9).AddHours(6)));
         _events.Add(OtherEvent("Company Dating Autumn", now.AddDays(30), now.AddDays(30).AddHours(6)));
         _events.Add(OtherEvent("Friday Bar Week 42", now.AddDays(-7), now.AddDays(-7).AddHours(6)));
+        _events.Add(PastSmukfest(now));
         _events.Add(OtherEvent("Company Dating Spring", now.AddMonths(-8), now.AddMonths(-8).AddHours(6)));
         _events.Add(OtherEvent("Study Start 2025", now.AddYears(-1), now.AddYears(-1).AddHours(8)));
     }
@@ -257,6 +261,22 @@ public class FakeEventsApi : IEventsApi
             Name = FakeSmukfest.Name,
             StartTime = now.AddDays(-1),
             EndTime = now.AddDays(3),
+            SendIntervalSeconds = 30,
+            Area = FakeSmukfest.Area(),
+            Zones = FakeSmukfest.Zones()
+        };
+    }
+
+    // Last year's fake Smukfest: the same site and stages, four days that ended four months ago
+    private static EventDto PastSmukfest(DateTime now)
+    {
+        DateTime start = now.Date.AddDays(-124).AddHours(12);
+        return new EventDto
+        {
+            EventId = PastSmukfestId,
+            Name = "Smukfest 2025 (fake)",
+            StartTime = start,
+            EndTime = start.AddDays(4),
             SendIntervalSeconds = 30,
             Area = FakeSmukfest.Area(),
             Zones = FakeSmukfest.Zones()

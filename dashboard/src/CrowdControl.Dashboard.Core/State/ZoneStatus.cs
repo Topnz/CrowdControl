@@ -52,22 +52,22 @@ public sealed class ZoneStatus
         ? (int)Math.Round(100.0 * count / capacity, MidpointRounding.AwayFromZero)
         : null;
 
-    public ZoneLevel Level
+    public ZoneLevel Level => LevelFor(Count, Capacity);
+
+    /// <summary>How full a zone with this count and capacity is; also used for history (ID-38).</summary>
+    public static ZoneLevel LevelFor(int? count, int? capacity)
     {
-        get
+        if (count is not int participants || capacity is not int limit || limit <= 0)
         {
-            if (Count is not int count || Capacity is not int capacity || capacity <= 0)
-            {
-                return ZoneLevel.None;
-            }
-
-            if (count > capacity)
-            {
-                return ZoneLevel.Over;
-            }
-
-            return count >= WarningShare * capacity ? ZoneLevel.Warning : ZoneLevel.Ok;
+            return ZoneLevel.None;
         }
+
+        if (participants > limit)
+        {
+            return ZoneLevel.Over;
+        }
+
+        return participants >= WarningShare * limit ? ZoneLevel.Warning : ZoneLevel.Ok;
     }
 
     /// <summary>

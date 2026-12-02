@@ -29,4 +29,17 @@ public static class ServiceCollectionExtensions
             : new HttpEventsApi(api, serviceProvider.GetRequiredService<HttpClient>()));
         return services;
     }
+
+    /// <summary>
+    /// Registers the access to an event's history (ID-37/38). <paramref name="useFake"/> works as in
+    /// <see cref="AddEventsApi"/>: true gives made-up history for the fake events, false a stand-in
+    /// that says the Api has no history yet. Needs <see cref="AddEventsApi"/>.
+    /// </summary>
+    public static IServiceCollection AddHistoryApi(this IServiceCollection services, Func<IServiceProvider, bool> useFake)
+    {
+        services.AddScoped<IHistoryApi>(serviceProvider => useFake(serviceProvider)
+            ? new FakeHistoryApi(serviceProvider.GetRequiredService<IEventsApi>())
+            : new UnavailableHistoryApi());
+        return services;
+    }
 }

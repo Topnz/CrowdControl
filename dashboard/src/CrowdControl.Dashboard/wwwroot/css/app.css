@@ -96,3 +96,12 @@ h1:focus {
 .page-error {
     color: #f44335;
 }
+
+/* History (PastEvent.razor): space under the time range, and the note under the zone table */
+.cc-history-range {
+    margin-bottom: var(--cc-space-5);
+}
+
+.cc-history-note {
+    margin: var(--cc-space-3) 0 0;
+}

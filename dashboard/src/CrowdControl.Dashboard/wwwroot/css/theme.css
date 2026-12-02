@@ -635,6 +635,16 @@
     margin-bottom: var(--cc-space-4);
 }
 
+/* Fields side by side with a button at the end, e.g. History's From / To / Show / Load */
+.cc-form-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--cc-space-4);
+}
+
+.cc-form-row .cc-field { margin-bottom: 0; }
+
 .cc-label {
     font-size: var(--cc-font-size-sm);
     font-weight: 500;

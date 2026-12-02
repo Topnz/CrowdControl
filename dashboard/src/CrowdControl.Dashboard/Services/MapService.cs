@@ -20,14 +20,19 @@ public class MapService : IAsyncDisposable
         _feed = feed;
     }
 
-    public async Task InitializeAsync()
+    /// <param name="startHeatmapFeed">False on a page without live data, e.g. History, so no
+    /// SignalR connection is opened.</param>
+    public async Task InitializeAsync(bool startHeatmapFeed = true)
     {
         _dotNetReference = DotNetObjectReference.Create(this);
 
         await _js.InvokeVoidAsync("initMap", _dotNetReference);
         _mapInitialized = true;
 
-        await _feed.StartAsync();
+        if (startHeatmapFeed)
+        {
+            await _feed.StartAsync();
+        }
     }
 
     private async Task RenderAsync(HeatmapSnapshotDto snapshot)
