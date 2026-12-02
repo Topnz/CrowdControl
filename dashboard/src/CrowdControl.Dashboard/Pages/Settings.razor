@@ -1,6 +1,14 @@
 @page "/settings"
-@* Placeholder so the sidebar's Settings link works. The page follows the Balsamiq screen
-   "Settings" (CLAUDE.md §1.5) and is built in its own step. *@
+@using System.Globalization
+@using CrowdControl.Dashboard.Core.State
+@using CrowdControl.Dashboard.Services
+@implements IDisposable
+@inject EventListService EventList
+
+@* Settings after the Balsamiq screen "Settings" (CLAUDE.md §1.5). Most values are fixed rules of
+   the system (ID-27, ID-40, ID-41, ID-28, ID-39) and are only shown; they must match the code.
+   Nothing can be saved yet: the default send interval needs an Api endpoint, and changing the
+   password needs sign-in (ID-30), so both buttons say so instead of sending anything. *@
 
 <PageTitle>Settings · CrowdControl</PageTitle>
 
@@ -11,6 +19,232 @@
     </div>
 </header>
 
-<section class="cc-card">
-    <div class="cc-empty">The settings are not built yet.</div>
-</section>
+<div class="cc-grid cc-grid--2">
+    <section class="cc-card">
+        <div class="cc-card__header">
+            <h2 class="cc-card__title">
+                <span class="material-symbols-rounded" aria-hidden="true">dashboard</span>
+                Dashboard
+            </h2>
+        </div>
+        <div class="cc-card__body">
+            <div class="cc-setting">
+                <div>
+                    <label class="cc-label" for="capacity-warning">Capacity warning</label>
+                    <div class="cc-hint">Fixed by the requirement – shown for information</div>
+                </div>
+                <input id="capacity-warning" class="cc-input" readonly value="@($"{ZoneStatus.WarningShare * 100:0} % of zone capacity")" />
+            </div>
+            <div class="cc-setting">
+                <div>
+                    <label class="cc-label" for="default-interval">Default send interval</label>
+                    <div class="cc-hint">Pre-filled when you create an event – can be changed per event</div>
+                </div>
+                <select id="default-interval" class="cc-select" @bind="defaultIntervalSeconds">
+                    @foreach ((int seconds, string text) in IntervalOptions)
+                    {
+                        <option value="@seconds">@text</option>
+                    }
+                </select>
+            </div>
+            <div class="cc-setting">
+                <div>
+                    <label class="cc-label" for="time-zone">Time zone</label>
+                    <div class="cc-hint">Times in the dashboard are shown in your browser's time zone</div>
+                </div>
+                <input id="time-zone" class="cc-input" readonly value="@TimeZoneInfo.Local.Id" />
+            </div>
+        </div>
+    </section>
+
+    <section class="cc-card">
+        <div class="cc-card__header">
+            <h2 class="cc-card__title">
+                <span class="material-symbols-rounded" aria-hidden="true">filter_alt</span>
+                Data filtering (read only)
+            </h2>
+        </div>
+        <div class="cc-card__body">
+            <ul class="cc-list">
+                <li>Positions less accurate than @MaxAccuracyMeters m are not counted.</li>
+                <li>Positions outside the event area or time are rejected.</li>
+                <li>One device can send at most one position per send interval.</li>
+            </ul>
+        </div>
+    </section>
+
+    <section class="cc-card">
+        <div class="cc-card__header">
+            <h2 class="cc-card__title">
+                <span class="material-symbols-rounded" aria-hidden="true">history</span>
+                History
+            </h2>
+        </div>
+        <div class="cc-card__body">
+            <div class="cc-setting">
+                <div>
+                    <div class="cc-label">Delete aggregated heatmap data after @DataRetention.Months months</div>
+                    <div class="cc-hint">An event, its zones and its history are deleted @DataRetention.Months months after it ended</div>
+                </div>
+                <div><span class="cc-badge">Automatic</span></div>
+            </div>
+            <div class="cc-setting">
+                <div>
+                    <div class="cc-label">Next automatic deletion</div>
+                    <div class="cc-hint">The event that ended first</div>
+                </div>
+                <div>@NextDeletionText</div>
+            </div>
+        </div>
+    </section>
+
+    <section class="cc-card">
+        <div class="cc-card__header">
+            <h2 class="cc-card__title">
+                <span class="material-symbols-rounded" aria-hidden="true">person</span>
+                Profile
+            </h2>
+        </div>
+        <div class="cc-card__body">
+            <form @onsubmit="ChangePassword" novalidate>
+                <div class="cc-setting">
+                    <div>
+                        <label class="cc-label" for="username">Username</label>
+                        <div class="cc-hint">The system comes with one pre-created organizer account</div>
+                    </div>
+                    <input id="username" class="cc-input" readonly value="organizer" autocomplete="username" />
+                </div>
+
+                <h3 class="cc-settings-subheading">Change password</h3>
+                <div class="cc-field">
+                    <label class="cc-label" for="current-password">Current password</label>
+                    <input id="current-password" type="password" class="cc-input @(currentPasswordError is null ? null : "cc-input--invalid")"
+                           autocomplete="current-password" @bind="currentPassword" />
+                    @if (currentPasswordError is not null)
+                    {
+                        <span class="cc-field-error">@currentPasswordError</span>
+                    }
+                </div>
+                <div class="cc-field">
+                    <label class="cc-label" for="new-password">New password</label>
+                    <input id="new-password" type="password" class="cc-input @(newPasswordError is null ? null : "cc-input--invalid")"
+                           autocomplete="new-password" aria-describedby="new-password-hint" @bind="newPassword" />
+                    <span id="new-password-hint" class="cc-hint">At least @MinPasswordLength characters</span>
+                    @if (newPasswordError is not null)
+                    {
+                        <span class="cc-field-error">@newPasswordError</span>
+                    }
+                </div>
+                <div class="cc-field">
+                    <label class="cc-label" for="repeat-password">Repeat new password</label>
+                    <input id="repeat-password" type="password" class="cc-input @(repeatPasswordError is null ? null : "cc-input--invalid")"
+                           autocomplete="new-password" @bind="repeatPassword" />
+                    @if (repeatPasswordError is not null)
+                    {
+                        <span class="cc-field-error">@repeatPasswordError</span>
+                    }
+                </div>
+                @if (passwordNotice is not null)
+                {
+                    <div class="cc-alert cc-alert--info" role="status">@passwordNotice</div>
+                }
+                <button type="submit" class="cc-btn cc-btn--secondary">Change password</button>
+            </form>
+        </div>
+    </section>
+</div>
+
+<div class="cc-settings-footer">
+    @if (saveNotice is not null)
+    {
+        <div class="cc-alert cc-alert--info" role="status">@saveNotice</div>
+    }
+    <div class="cc-actions">
+        <button type="button" class="cc-btn cc-btn--primary" @onclick="SaveSettings">Save settings</button>
+    </div>
+</div>
+
+@code {
+    // The Api's fixed rules, shown read-only; keep them equal to the code (CLAUDE.md §1.5)
+    private const int MaxAccuracyMeters = 50;    // ReceivePositionService.MaxAccuracyMeters (ID-40)
+    private const int MinPasswordLength = 10;    // Balsamiq's rule for ID-30
+
+    private static readonly (int Seconds, string Text)[] IntervalOptions =
+    [
+        (10, "10 seconds"),
+        (15, "15 seconds"),
+        (30, "30 seconds"),
+        (60, "1 minute"),
+        (120, "2 minutes"),
+        (300, "5 minutes")
+    ];
+
+    private int defaultIntervalSeconds = 30;
+    private string? saveNotice;
+
+    private string currentPassword = "";
+    private string newPassword = "";
+    private string repeatPassword = "";
+    private string? currentPasswordError;
+    private string? newPasswordError;
+    private string? repeatPasswordError;
+    private string? passwordNotice;
+
+    protected override async Task OnInitializedAsync()
+    {
+        EventList.Changed += OnListsChanged;
+        await EventList.StartAsync();
+    }
+
+    private void OnListsChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    // "Company Dating Spring – 14 Mar 2027", from the same event list as the sidebar
+    private string NextDeletionText
+    {
+        get
+        {
+            if (EventList.LoadFailed)
+            {
+                return "Could not load events";
+            }
+
+            if (EventList.Lists is not EventLists lists)
+            {
+                return "–";
+            }
+
+            PlannedDeletion? next = DataRetention.Next(lists.Past, lists.Now);
+            return next is null
+                ? "No event has ended yet"
+                : $"{next.Event.Name} – {next.DeletedAt.ToLocalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture)}";
+        }
+    }
+
+    private void SaveSettings()
+    {
+        saveNotice = "The settings cannot be saved yet: the Api has no endpoint for the default send interval.";
+    }
+
+    // Checks the fields like the finished page will, but sends nothing: there is no sign-in yet (ID-30)
+    private void ChangePassword()
+    {
+        passwordNotice = null;
+        currentPasswordError = currentPassword.Length == 0 ? "Enter your current password" : null;
+        newPasswordError = newPassword.Length < MinPasswordLength ? $"At least {MinPasswordLength} characters" : null;
+        repeatPasswordError = repeatPassword != newPassword ? "The passwords do not match" : null;
+
+        if (currentPasswordError is null && newPasswordError is null && repeatPasswordError is null)
+        {
+            currentPassword = newPassword = repeatPassword = "";
+            passwordNotice = "The password cannot be changed yet: sign-in is not built (ID-30). Nothing was sent.";
+        }
+    }
+
+    public void Dispose()
+    {
+        EventList.Changed -= OnListsChanged;
+    }
+}

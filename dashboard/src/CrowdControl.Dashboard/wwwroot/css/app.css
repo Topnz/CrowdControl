@@ -105,3 +105,18 @@ h1:focus {
 .cc-history-note {
     margin: var(--cc-space-3) 0 0;
 }
+
+/* Settings (Settings.razor): the "Change password" heading inside Profile, and Save settings below the cards */
+.cc-settings-subheading {
+    margin: var(--cc-space-4) 0 var(--cc-space-3);
+    font-size: var(--cc-font-size-sm);
+    font-weight: 600;
+}
+
+.cc-settings-footer {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--cc-space-3);
+    margin-top: var(--cc-space-5);
+}
