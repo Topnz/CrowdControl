@@ -40,6 +40,50 @@ public class FakeEventsApiTests
     }
 
     [Fact]
+    public async Task CreateEventAsync_ValidEvent_CanBeFetchedAfterwards()
+    {
+        EventDto created = await _api.CreateEventAsync(CreateRequest("Nyt event", DateTimeOffset.UtcNow.AddHours(1)));
+
+        Assert.NotEqual(Guid.Empty, created.EventId);
+        Assert.Empty(created.Zones);
+        EventDto fetched = await _api.GetEventAsync(created.EventId);
+        Assert.Equal("Nyt event", fetched.Name);
+    }
+
+    [Fact]
+    public async Task CreateEventAsync_EndInThePast_ThrowsValidationForEndTime()
+    {
+        ApiValidationException exception = await Assert.ThrowsAsync<ApiValidationException>(
+            () => _api.CreateEventAsync(CreateRequest("Gammelt event", DateTimeOffset.UtcNow.AddHours(-5))));
+
+        Assert.Equal(["End time must be in the future"], exception.For("endTime"));
+    }
+
+    [Fact]
+    public async Task CreateEventAsync_SameNameAndStartTime_ThrowsValidationForName()
+    {
+        DateTimeOffset start = DateTimeOffset.UtcNow.AddHours(1);
+        await _api.CreateEventAsync(CreateRequest("Dublet", start));
+
+        ApiValidationException exception = await Assert.ThrowsAsync<ApiValidationException>(
+            () => _api.CreateEventAsync(CreateRequest("Dublet", start)));
+
+        Assert.NotEmpty(exception.For("name"));
+    }
+
+    private static CreateEventRequestDto CreateRequest(string name, DateTimeOffset start)
+    {
+        return new CreateEventRequestDto
+        {
+            Name = name,
+            StartTime = start,
+            EndTime = start.AddHours(3),
+            SendIntervalSeconds = 10,
+            Area = InsideTheDemoEvent()
+        };
+    }
+
+    [Fact]
     public async Task GetEventAsync_UnknownId_ThrowsEventNotFound()
     {
         await Assert.ThrowsAsync<EventNotFoundException>(() => _api.GetEventAsync(Guid.NewGuid()));
@@ -104,6 +148,79 @@ public class FakeEventsApiTests
     {
         await Assert.ThrowsAsync<EventNotFoundException>(
             () => _api.CreateZoneAsync(Guid.NewGuid(), Request("Bar", InsideTheDemoEvent())));
+    }
+
+    [Fact]
+    public async Task EditEventAsync_ValidChange_IsStoredAndKeepsTheZones()
+    {
+        EventDto demo = await _api.GetEventAsync(FakeEventsApi.DemoEventId);
+
+        EventDto edited = await _api.EditEventAsync(FakeEventsApi.DemoEventId, EditRequest(demo, "Nyt navn", demo.Area));
+
+        Assert.Equal("Nyt navn", edited.Name);
+        EventDto stored = await _api.GetEventAsync(FakeEventsApi.DemoEventId);
+        Assert.Equal("Nyt navn", stored.Name);
+        // The demo event is the fake Smukfest; editing keeps all its stages
+        Assert.Equal(demo.Zones.Select(zone => zone.Name), stored.Zones.Select(zone => zone.Name));
+    }
+
+    [Fact]
+    public async Task EditEventAsync_EndBeforeStart_ThrowsValidationForEndTime()
+    {
+        EventDto demo = await _api.GetEventAsync(FakeEventsApi.DemoEventId);
+        EditEventRequestDto request = EditRequest(demo, demo.Name, demo.Area);
+        request.EndTime = request.StartTime.AddHours(-1);
+
+        ApiValidationException exception = await Assert.ThrowsAsync<ApiValidationException>(
+            () => _api.EditEventAsync(FakeEventsApi.DemoEventId, request));
+
+        Assert.NotEmpty(exception.For("endTime"));
+    }
+
+    [Fact]
+    public async Task EditEventAsync_EndInThePast_ThrowsValidationForEndTime()
+    {
+        EventDto demo = await _api.GetEventAsync(FakeEventsApi.DemoEventId);
+        EditEventRequestDto request = EditRequest(demo, demo.Name, demo.Area);
+        request.StartTime = DateTimeOffset.UtcNow.AddHours(-3);
+        request.EndTime = DateTimeOffset.UtcNow.AddHours(-1);
+
+        ApiValidationException exception = await Assert.ThrowsAsync<ApiValidationException>(
+            () => _api.EditEventAsync(FakeEventsApi.DemoEventId, request));
+
+        Assert.Equal(["End time must be in the future"], exception.For("endTime"));
+    }
+
+    [Fact]
+    public async Task EditEventAsync_AreaThatLeavesTheZoneOutside_ThrowsValidationForArea()
+    {
+        EventDto demo = await _api.GetEventAsync(FakeEventsApi.DemoEventId);
+
+        ApiValidationException exception = await Assert.ThrowsAsync<ApiValidationException>(
+            () => _api.EditEventAsync(FakeEventsApi.DemoEventId, EditRequest(demo, demo.Name, InsideTheDemoEvent())));
+
+        Assert.NotEmpty(exception.For("area"));
+    }
+
+    [Fact]
+    public async Task EditEventAsync_UnknownId_ThrowsEventNotFound()
+    {
+        EventDto demo = await _api.GetEventAsync(FakeEventsApi.DemoEventId);
+
+        await Assert.ThrowsAsync<EventNotFoundException>(
+            () => _api.EditEventAsync(Guid.NewGuid(), EditRequest(demo, demo.Name, demo.Area)));
+    }
+
+    private static EditEventRequestDto EditRequest(EventDto source, string name, List<GeoPointDto> area)
+    {
+        return new EditEventRequestDto
+        {
+            Name = name,
+            StartTime = source.StartTime,
+            EndTime = source.EndTime,
+            SendIntervalSeconds = source.SendIntervalSeconds,
+            Area = area
+        };
     }
 
     private static CreateZoneRequestDto Request(string name, List<GeoPointDto> area)

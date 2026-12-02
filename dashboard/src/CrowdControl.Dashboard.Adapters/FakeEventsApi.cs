@@ -5,15 +5,19 @@ namespace CrowdControl.Dashboard.Adapters;
 
 /// <summary>
 /// <see cref="IEventsApi"/> without the Api (?feed=fake): a running demo event, the fake Smukfest
-/// (<see cref="FakeSmukfest"/>) with its five stages as zones, which zones can be added to, and more events in every state for the sidebar's lists (ID-24): another running one
-/// that ends two minutes after the page was opened (to see it move to Past Events), upcoming ones
-/// and ended ones. The names are the Balsamiq mockup's. It answers like the Api, with the same keys and messages:
+/// (<see cref="FakeSmukfest"/>) with its five stages as zones, which zones can be added to and which
+/// can be edited; new events can be created next to it. More events in every state fill the sidebar's
+/// lists (ID-24): another running one that ends two minutes after the page was opened (to see it move
+/// to Past Events), upcoming ones and ended ones. The names are the Balsamiq mockup's. It answers like the Api, with the same keys and messages:
 /// an empty name or fewer than 3 points ("name"/"area", like the DTO's attributes), a zone
 /// outside the event ("area") and a taken name ignoring case ("name").
 /// "Outside the event" is only checked roughly, against the event's bounding box: the exact rule
 /// (corners inside and no crossing edges) lives in processing-server's domain, and the dashboard
 /// has no business rules of its own (CLAUDE.md §9.1). The rough check is enough to see the
 /// error for "area" on a page without the Api.
+/// For the same reason, an area whose edges cross each other (a bow tie) is accepted for both
+/// events and zones, although the real Api rejects it with "area" (CLAUDE.md §9.3, decision 10).
+/// Try that error against the real Api.
 /// </summary>
 public class FakeEventsApi : IEventsApi
 {
@@ -42,6 +46,63 @@ public class FakeEventsApi : IEventsApi
         {
             IReadOnlyList<EventDto> copies = _events.Select(Copy).ToList();
             return Task.FromResult(copies);
+        }
+    }
+
+    public Task<EventDto> CreateEventAsync(CreateEventRequestDto request, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            // "required" does not stop a page from passing null, so it is treated as no points
+            List<GeoPointDto> area = request.Area ?? [];
+
+            // Like the DTO's attributes in the Api (normalized keys, as HttpEventsApi gives them)
+            Dictionary<string, string[]> errors = new Dictionary<string, string[]>();
+            if (string.IsNullOrWhiteSpace(request.Name))
+            {
+                errors["name"] = ["The Name field is required."];
+            }
+            if (request.SendIntervalSeconds < 1)
+            {
+                errors["sendIntervalSeconds"] = ["The field SendIntervalSeconds must be between 1 and 2147483647."];
+            }
+            if (area.Count < 3)
+            {
+                errors["area"] = ["The field Area must be a string or array type with a minimum length of '3'."];
+            }
+            if (errors.Count > 0)
+            {
+                throw new ApiValidationException(errors);
+            }
+
+            // Like EventService.CreateAsync (end in the future), the domain (end after start) and
+            // the repository (name and start time unique)
+            if (request.EndTime <= DateTimeOffset.UtcNow)
+            {
+                throw new ApiValidationException(new Dictionary<string, string[]> { ["endTime"] = ["End time must be in the future"] });
+            }
+            if (request.EndTime <= request.StartTime)
+            {
+                throw new ApiValidationException(new Dictionary<string, string[]> { ["endTime"] = ["End time must be after start time"] });
+            }
+            if (_events.Any(stored => stored.Name == request.Name && stored.StartTime == request.StartTime.UtcDateTime))
+            {
+                throw new ApiValidationException(new Dictionary<string, string[]> { ["name"] = ["An event with the same name and start time already exists"] });
+            }
+
+            EventDto createdEvent = new EventDto
+            {
+                EventId = Guid.CreateVersion7(),
+                Name = request.Name,
+                StartTime = request.StartTime.UtcDateTime,
+                EndTime = request.EndTime.UtcDateTime,
+                SendIntervalSeconds = request.SendIntervalSeconds,
+                Area = area.Select(CopyPoint).ToList(),
+                Zones = []
+            };
+            _events.Add(createdEvent);
+
+            return Task.FromResult(Copy(createdEvent));
         }
     }
 
@@ -101,6 +162,74 @@ public class FakeEventsApi : IEventsApi
             existingEvent.Zones.Add(zone);
 
             return Task.FromResult(Copy(zone));
+        }
+    }
+
+    public Task<EventDto> EditEventAsync(Guid eventId, EditEventRequestDto request, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            EventDto existingEvent = Find(eventId);
+            // "required" does not stop a page from passing null, so it is treated as no points
+            List<GeoPointDto> area = request.Area ?? [];
+
+            // Like the DTO's attributes in the Api (normalized keys, as HttpEventsApi gives them)
+            Dictionary<string, string[]> errors = new Dictionary<string, string[]>();
+            if (string.IsNullOrWhiteSpace(request.Name))
+            {
+                errors["name"] = ["The Name field is required."];
+            }
+            if (request.SendIntervalSeconds < 1)
+            {
+                errors["sendIntervalSeconds"] = ["The field SendIntervalSeconds must be between 1 and 2147483647."];
+            }
+            if (area.Count < 3)
+            {
+                errors["area"] = ["The field Area must be a string or array type with a minimum length of '3'."];
+            }
+            if (errors.Count > 0)
+            {
+                throw new ApiValidationException(errors);
+            }
+
+            // Like EventService.EditAsync (the end must be in the future), then Event.Update in the
+            // domain; the rough bounding-box check stands in for "the new area must not leave a zone outside"
+            if (request.EndTime <= DateTimeOffset.UtcNow)
+            {
+                throw new ApiValidationException(new Dictionary<string, string[]>
+                {
+                    ["endTime"] = ["End time must be in the future"]
+                });
+            }
+            if (request.EndTime <= request.StartTime)
+            {
+                throw new ApiValidationException(new Dictionary<string, string[]>
+                {
+                    ["endTime"] = ["End time must be after start time"]
+                });
+            }
+            if (existingEvent.Zones.Any(zone => !zone.Area.All(point => IsInsideBoundingBox(area, point))))
+            {
+                throw new ApiValidationException(new Dictionary<string, string[]>
+                {
+                    ["area"] = ["The new area must contain all of the event's zones"]
+                });
+            }
+
+            // EventDto is init-only, so the stored event is replaced; the zones are kept
+            EventDto editedEvent = new EventDto
+            {
+                EventId = existingEvent.EventId,
+                Name = request.Name,
+                StartTime = request.StartTime.UtcDateTime,
+                EndTime = request.EndTime.UtcDateTime,
+                SendIntervalSeconds = request.SendIntervalSeconds,
+                Area = area.Select(CopyPoint).ToList(),
+                Zones = existingEvent.Zones
+            };
+            _events[_events.IndexOf(existingEvent)] = editedEvent;
+
+            return Task.FromResult(Copy(editedEvent));
         }
     }
 

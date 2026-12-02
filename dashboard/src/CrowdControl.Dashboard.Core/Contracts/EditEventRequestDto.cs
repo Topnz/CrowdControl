@@ -4,9 +4,7 @@ namespace CrowdControl.Dashboard.Core.Contracts;
 
 public class EditEventRequestDto
 {
-    [Required]
-    public required Guid Id { get; set; }
-
+    // No Id: the event is identified by the ID in the path (PUT /events/{eventId})
     // [Required] on a string also rejects "" and whitespace, so no [MinLength(1)] is needed
     [Required]
     public required string Name { get; set; }

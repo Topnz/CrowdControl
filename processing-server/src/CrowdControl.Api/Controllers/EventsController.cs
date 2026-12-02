@@ -55,9 +55,11 @@ public class EventsController(EventService eventService) : ControllerBase
         }
     }
 
-    [HttpPut("{id}")]
+    // ":guid" like the other routes with an ID, so a path that is not a GUID gives 404 as documented
+    [HttpPut("{id:guid}")]
     public async Task<ActionResult<EventDto>> EditEvent(Guid id, EditEventRequestDto request, CancellationToken ct)
     {
+
         // The attributes on the DTO are checked by [ApiController] before this method runs.
         // The rules that need the domain (end after start, end in the future, valid points)
         // throw ArgumentException, which becomes a 400 here instead of a 500.
