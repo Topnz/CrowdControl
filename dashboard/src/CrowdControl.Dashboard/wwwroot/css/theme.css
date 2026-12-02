@@ -468,7 +468,24 @@
 }
 
 .cc-card__title {
+    display: flex;
+    align-items: center;
+    gap: var(--cc-space-2);
     font-size: 1rem;
+    font-weight: 600;
+}
+
+/* A list inside a card, e.g. Home's quick guide (numbered) and privacy promises */
+.cc-list {
+    display: grid;
+    gap: var(--cc-space-3);
+    margin: 0;
+    padding-left: 1.25rem;
+    color: var(--cc-text-muted);
+}
+
+.cc-list strong {
+    color: var(--cc-text);
     font-weight: 600;
 }
 

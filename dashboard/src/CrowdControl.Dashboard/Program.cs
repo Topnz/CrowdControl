@@ -21,6 +21,8 @@ builder.Services.AddHeatmapFeed(api, serviceProvider => FakeFeedRequested(servic
 builder.Services.AddEventsApi(api, serviceProvider => FakeFeedRequested(serviceProvider.GetRequiredService<NavigationManager>().Uri));
 
 builder.Services.AddScoped<MapService>();
+// The sidebar's and Home's event lists (ID-24), shared so the Api is asked once
+builder.Services.AddScoped<EventListService>();
 builder.Services.AddScoped<IEventFeed, EventFeed>();
 
 await builder.Build().RunAsync();

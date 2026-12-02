@@ -1,10 +1,9 @@
 @using System.Globalization
 @using CrowdControl.Dashboard.Core.Contracts
-@using CrowdControl.Dashboard.Core.Ports
 @using CrowdControl.Dashboard.Core.State
+@using CrowdControl.Dashboard.Services
 @implements IDisposable
-@inject IEventsApi EventsApi
-@inject NavigationManager Navigation
+@inject EventListService EventList
 
 @* The sidebar from the Balsamiq mockup: the logo (links to Home), DASHBOARD with Active Events,
    HISTORY with Past Events, and PROFILE. The event lists are ID-24: see EventLists for the order. *@
@@ -105,101 +104,27 @@
 </ul>
 
 @code {
-    // setTimeout, which Task.Delay uses in the browser, cannot wait longer than about 24.8 days,
-    // so a change further away is waited for one day at a time
-    private static readonly TimeSpan MaxWait = TimeSpan.FromDays(1);
-
     // Both lists start open, as in the mockup
     private bool activeOpen = true;
     private bool pastOpen = true;
 
-    private IReadOnlyList<EventDto> events = [];
-    private EventLists? lists;
-    private bool loadFailed;
+    // Loaded, split and kept up to date by EventListService, which Home shares
+    private EventLists? lists => EventList.Lists;
 
-    private readonly CancellationTokenSource disposed = new CancellationTokenSource();
-    private CancellationTokenSource? nextChange;
-
-    private string LoadingText => loadFailed ? "Could not load events" : "Loading…";
+    private string LoadingText => EventList.LoadFailed ? "Could not load events" : "Loading…";
 
     protected override async Task OnInitializedAsync()
     {
-        // Loaded again after every navigation, so an event created or edited on another page
-        // shows up in the lists without a reload
-        Navigation.LocationChanged += OnLocationChanged;
-        await LoadAsync();
+        EventList.Changed += OnListsChanged;
+        await EventList.StartAsync();
     }
 
-    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    private void OnListsChanged()
     {
-        _ = InvokeAsync(LoadAsync);
+        _ = InvokeAsync(StateHasChanged);
     }
 
-    private async Task LoadAsync()
-    {
-        try
-        {
-            events = await EventsApi.GetEventsAsync(disposed.Token);
-            loadFailed = false;
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-        catch (Exception)
-        {
-            // The Api is down or answered something unreadable. Lists that were loaded before
-            // are kept; only a sidebar that never got any says so.
-            loadFailed = true;
-            StateHasChanged();
-            return;
-        }
-
-        Split();
-        StateHasChanged();
-    }
-
-    // Splits the lists at the current time and waits for the next start or end time, so a
-    // running event moves to Past Events exactly when it ends, without a reload (ID-24)
-    private void Split()
-    {
-        lists = EventLists.Split(events, DateTime.UtcNow);
-
-        nextChange?.Cancel();
-        nextChange?.Dispose();
-        nextChange = null;
-
-        DateTime? next = lists.NextChange();
-        if (next is null)
-        {
-            return;
-        }
-
-        TimeSpan wait = next.Value - DateTime.UtcNow;
-        wait = wait < TimeSpan.Zero ? TimeSpan.Zero : wait > MaxWait ? MaxWait : wait;
-        nextChange = CancellationTokenSource.CreateLinkedTokenSource(disposed.Token);
-        _ = SplitAfterAsync(wait, nextChange.Token);
-    }
-
-    private async Task SplitAfterAsync(TimeSpan wait, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await Task.Delay(wait, cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        await InvokeAsync(() =>
-        {
-            Split();
-            StateHasChanged();
-        });
-    }
-
-    // Shown when hovering an event, in the browser's time zone, e.g. "2 Dec 2026 10:00 – 2 Dec 2026 22:00"
+    // Shown when hovering an event, in the browser's time zone, e.g. "Name: 2 Dec 2026 10:00 – 2 Dec 2026 22:00"
     private static string Tooltip(EventDto e)
     {
         const string format = "d MMM yyyy HH:mm";
@@ -208,9 +133,6 @@
 
     public void Dispose()
     {
-        Navigation.LocationChanged -= OnLocationChanged;
-        disposed.Cancel();
-        disposed.Dispose();
-        nextChange?.Dispose();
+        EventList.Changed -= OnListsChanged;
     }
 }
