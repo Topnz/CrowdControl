@@ -9,12 +9,11 @@ participant "RabbitMQ" as MQ
 App -> Ing : 1: HTTP GET /?event={eventId}
 Ing --> App : 2: HTTP 200 index.html, app.js, styles.css
 
-group Planlagt (ID-21, ID-29)
-    App -> Ing : 3: HTTP GET /events/{eventId}
-    Ing --> App : 4: HTTP 200 JSON EventInfo(eventId, name, startTime, endTime, sendIntervalSeconds)
-end
+App -> Ing : 3: HTTP GET /events/{eventId}
+Ing --> App : 4: HTTP 200 JSON EventInfo(eventId, name, startTime, endTime, sendIntervalSeconds)
+note right of App : Kaldes, når deltageren giver samtykke (ID-29).\n404 (eventet findes ikke eller er afsluttet):\ndelingen starter ikke.\nendTime bruges endnu ikke; at appen stopper\nved sluttiden er ID-21.
 
-loop every send interval (fixed 5 s today) until the participant stops sharing (ID-18)
+loop hvert sendIntervalSeconds, indtil deltageren stopper delingen (ID-18)
     App -> Ing : 5: HTTP POST /positions JSON PositionRequest(sessionId, eventId,\nlatitude, longitude, accuracy, timestamp)
     Ing ->> MQ : 5.1: AMQP basic.publish("", "positions") JSON PositionReceived(sessionId,\neventId, zoneIds, latitude, longitude, accuracy, timestamp)
     Ing --> App : 6: HTTP 202 Accepted

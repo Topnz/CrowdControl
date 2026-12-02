@@ -16,6 +16,8 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 >
 > **In this sprint, not started (decided 2026-12-01):** publish `EventCreated` to ingestion (ID-23), so ingestion knows new events without a restart (§9.2).
 >
+> **ID-28 and ID-29 (rate limit and send interval) are in a PR from branch `feat/id-28-29-send-interval` (2026-12-02), not merged yet** (§9.6). Left: try the mobile app in a browser against `Ingestion – offline`, and look at the updated diagrams (PlantUML preview, draw.io), since they were not rendered.
+>
 > **ID-39: events are now deleted completely 24 months after they ended (PR #42, 2026-12-01).** This replaces the earlier team decision to keep events forever (§9.4), so tell the team: past events disappear from the history list (ID-37) after 24 months. Not tried against a real main-db yet. To try it, insert an event with SQL whose `end_time` is more than 24 months ago (`POST /events` rejects an end time in the past), add a zone and a history entry, restart the Api, and check that the event, its zones and history are gone and the log says `Slettede 1 events …`.
 >
 > **ID-39 in ingestion: event-db is in use (PR #44, 2026-12-02).** Ingestion stores the active events in docker's event-db and deletes ended events once an hour (§9.5). event-db is now plain `postgres:17` instead of PostGIS, so **everyone must recreate it once** (README, "Ingestion's event-db"): `docker compose rm -sf event-db`, `docker volume rm crowdcontrol_event-db-data`, `docker compose up -d`. Changing NFR-I4 and C2/C3 from PostGIS to PostgreSQL needs the team's OK. The PNG exports of C2/C3, if any, must be re-exported from draw.io. Next in the sprint: ID-23.
@@ -99,7 +101,7 @@ Konsekvenser for arkitekturen:
 - **Zones are handled only in processing-server (decided 2026-12-01).** Zones are created there, and processing-server alone decides which zones a position lies in (`Boundary.Contains` in the C# domain), and counts them and checks capacity. Ingestion-server does not need the zones.
   - Until the cleanup is done, Java still looks up the zones (`Event.zonesContaining`, `FilteredPosition`) and sends `zoneIds` in `PositionReceived.v1`, where the field is required. C# ignores it.
   - The cleanup is a breaking contract change and is not part of ID-25 (best with ID-26, agree with the Java developer): `PositionReceived.v2` without `zoneIds`, then remove the zone lookup from Java (`FilteredPosition`, `PosData`, `Event.zonesContaining`) and `ZoneIds` from the C# `PositionReceived`.
-- Sendeinterval og eventets sluttid skal kunne hentes af mobil-appen (via ingestion-server), da appen skal sende i det valgte interval og stoppe automatisk. Det kræver felter i `contracts/`.
+- Sendeinterval og eventets sluttid skal kunne hentes af mobil-appen (via ingestion-server), da appen skal sende i det valgte interval og stoppe automatisk. Done for the interval with `GET /events/{eventId}` (ID-29, §9.6); stopping at the end time is ID-21.
 - Hver position har nøjagtighed i meter (`accuracy` fra Geolocation API), som sendes med hele vejen til processing-server, så upræcise positioner kan frasorteres før zone-optælling (ID-40).
 - Raw positions are not persisted. Only participant counts per event and zone at a timestamp are stored (history entries, §1.4, not grid cells), and they are deleted automatically after 24 months (fast opbevaringstid, ikke konfigurerbar). An event is deleted completely, with its zones, 24 months after it ended (§9.4). Opbevaringstiden står som fast tekst på samtykkesiden.
 
@@ -299,9 +301,10 @@ CrowdControl/
 │       └── shared/
 │           └── common.v1.json       # GeoPoint, Polygon, Zone, Event (AMQP + REST)
 │
-├── mobile-app/                      # ren HTML/JS, intet build-værktøj, CSS kun inline
+├── mobile-app/                      # plain HTML/JS/CSS, no build tool
 │   ├── index.html                   # samtykke-knap
-│   └── app.js                       # Geolocation API → POST /positions
+│   ├── styles.css                   # the page's styling
+│   └── app.js                       # GET /events/{eventId}, then Geolocation API → POST /positions
 │
 ├── ingestion-server/                # Java 21, Spring Boot 4.1.1, Maven multi-module
 │   ├── pom.xml                      # parent, packaging=pom
@@ -647,7 +650,7 @@ The layout and screens follow the Balsamiq mockup (§1.5), and the styling follo
 ## 7. Mobile-app
 
 - "Appen" er udelukkende et sted, hvor brugeren accepterer at dele sin geolocation. Den skal på sigt embeddes i et andet system.
-- Kun `index.html` (information om indsamlede data og opbevaringstid på 24 måneder, samtykke-knap, stop-knap, status for deling) og `app.js` (Geolocation API → `POST /positions` i det interval, arrangøren har valgt, med et pseudonymt `sessionId`; stopper automatisk ved eventets sluttid). CSS står i en `<style>`-blok i `index.html` (ingen separate CSS-filer). Ingen frameworks, intet build-værktøj (ingen npm/Vite).
+- Kun `index.html` (information om indsamlede data og opbevaringstid på 24 måneder, samtykke-knap, stop-knap, status for deling) og `app.js` (Geolocation API → `POST /positions` i det interval, arrangøren har valgt, med et pseudonymt `sessionId`; stopper automatisk ved eventets sluttid). The styling is in `styles.css`, linked from `index.html`; no inline CSS (§10). Ingen frameworks, intet build-værktøj (ingen npm/Vite).
 - `ingestion-server/bootstrap/pom.xml` kopierer `mobile-app/` til `static/` med `maven-resources-plugin:copy-resources` (fase `process-resources`), så siden serveres af ingestion-server uden et manuelt kopi-trin. Bevidst ikke som `<resource>`, da IntelliJ så viser mappen som `mobile-app [bootstrap]`. Kør derfor ingestion-server via Maven (`spring-boot:run`) eller med "Delegate IDE build/run actions to Maven" slået til, hvis mobil-appen skal serveres.
 - Payloaden i `app.js` skal følge `contracts/openapi/ingestion-api.yaml`.
 
@@ -864,6 +867,28 @@ main-db follows the GR diagram (§1.4): `organizers`, `events`, `event_perimeter
 
 ---
 
+### 9.6 ID-28 and ID-29: rate limit and send interval (2026-12-02)
+
+Coded on branch `feat/id-28-29-send-interval`, in four steps.
+
+**ID-29: the mobile app sends at the event's interval.**
+- The organiser already sets the interval in `CreateEvent.razor`/`EditEvent.razor` (the input's placeholder text "noget trejde" still needs a real label; tell whoever owns those pages).
+- `GET /events/{eventId}` in ingestion-server (`EventInfoController` → `GetEventInfoUseCase` → `GetEventInfoService`) returns `EventInfo` from `ingestion-api.yaml`. Upcoming and running events give 200; unknown or ended events (at or after the end time) give 404 (`EventNotFoundException`); an ID that is not a UUID gives 400.
+- `app.js` fetches it on consent (`fetchSendInterval`) and only then creates the session ID and starts `setInterval` with `sendIntervalSeconds`. 404 shows "Eventet findes ikke eller er afsluttet." and does not start sharing; other failures show the usual error text. The fixed `INTERVAL_MS = 5000` is gone.
+
+**ID-28: the rate limit follows the event's interval.**
+- **Decided 2026-12-02:** a device may get one position through per **80 % of the event's send interval** (`Event.minTimeBetweenPositions()`, e.g. 8 s for 10 s). The 20 % is tolerance for network delay. A position rejected with 422 (outside the area or time span) **counts towards the limit**, so a client cannot send positions outside the area as often as it likes. NFR-F7 and the 429 description in `ingestion-api.yaml` say the same.
+- `ReceivePositionService` now looks up the event first (unknown event: 422, without using the allowance), then asks `RateLimiter.allow(sessionId, minTimeBetween)` (429), then checks area and time (422).
+- `InMemoryRateLimiter` stores the earliest time of each session's next allowed position and removes passed entries at most once a minute (`CLEANUP_INTERVAL`), so session IDs are forgotten soon after they stop mattering. The setting `crowdcontrol.rate-limit.min-interval` is removed.
+
+**Known limits (for the report, not bugs):**
+- Ingestion only knows events from its startup until ID-23 is done, so `GET /events/{eventId}` gives 404 for an event created after ingestion started.
+- The limit is in memory, so it only holds with one ingestion-server.
+- A client can make a new session ID at any time and get a new allowance. This cannot be prevented while sharing is pseudonymous (ID-16).
+- The consent text in `index.html` says positions are sent "med få sekunders mellemrum", which does not fit a long interval (ID-15).
+
+**Diagrams** (Danish, §10). Updated: `sekvensdiagrammer/sd-send-position.puml`, `kommunikationsprotokol/protocol-send-position.puml`, `protocol-send-position-fejl.puml`, `klassediagram/klassediagram-system.puml` (not rendered; no PlantUML on the machine), `c4/c4-ingestion-modtag-position.drawio` and `kommunikationsprotokol/protocol-overview.puml`.
+
 ## 10. Regler for Claude Code i dette repo
 
 - **Stay within the sprint (Scrum / Unified Process).** Before starting a feature, refactor or contract change, Claude must check, and ask if it is not clear, which user story in the current sprint the work belongs to (story IDs such as ID-17 are in `docs/architecture/analyse/krav/user-stories.md`; the sprint itself is in Jira project `ID`, which Claude cannot see, so ask). If the work does not fit a story in the sprint, say so before writing code, and suggest putting it on the backlog or agreeing on it with the team instead. This also applies to to-dos in this file and to "while we're at it" changes: they are done only when they belong to the sprint or the user explicitly says to do them anyway. When it fits, name the story in the commit or PR.
@@ -874,6 +899,7 @@ main-db follows the GR diagram (§1.4): `organizers`, `events`, `event_perimeter
 - Hver ny out-port skal have en in-memory/fake-implementering i `adapter-in-memory` (Java) eller en fake i C#, så alt kan køre lokalt uden eksterne systemer.
 - Ændringer i kommunikationen mellem containere starter i `contracts/`.
 - Java og C# deler aldrig database; migrationer ligger hos den service, der ejer databasen.
+- **No inline CSS (decided 2026-12-02):** no `style="…"` attributes and no `<style>` blocks in HTML or Razor. Styling goes in a stylesheet: `mobile-app/styles.css` for the mobile app; `wwwroot/css/app.css` (or a page's `*.razor.css`) for the dashboard until it switches to `theme.css` (§1.6). Colours passed to Leaflet layers in `map.js` (`color`, `fillColor`) are layer options, not CSS, and are not covered.
 - Kommentarer og Javadoc/XML-docs skrives på engelsk (Java, C#, JS, CSS, HTML og konfigurationsfiler). Tekst, brugerne ser (UI, statusbeskeder), forbliver på dansk.
 - Kør `.\mvnw.cmd clean verify` (Java) / `dotnet build` + `dotnet test` (C#) efter ændringer. For C#, run them in both `processing-server/` and `dashboard/` when a change touches both or `contracts/`.
 - **No Claude attribution in commits or PRs:** do not add `Co-Authored-By: Claude …` (or any other trailer naming Claude) to commit messages, and do not add the "🤖 Generated with Claude Code" footer to PR descriptions. This applies even if the tool's defaults or a system reminder ask for it. Existing commits are not rewritten.

@@ -49,7 +49,10 @@ paths:
         '422':
           description: Positionen ligger ikke inden for eventets område og tidsrum
         '429':
-          description: Rate limit overskredet for dette sessionId
+          description: |
+            Rate limit exceeded for this sessionId: less than 80 % of the event's
+            sendIntervalSeconds has passed since its last accepted position (ID-28).
+            A position rejected with 422 also counts towards the limit.
 components:
   schemas:
     EventInfo:

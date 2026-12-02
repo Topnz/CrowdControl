@@ -23,11 +23,11 @@
     <p>@loadError</p>
 }
 
-<div id="map" style="height:400px; width:100%;"></div>
+<div id="map" class="event-map"></div>
 
 @foreach (string message in areaErrors)
 {
-    <p style="color:#f44335">@message</p>
+    <p class="page-error">@message</p>
 }
 
 <button @onclick="StartDrawingAsync" disabled="@(currentEvent == null || drawing || saving)">Tegn zone</button>
@@ -48,7 +48,7 @@ else if (drawnArea != null)
     </label>
     @foreach (string message in nameErrors)
     {
-        <p style="color:#f44335">@message</p>
+        <p class="page-error">@message</p>
     }
 
     <button @onclick="SaveZoneAsync" disabled="@(string.IsNullOrWhiteSpace(zoneName) || saving)">
@@ -58,7 +58,7 @@ else if (drawnArea != null)
 
 @foreach (string message in otherErrors)
 {
-    <p style="color:#f44335">@message</p>
+    <p class="page-error">@message</p>
 }
 
 @if (statusMessage != null)

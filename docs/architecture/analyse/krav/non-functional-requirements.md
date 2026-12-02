@@ -23,7 +23,7 @@ Kravene er afledt af arkitekturen (C2, `CLAUDE.md`) og user stories i `docs/arch
 | NFR-F4 | Dashboard og API kræver login. Kun `POST /positions`, event-indstillinger til mobil-appen og statisk indhold er åbne. | Integrationstest: kald uden token giver HTTP 401. | ID-19 |
 | NFR-F5 | Kodeord gemmes kun hashet med en anerkendt algoritme (fx ASP.NET Core `PasswordHasher` / PBKDF2). Det udleverede kodeord ligger ikke i repoet. | Kodegennemgang; seed læser kodeord fra konfiguration. | ID-19, ID-30, ID-31 |
 | NFR-F6 | Kodeord skal være mindst 10 tegn **(forslag)**. | Unit-test af validering ved kodeordsskift. | ID-30, ID-31 |
-| NFR-F7 | Én enhed (session-ID) kan højst sende én position pr. eventets sendeinterval; overskridelser afvises med HTTP 429. | Unit-test af `RateLimiter`. | ID-28, ID-29 |
+| NFR-F7 | Én enhed (session-ID) kan højst få én position igennem pr. 80 % af eventets sendeinterval (fx 8 s ved et interval på 10 s); overskridelser afvises med HTTP 429. De 20 % er tolerance for netværksforsinkelse. En position, der afvises, fordi den ligger uden for eventets område eller tidsrum (HTTP 422), tæller med i grænsen (aftalt 2026-12-02). | Unit-tests: `EventTest`, `InMemoryRateLimiterTest`, `ReceivePositionServiceTest`. | ID-28, ID-29 |
 | NFR-F8 | Interne endpoints mellem servere (`GET /events/active`) og RabbitMQ kræver legitimation, der ikke er committet i repoet. | Konfigurationsgennemgang; `.env` er git-ignoreret. | C2 |
 
 ## U – Usability

@@ -25,6 +25,7 @@ package "ingestion-server (Java)" {
       - endTime : Instant
       - sendInterval : Duration
       + isActiveAt(time : Instant) : boolean
+      + minTimeBetweenPositions() : Duration
       + accepts(position : Position) : boolean
       + zonesContaining(point : GeoPoint) : List<Zone>
     }
@@ -62,7 +63,13 @@ package "ingestion-server (Java)" {
       + publish(filteredPosition : FilteredPosition) : void
     }
     interface RateLimiter {
-      + allow(sessionId : SessionId) : boolean
+      + allow(sessionId : SessionId, minTimeBetween : Duration) : boolean
+    }
+    interface GetEventInfoUseCase {
+      + getEventInfo(eventId : UUID) : Event
+    }
+    class GetEventInfoService {
+      - clock : Clock
     }
     interface SyncActiveEventsUseCase {
       + sync() : int
@@ -73,6 +80,7 @@ package "ingestion-server (Java)" {
     }
     class OutsideActiveEventException
     class RateLimitExceededException
+    class EventNotFoundException
   }
 
   package "adapter-rest-in" as jrest {
@@ -87,6 +95,17 @@ package "ingestion-server (Java)" {
       accuracy : Double
       timestamp : Instant
       + toDomain() : Position
+    }
+    class EventInfoController {
+      + getEventInfo(eventId : UUID) : EventInfoResponse
+    }
+    class EventInfoResponse <<record>> {
+      eventId : UUID
+      name : String
+      startTime : Instant
+      endTime : Instant
+      sendIntervalSeconds : long
+      + {static} from(event : Event) : EventInfoResponse
     }
     class RestExceptionHandler
   }
@@ -138,8 +157,9 @@ package "ingestion-server (Java)" {
       - activeEvents : Map<UUID, Event>
     }
     class InMemoryRateLimiter {
-      - lastAllowed : Map<SessionId, Instant>
-      - minInterval : Duration
+      ~ {static} CLEANUP_INTERVAL : Duration
+      - nextAllowed : Map<SessionId, Instant>
+      - clock : Clock
     }
     class LoggingPositionPublisher
     class EmptyActiveEventSource
@@ -545,6 +565,12 @@ ReceivePositionService ..> OutsideActiveEventException : <<throws>>
 ReceivePositionService ..> RateLimitExceededException : <<throws>>
 PositionController --> ReceivePositionUseCase
 PositionController ..> PositionRequest
+GetEventInfoService ..|> GetEventInfoUseCase
+GetEventInfoService --> ActiveEventRepository
+GetEventInfoService ..> EventNotFoundException : <<throws>>
+EventInfoController --> GetEventInfoUseCase
+EventInfoController ..> EventInfoResponse
+UseCaseConfig ..> GetEventInfoService : <<create>>
 RabbitPositionPublisher ..|> PositionPublisher
 RabbitPositionPublisher ..> PosData
 LoggingPositionPublisher ..|> PositionPublisher
