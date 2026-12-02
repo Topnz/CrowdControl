@@ -46,14 +46,6 @@ public class EventsController(EventService eventService) : ControllerBase
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<EventDto>> EditEvent(Guid id, EditEventRequestDto request, CancellationToken ct)
     {
-        // The body repeats the ID (EditEventRequest.v1.json). The path decides which event is changed,
-        // so a different ID in the body is rejected instead of silently editing another event.
-        if (request.Id != id)
-        {
-            ModelStateDictionary mismatch = new ModelStateDictionary();
-            mismatch.AddModelError("id", "The id in the body must match the event ID in the path");
-            return ValidationProblem(mismatch);
-        }
 
         // The attributes on the DTO are checked by [ApiController] before this method runs.
         // The rules that need the domain (end after start, end in the future, valid points)

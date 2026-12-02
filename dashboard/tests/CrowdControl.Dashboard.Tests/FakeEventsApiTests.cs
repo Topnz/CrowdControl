@@ -154,7 +154,6 @@ public class FakeEventsApiTests
     {
         return new EditEventRequestDto
         {
-            Id = source.EventId,
             Name = name,
             StartTime = source.StartTime,
             EndTime = source.EndTime,

@@ -134,7 +134,6 @@ public class HttpEventsApiTests
     {
         return new EditEventRequestDto
         {
-            Id = EventId,
             Name = "Roskilde 2",
             StartTime = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero),
             EndTime = new DateTimeOffset(2026, 12, 3, 22, 0, 0, TimeSpan.Zero),

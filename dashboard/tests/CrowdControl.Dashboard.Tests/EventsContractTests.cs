@@ -50,7 +50,6 @@ public class EventsContractTests
     {
         EditEventRequestDto request = new EditEventRequestDto
         {
-            Id = new Guid("0193a5c4-7b2e-7c1a-9f00-000000000001"),
             Name = "Roskilde",
             StartTime = new DateTimeOffset(2026, 12, 1, 11, 0, 0, TimeSpan.FromHours(1)),
             EndTime = new DateTimeOffset(2026, 12, 3, 22, 0, 0, TimeSpan.Zero),

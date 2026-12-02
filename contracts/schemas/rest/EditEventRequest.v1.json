@@ -2,14 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://crowdcontrol.dk/schemas/rest/EditEventRequest.v1.json",
   "title": "EditEventRequest",
-  "description": "A request to the API for editing an event (PUT /events/{eventId}, ID-33). Replaces the event's name, times, send interval and area; the zones are kept.",
+  "description": "A request to the API for editing an event (PUT /events/{eventId}, ID-33). The event is identified by eventId in the path only. Replaces the event's name, times, send interval and area; the zones are kept.",
   "type": "object",
   "properties": {
-    "id": {
-      "type": "string",
-      "format": "uuid",
-      "description": "The event's ID. Must be the same as eventId in the path; a different value gives 400 with the key id."
-    },
     "name": {
       "type": "string",
       "minLength": 1
@@ -32,7 +27,6 @@
     }
   },
   "required": [
-    "id",
     "name",
     "startTime",
     "endTime",

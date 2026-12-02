@@ -63,7 +63,6 @@ public class EventContractTests
         CreateEventRequestDto request = ValidRequest();
         return new EditEventRequestDto
         {
-            Id = Guid.NewGuid(),
             Name = request.Name,
             StartTime = request.StartTime,
             EndTime = request.EndTime,

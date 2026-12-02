@@ -56,7 +56,7 @@
 <input type="text" placeholder="navn på zone" @bind="zoneName"/>
 <input type="text" placeholder="capacitet på zone" @bind="zoneCapacity"/>
 
-<button @onclick="() => AddZoneBtn()"> Add zone </button>
+<button @onclick="() => AddZoneBtn()" disabled="@saving"> Add zone </button>
 
 @code {
     [Parameter]
@@ -90,13 +90,21 @@
 
     private string? statusMessage;
 
+    // What the drawing on the map is for, so Save Event can take an area that is still being edited,
+    // and Add zone never saves the event's area as a zone
+    private enum DrawingMode { None, Area, Zone }
+
+    private DrawingMode drawingMode = DrawingMode.None;
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
             await MapService.InitializeAsync();
             MapService.PolygonCompleted += HandlePolygonCompleted;
+            // The page starts ready to draw a zone
             await StartDrawing();
+            drawingMode = DrawingMode.Zone;
 
             initialized = true;
 
@@ -146,17 +154,9 @@
 
     private async Task DrawZoneBtn()
     {
+        polygon = null;
         await StartDrawing();
-        if(name == null || sendInterval == null || sendInterval < 1 || startTime == null || endTime == null || polygon == null)
-        {
-            Console.WriteLine(name);
-            Console.WriteLine(sendInterval);
-            Console.WriteLine(startTime);
-            Console.WriteLine(endTime);
-            Console.WriteLine(polygon);
-            Console.WriteLine("Cannot create event");
-            return;
-        }
+        drawingMode = DrawingMode.Zone;
     }
 
     private async Task EditZone(Guid zoneId)
@@ -172,19 +172,36 @@
 
         polygon = area.ToList();
         await MapService.ChangePolygonDrawing(polygon);
+        drawingMode = DrawingMode.Area;
     }
 
     private async Task SaveAreabtn()
     {
-        await FinishDrawing();
+        await TakeEditedAreaAsync();
+    }
 
-        area = polygon;
+    // Finishes an area edit in progress and keeps the result in area. finishPolygonDrawing waits for
+    // OnPolygonCompleted, so polygon holds the final corners when it returns; with fewer than 3
+    // corners nothing is sent back and the old area is kept.
+    private async Task TakeEditedAreaAsync()
+    {
+        if (drawingMode != DrawingMode.Area)
+            return;
+
+        await FinishDrawing();
+        if (polygon != null && polygon.Count >= 3)
+        {
+            area = polygon;
+        }
+        polygon = null;
+        drawingMode = DrawingMode.None;
     }
 
     private async Task ClearBtn()
     {
-        Console.WriteLine("Test2");
         await CancelDrawing();
+        polygon = null;
+        drawingMode = DrawingMode.None;
     }
 
     private async Task SaveEventBtn()
@@ -201,6 +218,9 @@
 
         try
         {
+            // A changed area is saved even if Save Area was not pressed first
+            await TakeEditedAreaAsync();
+
             if (currentEvent == null || string.IsNullOrWhiteSpace(name) || startTime == null || endTime == null || sendInterval == null || area == null)
             {
                 errorMessages = ["Udfyld navn, start- og sluttid, sendeinterval og område."];
@@ -209,7 +229,6 @@
 
             EditEventRequestDto newEvent = new EditEventRequestDto()
             {
-                Id = eventId,
                 Name = name,
                 StartTime = startTime.Value,
                 EndTime = endTime.Value,
@@ -261,16 +280,98 @@
         };
     }
 
+    // Saves the drawn zone in the Api right away (POST /events/{eventId}/zones, ID-25), like
+    // EventZones.razor. Capacity is not sent yet: CreateZoneRequest has no capacity until ID-27.
     private async Task AddZoneBtn()
     {
+        errorMessages = [];
+        statusMessage = null;
+
         // Zones is null when the event could not be loaded
-        if (Zones == null)
+        if (Zones == null || currentEvent == null)
             return;
 
-        Zones.Add(new ZoneDto{ZoneId=Guid.NewGuid(),Name=zoneName,Area=polygon});
-        await FinishDrawing();
+        if (drawingMode != DrawingMode.Zone)
+        {
+            errorMessages = ["Tryk på \"Draw zone\" og tegn zonen på kortet først. Er du ved at ændre området, så gem det først."];
+            return;
+        }
+
         polygon = null;
+        await FinishDrawing();
+        List<GeoPointDto>? zoneArea = polygon;
+
+        if (zoneArea == null || zoneArea.Count < 3)
+        {
+            // finishPolygonDrawing does nothing with fewer than 3 corners, so the drawing goes on
+            errorMessages = ["Tegn zonen med mindst 3 hjørner."];
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(zoneName))
+        {
+            errorMessages = ["Giv zonen et navn."];
+            await RestartZoneDrawingAsync();
+            return;
+        }
+
+        saving = true;
+        try
+        {
+            ZoneDto createdZone = await EventsApi.CreateZoneAsync(eventId, new CreateZoneRequestDto { Name = zoneName, Area = zoneArea });
+
+            // The returned zone is the server's version, so the event is not fetched again
+            currentEvent.Zones.Add(createdZone);
+            statusMessage = $"Zonen \"{createdZone.Name}\" er oprettet.";
+            zoneName = null;
+            zoneCapacity = null;
+            await CancelDrawing();
+            polygon = null;
+            drawingMode = DrawingMode.None;
+            await MapService.ShowEventAsync(currentEvent);
+        }
+        catch (ApiValidationException exception)
+        {
+            errorMessages = exception.Errors
+                .SelectMany(error => TranslateZoneError(error.Key, error.Value))
+                .Distinct()
+                .ToList();
+            await RestartZoneDrawingAsync();
+        }
+        catch (EventNotFoundException)
+        {
+            Navigation.NavigateTo("/events/not-found");
+        }
+        catch (HttpRequestException)
+        {
+            errorMessages = ["Zonen kunne ikke gemmes. Kører Api'et?"];
+            await RestartZoneDrawingAsync();
+        }
+        finally
+        {
+            saving = false;
+        }
     }
+
+    // After an error the zone can be drawn again; the name is kept
+    private async Task RestartZoneDrawingAsync()
+    {
+        polygon = null;
+        await StartDrawing();
+        drawingMode = DrawingMode.Zone;
+    }
+
+    // Danish text for the keys of POST /events/{eventId}/zones, as on EventZones.razor
+    private static IEnumerable<string> TranslateZoneError(string key, string[] apiMessages)
+    {
+        string field = key.Split('.', '[')[0];
+        return field switch
+        {
+            "name" => ["Navnet mangler, eller der findes allerede en zone med det navn."],
+            "area" or "points" => ["Zonen skal ligge inden for eventets område, og dens kanter må ikke krydse hinanden. Tegn den igen."],
+            _ => apiMessages
+        };
+    }
+
     private async Task StartDrawing()
     {
         await MapService.StartPolygonDrawingAsync();
