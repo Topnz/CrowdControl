@@ -1,8 +1,10 @@
-@page "/edit-event/{eventId:Guid}"
+@page "/edit-event/{eventId:guid}"
 
 @using CrowdControl.Dashboard.Adapters
 @using CrowdControl.Dashboard.Core.Contracts;
 @using CrowdControl.Dashboard.Core.Ports
+
+@inject IEventsApi EventsApi
 @inject IJSRuntime JS
 @inject IEventFeed EventFeed
 @inject CrowdControl.Dashboard.Services.MapService MapService
@@ -19,6 +21,10 @@
 
 <div id="map" style="height:400px; width:100%;"></div>
 
+<button @onclick="() => EditAreabtn()" > Change Area </button>
+
+<button @onclick="() => SaveAreabtn()" > Save Area </button>
+
 <button @onclick="() => DrawZoneBtn()"> Draw zone</button>
 
 <button @onclick="() => ClearBtn()"> Clear </button>
@@ -27,9 +33,13 @@
 
 <button @onclick="() => RemoveLastPointbtn()"> Remove Last Point </button>
 
-@foreach(ZoneDto zone in Zones)
+@if (Zones!=null)
 {
-    <div> @zone.Name </div>
+    @foreach(ZoneDto zone in Zones)
+    {
+        <div> @zone.Name </div>
+        <button @onclick="() => EditZone(zone.ZoneId)" > edit zone </button>
+    }   
 }
 
 <input type="text" placeholder="navn på zone" @bind="zoneName"/>
@@ -41,7 +51,7 @@
     [Parameter]
     public Guid eventId { get; set;}
 
-    private EventDto? eventa;
+    private EventDto? currentEvent;
 
     private string? zoneName;
 
@@ -73,19 +83,23 @@
 
             initialized = true;
 
-            eventa = await EventFeed.GetEvent(eventId);
+            currentEvent = await EventsApi.GetEventAsync(eventId);
             setEventData();
+
+            await MapService.ShowEventAsync(currentEvent);
+
+            StateHasChanged();
         }
     }
 
     private void setEventData()
     {
-        name = eventa.Name;
-        startTime = eventa.StartTime;
-        endTime = eventa.EndTime;
-        sendInterval = eventa.SendIntervalSeconds;
-        polygon = eventa.Area;
-        Zones = eventa.Zones;
+        name = currentEvent.Name;
+        startTime = currentEvent.StartTime;
+        endTime = currentEvent.EndTime;
+        sendInterval = currentEvent.SendIntervalSeconds;
+        area = currentEvent.Area;
+        Zones = currentEvent.Zones;
     }
 
     public async ValueTask DisposeAsync()
@@ -99,7 +113,7 @@
 
     private async Task DrawZoneBtn()
     {
-        await FinishDrawing();
+        await StartDrawing();
         if(name == null || sendInterval == null || sendInterval < 1 || startTime == null || endTime == null || polygon == null)
         {
             Console.WriteLine(name);
@@ -112,8 +126,36 @@
         }
     }
 
+    private async Task EditZone(Guid zoneId)
+    {
+        //Method for later
+    }
+
+    private async Task EditAreabtn()
+    {
+        foreach(GeoPointDto geoPoint in area)
+        {
+            Console.WriteLine(geoPoint.Latitude);
+            Console.WriteLine(geoPoint.Longitude);
+        }
+        
+        if (area == null)
+            return;
+
+        polygon = area.ToList();
+        await MapService.ChangePolygonDrawing(polygon);
+    }
+
+    private async Task SaveAreabtn()
+    {
+        await FinishDrawing();
+
+        area = polygon;
+    }
+
     private async Task ClearBtn()
     {
+        Console.WriteLine("Test2");
         await CancelDrawing();
     }
 
@@ -129,14 +171,21 @@
             Area=area
         };
 
+        foreach(GeoPointDto geoPoint in area)
+        {
+            Console.WriteLine(geoPoint.Latitude);
+            Console.WriteLine(geoPoint.Longitude);
+        }
+
         EventFeed.EditEvent(newEvent,new CancellationToken());
 
-        Navigation.NavigateTo("/");
+        //Navigation.NavigateTo("/");
     }
 
     private async Task AddZoneBtn()
     {
         Zones.Add(new ZoneDto{ZoneId=Guid.NewGuid(),Name=zoneName,Area=polygon});
+        await FinishDrawing();
         polygon = null;
     }
     private async Task StartDrawing()
@@ -157,7 +206,6 @@
     private void HandlePolygonCompleted(List<GeoPointDto> polygon)
     {
         this.polygon = polygon;
-
         InvokeAsync(StateHasChanged);
     }
 
