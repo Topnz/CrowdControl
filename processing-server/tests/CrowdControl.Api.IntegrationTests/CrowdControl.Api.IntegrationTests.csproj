@@ -27,6 +27,8 @@
     <None Include="..\..\..\contracts\schemas\rest\CreateEventRequest.v1.json" Link="contracts\CreateEventRequest.v1.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- POST /events/{eventId}/zones (ID-25, see EventContractTests) -->
     <None Include="..\..\..\contracts\schemas\rest\CreateZoneRequest.v1.json" Link="contracts\CreateZoneRequest.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\contracts\schemas\rabbitMQ\EventCreated.v1.json" Link="contracts\EventCreated.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\contracts\schemas\rabbitMQ\EventUpdated.v1.json" Link="contracts\EventUpdated.v1.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\contracts\schemas\shared\common.v1.json" Link="contracts\common.v1.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

@@ -1,5 +1,6 @@
 package dk.crowdcontrol.ingestion.config;
 
+import dk.crowdcontrol.ingestion.application.port.in.ApplyEventChangeUseCase;
 import dk.crowdcontrol.ingestion.application.port.in.DeleteEndedEventsUseCase;
 import dk.crowdcontrol.ingestion.application.port.in.ReceivePositionUseCase;
 import dk.crowdcontrol.ingestion.application.port.in.SyncActiveEventsUseCase;
@@ -7,6 +8,7 @@ import dk.crowdcontrol.ingestion.application.port.out.ActiveEventRepository;
 import dk.crowdcontrol.ingestion.application.port.out.ActiveEventSource;
 import dk.crowdcontrol.ingestion.application.port.out.PositionPublisher;
 import dk.crowdcontrol.ingestion.application.port.out.RateLimiter;
+import dk.crowdcontrol.ingestion.application.service.ApplyEventChangeService;
 import dk.crowdcontrol.ingestion.application.service.DeleteEndedEventsService;
 import dk.crowdcontrol.ingestion.application.service.ReceivePositionService;
 import dk.crowdcontrol.ingestion.application.service.SyncActiveEventsService;
@@ -57,5 +59,15 @@ class UseCaseConfig
   DeleteEndedEventsUseCase deleteEndedEventsUseCase(ActiveEventRepository activeEventRepository)
   {
     return new DeleteEndedEventsService(activeEventRepository, Clock.systemUTC());
+  }
+
+  /**
+   * @param activeEventRepository JdbcActiveEventRepository, or InMemoryActiveEventRepository with the "offline" profile
+   * @return the use case called by EventChangeListener for each event change from processing-server (ID-23)
+   */
+  @Bean
+  ApplyEventChangeUseCase applyEventChangeUseCase(ActiveEventRepository activeEventRepository)
+  {
+    return new ApplyEventChangeService(activeEventRepository);
   }
 }
