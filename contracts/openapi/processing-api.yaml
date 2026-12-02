@@ -65,6 +65,32 @@ paths:
                 $ref: '../schemas/shared/common.v1.json#/$defs/Event'
         '404':
           $ref: '#/components/responses/EventNotFound'
+    put:
+      summary: Edit an event (ID-33)
+      description: Replaces the event's name, times, send interval and area. The zones are kept. After the change is saved, EventUpdated is published on the event-changes exchange (ID-23).
+      operationId: editEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/rest/EditEventRequest.v1.json'
+      responses:
+        '200':
+          description: The event as stored, with its zones
+          content:
+            application/json:
+              schema:
+                $ref: '../schemas/shared/common.v1.json#/$defs/Event'
+        '400':
+          description: "Name empty, endTime not after startTime, endTime not in the future, sendIntervalSeconds below 1, fewer than 3 points, edges of the area crossing each other, the new area leaving a zone outside, or another event already has the same name and start time."
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                description: ProblemDetails
+        '404':
+          $ref: '#/components/responses/EventNotFound'
   /events/{eventId}/zones:
     parameters:
       - $ref: '#/components/parameters/EventId'

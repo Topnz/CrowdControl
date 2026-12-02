@@ -6,9 +6,9 @@ using Json.Schema;
 namespace CrowdControl.Api.IntegrationTests;
 
 /// <summary>
-/// Checks the DTOs of POST /events (ID-13) and POST /events/{eventId}/zones (ID-25) against
-/// contracts/: the request bodies against schemas/rest/CreateEventRequest.v1.json and
-/// CreateZoneRequest.v1.json, and the responses against Event and Zone in
+/// Checks the DTOs of POST /events (ID-13), PUT /events/{eventId} (ID-33) and POST /events/{eventId}/zones (ID-25) against
+/// contracts/: the request bodies against schemas/rest/CreateEventRequest.v1.json,
+/// EditEventRequest.v1.json and CreateZoneRequest.v1.json, and the responses against Event and Zone in
 /// schemas/shared/common.v1.json. Fails if a property is renamed or changes type in the DTOs
 /// without the contract being updated (or the other way round).
 /// </summary>
@@ -23,6 +23,7 @@ public class EventContractTests
     private static readonly JsonSchema EventSchema;
     private static readonly JsonSchema ZoneRequestSchema;
     private static readonly JsonSchema ZoneSchema;
+    private static readonly JsonSchema EditRequestSchema;
 
     static EventContractTests()
     {
@@ -36,6 +37,39 @@ public class EventContractTests
         // POST /events/{eventId}/zones (ID-25): the request and the 201 response (Zone)
         ZoneRequestSchema = JsonSchema.FromText(File.ReadAllText(Path.Combine(ContractsFolder, "CreateZoneRequest.v1.json")));
         ZoneSchema = ContractSchemas.Common("Zone");
+
+        // PUT /events/{eventId} (ID-33): the request; the 200 response is Event
+        EditRequestSchema = JsonSchema.FromText(File.ReadAllText(Path.Combine(ContractsFolder, "EditEventRequest.v1.json")));
+    }
+
+    [Fact]
+    public void EditEventRequest_MatchesContract()
+    {
+        AssertValid(EditRequestSchema, ValidEditRequest(), "EditEventRequest.v1.json");
+    }
+
+    // Guards against a schema that accepts anything, e.g. a $ref that resolves to nothing
+    [Fact]
+    public void EditEventRequestWithTwoPoints_IsRejectedByContract()
+    {
+        EditEventRequestDto request = ValidEditRequest();
+        request.Area.RemoveAt(2);
+
+        Assert.False(Evaluate(EditRequestSchema, request).IsValid, "The contract should require at least 3 points in area");
+    }
+
+    private static EditEventRequestDto ValidEditRequest()
+    {
+        CreateEventRequestDto request = ValidRequest();
+        return new EditEventRequestDto
+        {
+            Id = Guid.NewGuid(),
+            Name = request.Name,
+            StartTime = request.StartTime,
+            EndTime = request.EndTime,
+            SendIntervalSeconds = request.SendIntervalSeconds,
+            Area = request.Area
+        };
     }
 
     [Fact]

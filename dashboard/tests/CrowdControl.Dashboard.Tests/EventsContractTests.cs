@@ -6,7 +6,8 @@ namespace CrowdControl.Dashboard.Tests;
 
 /// <summary>
 /// Checks the dashboard's copy of the event and zone DTOs (ID-25) against contracts/:
-/// CreateZoneRequestDto against schemas/rest/CreateZoneRequest.v1.json, and EventDto/ZoneDto
+/// CreateZoneRequestDto against schemas/rest/CreateZoneRequest.v1.json, EditEventRequestDto (ID-33)
+/// against schemas/rest/EditEventRequest.v1.json, and EventDto/ZoneDto
 /// against Event and Zone in schemas/shared/common.v1.json. processing-server has the same tests
 /// for its own DTOs, so both sides are tested against the same contract.
 /// </summary>
@@ -20,6 +21,7 @@ public class EventsContractTests
     private static readonly JsonSchema ZoneRequestSchema;
     private static readonly JsonSchema EventSchema;
     private static readonly JsonSchema ZoneSchema;
+    private static readonly JsonSchema EditRequestSchema;
 
     // An event with one zone, as GET /events/{eventId} returns it
     private const string EventFromApi =
@@ -39,6 +41,24 @@ public class EventsContractTests
         ZoneRequestSchema = JsonSchema.FromText(File.ReadAllText(Path.Combine(ContractsFolder, "CreateZoneRequest.v1.json")));
         EventSchema = JsonSchema.FromText("""{ "$ref": "https://crowdcontrol.dk/schemas/shared/common.v1.json#/$defs/Event" }""");
         ZoneSchema = JsonSchema.FromText("""{ "$ref": "https://crowdcontrol.dk/schemas/shared/common.v1.json#/$defs/Zone" }""");
+        EditRequestSchema = JsonSchema.FromText(File.ReadAllText(Path.Combine(ContractsFolder, "EditEventRequest.v1.json")));
+    }
+
+    // PUT /events/{eventId} (ID-33), as EditEvent.razor sends it through IEventsApi.EditEventAsync
+    [Fact]
+    public void EditEventRequest_MatchesContract()
+    {
+        EditEventRequestDto request = new EditEventRequestDto
+        {
+            Id = new Guid("0193a5c4-7b2e-7c1a-9f00-000000000001"),
+            Name = "Roskilde",
+            StartTime = new DateTimeOffset(2026, 12, 1, 11, 0, 0, TimeSpan.FromHours(1)),
+            EndTime = new DateTimeOffset(2026, 12, 3, 22, 0, 0, TimeSpan.Zero),
+            SendIntervalSeconds = 10,
+            Area = ValidZoneRequest().Area
+        };
+
+        AssertValid(EditRequestSchema, JsonSerializer.SerializeToElement(request, WebJson), "EditEventRequest.v1.json");
     }
 
     [Fact]
