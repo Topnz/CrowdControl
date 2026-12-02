@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://crowdcontrol.dk/schemas/rest/EditEventRequest.v1.json",
+  "title": "EditEventRequest",
+  "description": "A request to the API for editing an event (PUT /events/{eventId}, ID-33). The event is identified by eventId in the path only. Replaces the event's name, times, send interval and area; the zones are kept.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "startTime": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "endTime": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sendIntervalSeconds": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "How often the mobile app sends positions"
+    },
+    "area": {
+      "$ref": "../shared/common.v1.json#/$defs/Polygon"
+    }
+  },
+  "required": [
+    "name",
+    "startTime",
+    "endTime",
+    "sendIntervalSeconds",
+    "area"
+  ],
+  "additionalProperties": false
+}
