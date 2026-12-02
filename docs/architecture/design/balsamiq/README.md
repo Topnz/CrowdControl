@@ -4,8 +4,8 @@
 
 - Source: Balsamiq Cloud, space and project **SEP3**, board "New board 1" (<https://balsamiq.cloud/svx64zp/p4fmaj5/rA310>). The board is the source of truth; export `board.png` again when it changes.
 - The space also has a project **"CrowdControl – Dashboard"** with 12 separate boards (Home, Active Event, Create / Edit Event, Settings, History, Login + First Login, Dialogs & Notifications). Ask the team before relying on it; the SEP3 board is the agreed mockup.
-- **Visual style:** the mockup is a wireframe, so it does not decide colours or typography. `material-dashboard.png` (a screenshot of Creative Tim's free "Material Dashboard", MIT; source: <https://github.com/creativetimofficial/material-dashboard-free>, demo: <https://demos.creative-tim.com/material-dashboard-free/pages/dashboard.html>) shows the look the team wants: clean and minimal. It is implemented in `dashboard/src/CrowdControl.Dashboard/wwwroot/css/theme.css`, which is not linked yet; see CLAUDE.md §1.5.
-- The UI text in the mockup is English. User-facing text in the apps is Danish by default (CLAUDE.md §10), so agree on the language before copying labels.
+- **Visual style:** the mockup is a wireframe, so it does not decide colours or typography. `material-dashboard.png` (a screenshot of Creative Tim's free "Material Dashboard", MIT; source: <https://github.com/creativetimofficial/material-dashboard-free>, demo: <https://demos.creative-tim.com/material-dashboard-free/pages/dashboard.html>) shows the look the team wants: clean and minimal. It is implemented in `dashboard/src/CrowdControl.Dashboard/wwwroot/css/theme.css`, on top of Material Dashboard's own CSS; see CLAUDE.md §1.6.
+- The UI text in the mockup is English, and so is the dashboard's (team decision, 2026-12-02, CLAUDE.md §10): copy the labels as they are.
 
 ## Screens
 

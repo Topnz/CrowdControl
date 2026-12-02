@@ -1,16 +1,11 @@
-﻿@inherits LayoutComponentBase
-<div class="page">
-    <div class="sidebar">
+@inherits LayoutComponentBase
+@* The frame of every page (Balsamiq "Templates"): the floating sidebar and the main area (CLAUDE.md §1.5, §1.6). *@
+<div class="cc-app cc-layout">
+    <aside class="cc-sidebar">
         <NavMenu />
-    </div>
+    </aside>
 
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
-        </div>
-
-        <article class="content px-4">
-            @Body
-        </article>
+    <main class="cc-main">
+        @Body
     </main>
 </div>

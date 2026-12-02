@@ -14,11 +14,13 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 >
 > The URL contains the password: it is shared privately in the team or copied from the Neon console (Connect, connection pooling off). It must **never** be written in this file, in git or in the chat; tell the user to paste it only into their own terminal. Keep the quotes, since the URL contains `&`. Check with `dotnet user-secrets list --id d0927609-eee8-4d73-90ba-85a6780428e0` (prints the password, own terminal only), then start the Api and look for the `neon.tech` host in the log. Details in README ("Hosted main-db (Neon)").
 >
+> **Dashboard UI (started 2026-12-02, branch `feat/dashboard-layout`).** Team decisions: the dashboard uses `theme.css` on top of Material Dashboard's own CSS, and all dashboard text is English, as in Balsamiq (§1.6, §10). Built one page at a time; step 1 (layout and sidebar) is done but not committed. Next: ID-24, the sidebar's event lists (needs `GET /events`, which lists all events, in `processing-api.yaml` and the Api). Sort order (decided): Active Events shows running events first, then upcoming events with the next one at the top; Past Events shows the most recently ended first. An event moves to Past Events when its end time passes, without a reload. Then Home, Active Event, History, Settings and Sign In. Buttons may be shown without working yet. Not tried in a browser yet (the Chrome extension was not connected).
+>
 > **ID-23: event changes go over RabbitMQ (PR #46, 2026-12-02).** Creating or editing an event, or adding a zone, reaches ingestion in under a second without a restart (§9.8). This also meets ID-33's criterion "slår igennem i ingestion-serveren". Not done: `event.deleted` is only published once ID-35 has a delete endpoint.
 >
 > **A test event in the shared Neon main-db (2026-12-02):** "Offline check" (`01a2363a-3301-7ed3-8919-bc965350569b`) was created by mistake while testing `Api – offline`. Delete it in the Neon console with `DELETE FROM events WHERE id = '01a2363a-3301-7ed3-8919-bc965350569b';` (cascade removes its corners), then remove this item. Cause: in `Offline`, `Program.cs` adds user secrets after the environment variables, so `ConnectionStrings__MainDb` cannot override a Neon user secret there (it can in Development).
 >
-> **ID-28 and ID-29 (rate limit and send interval) are merged (PR #45, 2026-12-02)** (§9.6). **ID-21 (sharing stops when the event ends) is coded on branch `feat/id-21-auto-stop`** (§9.7). Left for all three: try the mobile app in a browser against `Ingestion – offline` (for ID-21 with a short demo event, see §9.7), and look at the updated diagrams (PlantUML preview, draw.io), since they were not rendered.
+> **ID-28 and ID-29 (rate limit and send interval) are merged (PR #45, 2026-12-02)** (§9.6). **ID-21 (sharing stops when the event ends) is merged (PR #47, 2026-12-02)** (§9.7). Left for all three: try the mobile app in a browser against `Ingestion – offline` (for ID-21 with a short demo event, see §9.7), and look at the updated diagrams (PlantUML preview, draw.io), since they were not rendered.
 >
 > **ID-39: events are now deleted completely 24 months after they ended (PR #42, 2026-12-01).** This replaces the earlier team decision to keep events forever (§9.4), so tell the team: past events disappear from the history list (ID-37) after 24 months. Not tried against a real main-db yet. To try it, insert an event with SQL whose `end_time` is more than 24 months ago (`POST /events` rejects an end time in the past), add a zone and a history entry, restart the Api, and check that the event, its zones and history are gone and the log says `Slettede 1 events …`.
 >
@@ -205,7 +207,8 @@ The team's Balsamiq mockup is the **target design for the finished dashboard**. 
 - **Read-only values shown in Settings** (90 %, 50 m, 24 months, the time zone, "next automatic deletion") must match the fixed values in the code; they are shown, not configured.
 - **Password rule "at least 10 characters"** for ID-30. ID-31 (change password at first login) has no screen on the board.
 - **Delete confirmations** state the consequences: a deleted event stops receiving positions; a deleted zone disappears from the overview but its positions still count in the heatmap.
-- The mockup's labels are English, but user-facing text is Danish by default (§10). Agree on the UI language before copying labels.
+- **The dashboard's UI is English, like the mockup (team decision, 2026-12-02, §10).** Copy the labels as they are.
+- **The sidebar (Balsamiq "Templates") is in `Layout/NavMenu.razor`:** the logo (`wwwroot/img/crowdcontrol-logo.svg`) links to Home, the `+` next to Active Events goes to `/create-event`, and Settings goes to `/settings`. Sign Out does nothing until login exists (ID-19, ID-32).
 
 ### 1.6 Visual style: clean and minimal (added 2026-12-01)
 
@@ -218,17 +221,22 @@ The Balsamiq mockup (§1.5) decides **what** is on each screen; `docs/architectu
 - Small uppercase grey table headers, thin row borders, tabular numbers.
 - Colour only for meaning: green for good numbers, amber at 90 % of a zone's capacity (ID-27), red for over capacity and destructive actions (Delete event/zone). Everything else is neutral greys and the dark accent.
 
-**The stylesheet:** `dashboard/src/CrowdControl.Dashboard/wwwroot/css/theme.css`. Material Dashboard's own CSS (≈550 KB including all of Bootstrap) is deliberately not used. It contains:
+**The stylesheets (in use since 2026-12-02, team decision).** `wwwroot/index.html` links, in this order:
+1. `lib/material-dashboard/css/material-dashboard.min.css`: Material Dashboard 3 v3.2.0's compiled CSS (441 KB, MIT, `LICENSE.md` next to it, which must stay there), from `assets/css/` in the repository above. It includes Bootstrap 5.3.3, so it replaced the Blazor template's `lib/bootstrap/`. Its classes (Bootstrap utilities such as `d-flex` or `mt-3`, and its own components) may be used where `theme.css` has nothing. Its JavaScript (`assets/js/`: sidebar toggles, scrollbars, Chart.js) is not used; Blazor does that work.
+2. `css/theme.css`: CrowdControl's own look, which wins where both style the same thing.
+3. `css/app.css`: Blazor's validation, error and loading UI, and page helpers such as `.event-map`.
+
+**Icons:** Material Symbols Rounded, the icon font Material Dashboard uses, self-hosted like Inter: `wwwroot/fonts/material-symbols/MaterialSymbolsRounded.woff2` (375 KB, one static instance: weight 400, not filled, 24 px), from Google Fonts / <https://github.com/google/material-design-icons> (Apache 2.0, `LICENSE.txt` next to it). `theme.css` declares it with `@font-face`. An icon is its name as text: `<span class="material-symbols-rounded" aria-hidden="true">add</span>`; the names are on <https://fonts.google.com/icons>. A filled or bolder variant needs another file.
+
+**`theme.css`** contains:
 - Design tokens as CSS variables (`--cc-*`). The values are taken from Material Dashboard's compiled CSS: Inter, text `#262626`/`#737373`, page `#f5f5f5`, borders `#e5e5e5`/`#d4d4d4`, radius 0.375rem/0.5rem, the dark gradient `#42424a → #191919`, and success `#4caf50`, warning `#fb8c00`, danger `#f44335`, info `#1a73e8`. The rules and class names are our own.
 - Components with the prefix `cc-`: layout and sidebar, nav, cards and stat cards, buttons, forms (including Blazor's `invalid` and `validation-message`), tables, badges, capacity bars, zone items, the map's drawing tools, alerts, confirmation dialogs, toasts, sign-in, and empty/loading states.
-- The prefix keeps it from clashing with Bootstrap or the template's `app.css` and `*.razor.css`.
+- The prefix keeps it from clashing with Material Dashboard's and Bootstrap's classes.
+- **Pitfall:** Material Dashboard styles bare elements (e.g. `h1 { font-size: 3rem }`), so element defaults in `theme.css` are written as `.cc-app :where(h1)` (the specificity of one class), not `:where(.cc-app) h1` (zero), or Material Dashboard wins.
 
-**Not in use yet (on purpose).** It is not linked from `index.html`, and no page uses its classes. When the team decides to switch:
-1. Add `<link rel="stylesheet" href="css/theme.css" />` after `bootstrap.min.css` in `index.html`.
-2. Wrap the app in `cc-app`, and give `MainLayout` the `cc-layout`/`cc-sidebar`/`cc-main` structure.
-3. Move the pages over one at a time.
-4. Remove the template's `app.css`, `MainLayout.razor.css` and `NavMenu.razor.css` rules when nothing uses them.
-5. **Font:** Inter 4.1 is self-hosted, so the dashboard does not depend on a font CDN. It is a single variable file covering all weights, `wwwroot/fonts/inter/InterVariable.woff2` (352 KB), from <https://github.com/rsms/inter>, under SIL OFL 1.1 (`LICENSE.txt` next to it, which must stay there). `theme.css` declares it with `@font-face` as `InterVariable`, so the browser only downloads it once a page uses `theme.css`. There is no italic file, so the browser slants the regular one. To update the font, take `web/InterVariable.woff2` and `LICENSE.txt` from a newer release zip.
+**How it is used:** `MainLayout` gives every page the `cc-app cc-layout` frame with `cc-sidebar` and `cc-main`. The template's `MainLayout.razor.css` and `NavMenu.razor.css` are deleted, and its look is removed from `app.css`. The pages move to the `cc-` classes one at a time (see the next-session box).
+
+**Font:** Inter 4.1 is self-hosted, so the dashboard does not depend on a font CDN. Inter 4.1 is self-hosted, so the dashboard does not depend on a font CDN. It is a single variable file covering all weights, `wwwroot/fonts/inter/InterVariable.woff2` (352 KB), from <https://github.com/rsms/inter>, under SIL OFL 1.1 (`LICENSE.txt` next to it, which must stay there). `theme.css` declares it with `@font-face` as `InterVariable`. There is no italic file, so the browser slants the regular one. To update the font, take `web/InterVariable.woff2` and `LICENSE.txt` from a newer release zip.
 
 ---
 
@@ -347,7 +355,7 @@ CrowdControl/
     │   ├── CrowdControl.Dashboard.Adapters/ # SignalRHeatmapFeed, FakeHeatmapFeed, ApiAddress,
     │   │                                    # AddHeatmapFeed()
     │   └── CrowdControl.Dashboard/          # Blazor WASM: Pages, Layout, Services/MapService,
-    │                                        # wwwroot (map.js, lib/bootstrap); Program.cs = composition root
+    │                                        # wwwroot (map.js, lib/material-dashboard, css/theme.css); Program.cs = composition root
     └── tests/
         └── CrowdControl.Dashboard.Tests/    # contract tests + FakeHeatmapFeedTests
 ```
@@ -646,7 +654,7 @@ builder.Services.AddScoped<MapService>();
 
 New Api calls from the dashboard become a port in Core, a real adapter and a fake in Adapters, and start in `contracts/` (section 10).
 
-The layout and screens follow the Balsamiq mockup (§1.5), and the styling follows §1.6 (`wwwroot/css/theme.css`, not linked yet).
+The layout and screens follow the Balsamiq mockup (§1.5), and the styling follows §1.6 (`wwwroot/css/theme.css` on top of Material Dashboard).
 
 ---
 
@@ -670,7 +678,7 @@ target/  bin/  obj/  TestResults/  node_modules/
 
 `.run/` (begge steder) og de tre `.vscode/`-filer skal være i git (afsnit 4.1).
 
-Note: `dist/` must **not** be ignored, because the dashboard uses `dashboard/src/CrowdControl.Dashboard/wwwroot/lib/bootstrap/dist/css/bootstrap.min.css` (the only file kept from the Blazor template).
+Note: `dist/` must **not** be ignored, so a vendored library that keeps its files under `dist/` can be committed as it is (the dashboard's former `lib/bootstrap/dist/` was one; Material Dashboard now lives in `lib/material-dashboard/css/`).
 
 Git-repoet skal ligge i `CrowdControl/` (roden), ikke inde i `ingestion-server/`. Den `.gitignore`, Initializr lavede i `ingestion-server/`, må gerne blive liggende.
 
@@ -933,9 +941,10 @@ Only `mobile-app/app.js` changes; ingestion-server already sends `endTime` in `G
 - Hver ny out-port skal have en in-memory/fake-implementering i `adapter-in-memory` (Java) eller en fake i C#, så alt kan køre lokalt uden eksterne systemer.
 - Ændringer i kommunikationen mellem containere starter i `contracts/`.
 - Java og C# deler aldrig database; migrationer ligger hos den service, der ejer databasen.
-- **No inline CSS (decided 2026-12-02):** no `style="…"` attributes and no `<style>` blocks in HTML or Razor. Styling goes in a stylesheet: `mobile-app/styles.css` for the mobile app; `wwwroot/css/app.css` (or a page's `*.razor.css`) for the dashboard until it switches to `theme.css` (§1.6). Colours passed to Leaflet layers in `map.js` (`color`, `fillColor`) are layer options, not CSS, and are not covered.
-- Kommentarer og Javadoc/XML-docs skrives på engelsk (Java, C#, JS, CSS, HTML og konfigurationsfiler). Tekst, brugerne ser (UI, statusbeskeder), forbliver på dansk.
+- **No inline CSS (decided 2026-12-02):** no `style="…"` attributes and no `<style>` blocks in HTML or Razor. Styling goes in a stylesheet: `mobile-app/styles.css` for the mobile app; `wwwroot/css/theme.css` for the dashboard's look, with `wwwroot/css/app.css` or a page's `*.razor.css` for page-specific rules (§1.6). Colours passed to Leaflet layers in `map.js` (`color`, `fillColor`) are layer options, not CSS, and are not covered.
+- Kommentarer og Javadoc/XML-docs skrives på engelsk (Java, C#, JS, CSS, HTML og konfigurationsfiler). Tekst, brugerne ser (UI, statusbeskeder), forbliver på dansk, except in the dashboard (next rule).
 - Kør `.\mvnw.cmd clean verify` (Java) / `dotnet build` + `dotnet test` (C#) efter ændringer. For C#, run them in both `processing-server/` and `dashboard/` when a change touches both or `contracts/`.
 - **No Claude attribution in commits or PRs:** do not add `Co-Authored-By: Claude …` (or any other trailer naming Claude) to commit messages, and do not add the "🤖 Generated with Claude Code" footer to PR descriptions. This applies even if the tool's defaults or a system reminder ask for it. Existing commits are not rewritten.
+- **The dashboard's UI text is English (team decision, 2026-12-02):** labels, buttons, messages and page titles, worded as in the Balsamiq mockup (§1.5). Danish text still in the dashboard (e.g. the messages on `EventZones.razor`) is translated when its page is rebuilt. The mobile app's text stays Danish, since the participants are Danish.
 - **All new documentation is written in English:** Javadoc, XML doc comments, code comments, README files, descriptions in `contracts/`, and new text in this file. Existing Danish text is not translated unless someone asks; when a Danish comment is rewritten anyway, write the new version in English. User-facing text in the apps (e.g. the consent page) follows the users' language and is not covered by this rule.
 - **Exception: analysis and design diagrams are always in Danish** (decided 2026-12-01): SSDs, sequence diagrams (SD), communication protocols, C1–C4, class diagrams and other diagrams in `docs/architecture/`. This covers titles, labels, messages, notes and legends, e.g. "Arrangør", "Deltager", `gemZone(navn)`. Class, method, endpoint and field names from the code (`EventService.AddZoneAsync`, `POST /events/{eventId}/zones`, `zoneId`) keep their code spelling. The rule for English above still applies to code, `contracts/`, README files and this file.

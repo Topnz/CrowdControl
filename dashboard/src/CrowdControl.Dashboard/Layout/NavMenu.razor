@@ -1,29 +1,64 @@
-﻿<div class="top-row ps-3 navbar navbar-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="">CrowdControl.Dashboard</a>
-        <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-    </div>
+@* The sidebar from the Balsamiq mockup: the logo (links to Home), DASHBOARD with Active Events,
+   HISTORY with Past Events, and PROFILE. The event lists are filled in by ID-24. *@
+<div class="cc-sidebar__brand">
+    <a class="cc-sidebar__logo" href="" aria-label="CrowdControl, go to Home">
+        <img class="cc-sidebar__logo-img" src="img/crowdcontrol-logo.svg" alt="CrowdControl" />
+    </a>
+    <span class="cc-sidebar__version">version 1.0.0</span>
 </div>
 
-<div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
-    <nav class="nav flex-column">
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
-            </NavLink>
-        </div>
-    </nav>
-</div>
+<div class="cc-sidebar__section"><span class="cc-eyebrow">Dashboard</span></div>
+<ul class="cc-nav">
+    <li class="cc-nav__row">
+        <button type="button" class="cc-nav__link cc-nav__toggle" aria-expanded="@activeOpen" @onclick="() => activeOpen = !activeOpen">
+            <span class="cc-nav__icon material-symbols-rounded" aria-hidden="true">sensors</span>
+            Active Events
+            <span class="cc-nav__chevron material-symbols-rounded" aria-hidden="true">expand_more</span>
+        </button>
+        <NavLink class="cc-btn cc-btn--ghost cc-btn--icon" href="create-event" title="Create event" aria-label="Create event">
+            <span class="material-symbols-rounded" aria-hidden="true">add</span>
+        </NavLink>
+    </li>
+    @if (activeOpen)
+    {
+        <li class="cc-nav__empty">No active or upcoming events</li>
+    }
+</ul>
+
+<div class="cc-sidebar__section"><span class="cc-eyebrow">History</span></div>
+<ul class="cc-nav">
+    <li>
+        <button type="button" class="cc-nav__link cc-nav__toggle" aria-expanded="@pastOpen" @onclick="() => pastOpen = !pastOpen">
+            <span class="cc-nav__icon material-symbols-rounded" aria-hidden="true">history</span>
+            Past Events
+            <span class="cc-nav__chevron material-symbols-rounded" aria-hidden="true">expand_more</span>
+        </button>
+    </li>
+    @if (pastOpen)
+    {
+        <li class="cc-nav__empty">No past events</li>
+    }
+</ul>
+
+<div class="cc-sidebar__section"><span class="cc-eyebrow">Profile</span></div>
+<ul class="cc-nav">
+    <li>
+        <NavLink class="cc-nav__link" href="settings">
+            <span class="cc-nav__icon material-symbols-rounded" aria-hidden="true">settings</span>
+            Settings
+        </NavLink>
+    </li>
+    <li>
+        @* Not implemented yet: needs login (ID-19, ID-32) and the "Sign Out?" dialog *@
+        <button type="button" class="cc-nav__link cc-nav__toggle">
+            <span class="cc-nav__icon material-symbols-rounded" aria-hidden="true">logout</span>
+            Sign Out
+        </button>
+    </li>
+</ul>
 
 @code {
-    private bool collapseNavMenu = true;
-
-    private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
-
-    private void ToggleNavMenu()
-    {
-        collapseNavMenu = !collapseNavMenu;
-    }
+    // Both lists start open, as in the mockup
+    private bool activeOpen = true;
+    private bool pastOpen = true;
 }
