@@ -110,5 +110,10 @@ class GetEventInfoServiceTest
     {
       events.remove(eventId);
     }
+
+    @Override public int deleteEndedBefore(Instant time)
+    {
+      throw new UnsupportedOperationException("not used by this test");
+    }
   }
 }

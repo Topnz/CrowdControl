@@ -16,9 +16,11 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 >
 > **In this sprint, not started (decided 2026-12-01):** publish `EventCreated` to ingestion (ID-23), so ingestion knows new events without a restart (§9.2).
 >
-> **ID-28 and ID-29 (rate limit and send interval) are in a PR from branch `feat/id-28-29-send-interval` (2026-12-02), not merged yet** (§9.5). Left: try the mobile app in a browser against `Ingestion – offline`, and look at the updated diagrams (PlantUML preview, draw.io), since they were not rendered.
+> **ID-28 and ID-29 (rate limit and send interval) are in a PR from branch `feat/id-28-29-send-interval` (2026-12-02), not merged yet** (§9.6). Left: try the mobile app in a browser against `Ingestion – offline`, and look at the updated diagrams (PlantUML preview, draw.io), since they were not rendered.
 >
 > **ID-39: events are now deleted completely 24 months after they ended (PR #42, 2026-12-01).** This replaces the earlier team decision to keep events forever (§9.4), so tell the team: past events disappear from the history list (ID-37) after 24 months. Not tried against a real main-db yet. To try it, insert an event with SQL whose `end_time` is more than 24 months ago (`POST /events` rejects an end time in the past), add a zone and a history entry, restart the Api, and check that the event, its zones and history are gone and the log says `Slettede 1 events …`.
+>
+> **ID-39 in ingestion: event-db is in use (PR #44, 2026-12-02).** Ingestion stores the active events in docker's event-db and deletes ended events once an hour (§9.5). event-db is now plain `postgres:17` instead of PostGIS, so **everyone must recreate it once** (README, "Ingestion's event-db"): `docker compose rm -sf event-db`, `docker volume rm crowdcontrol_event-db-data`, `docker compose up -d`. Changing NFR-I4 and C2/C3 from PostGIS to PostgreSQL needs the team's OK. The PNG exports of C2/C3, if any, must be re-exported from draw.io. Next in the sprint: ID-23.
 >
 > **ID-25 (create zones) is merged (PR #37, 2026-12-01)**, and so are its diagrams and tests (PR #43, §9.3 "Diagrams and tests"). Left: run the written system test `docs/architecture/test/system-test-id25.md` against the real Api and fill in the results. The follow-ups for Edit Event (ID-33) after the merge with main are in §9.3 ("After the merge with Edit Event"); tell whoever owns `EditEvent.razor`.
 >
@@ -53,7 +55,7 @@ CrowdControl viser et live heatmap over, hvor deltagere befinder sig til et even
 |---|---|---|
 | Mobile app | JavaScript, HTML (mobilbrowser) | Læser position via Geolocation API i et givent interval og sender den pseudonymt. Serveres som statisk indhold af ingestion-server. |
 | Ingestion-server | Java, Spring Boot | Modtager positioner, validerer dem mod aktive events og eventområder, rate-limiter og publicerer til køen. Serverer mobil-appen. |
-| Event-database | PostgreSQL + PostGIS | Kopi af aktive events: ID, tidsrum og område. Ejes af ingestion-server. |
+| Event-database | PostgreSQL | Kopi af aktive events: ID, tidsrum og område. Ejes af ingestion-server. Ended events are deleted automatically (ID-39, §9.5). |
 | Message broker | RabbitMQ | Kø med positioner (Java → C#) og exchange med event-ændringer (C# → Java). |
 | Processing-server | C#, ASP.NET Core | Login, events, aggregation into grid cells, history, zones. Offers REST + SignalR only; it does not serve the dashboard. |
 | Main Database | PostgreSQL | Tabeller: users (arrangørens konto), events, heatmap, zones. Ejes af processing-server. |
@@ -99,7 +101,7 @@ Konsekvenser for arkitekturen:
 - **Zones are handled only in processing-server (decided 2026-12-01).** Zones are created there, and processing-server alone decides which zones a position lies in (`Boundary.Contains` in the C# domain), and counts them and checks capacity. Ingestion-server does not need the zones.
   - Until the cleanup is done, Java still looks up the zones (`Event.zonesContaining`, `FilteredPosition`) and sends `zoneIds` in `PositionReceived.v1`, where the field is required. C# ignores it.
   - The cleanup is a breaking contract change and is not part of ID-25 (best with ID-26, agree with the Java developer): `PositionReceived.v2` without `zoneIds`, then remove the zone lookup from Java (`FilteredPosition`, `PosData`, `Event.zonesContaining`) and `ZoneIds` from the C# `PositionReceived`.
-- Sendeinterval og eventets sluttid skal kunne hentes af mobil-appen (via ingestion-server), da appen skal sende i det valgte interval og stoppe automatisk. Done for the interval with `GET /events/{eventId}` (ID-29, §9.5); stopping at the end time is ID-21.
+- Sendeinterval og eventets sluttid skal kunne hentes af mobil-appen (via ingestion-server), da appen skal sende i det valgte interval og stoppe automatisk. Done for the interval with `GET /events/{eventId}` (ID-29, §9.6); stopping at the end time is ID-21.
 - Hver position har nøjagtighed i meter (`accuracy` fra Geolocation API), som sendes med hele vejen til processing-server, så upræcise positioner kan frasorteres før zone-optælling (ID-40).
 - Raw positions are not persisted. Only participant counts per event and zone at a timestamp are stored (history entries, §1.4, not grid cells), and they are deleted automatically after 24 months (fast opbevaringstid, ikke konfigurerbar). An event is deleted completely, with its zones, 24 months after it ended (§9.4). Opbevaringstiden står som fast tekst på samtykkesiden.
 
@@ -259,7 +261,7 @@ Reglen håndhæves af byggesystemet (Maven-moduler / .NET project references), i
 CrowdControl/
 ├── CLAUDE.md
 ├── README.md
-├── docker-compose.yml               # RabbitMQ + main-db + event-db (PostGIS)
+├── docker-compose.yml               # RabbitMQ + main-db + event-db (both postgres:17)
 ├── .gitignore  .editorconfig
 ├── docs/architecture/
 │   ├── analyse/
@@ -312,7 +314,7 @@ CrowdControl/
 │   ├── adapter-rest-in/             # @RestController POST /positions
 │   ├── adapter-rabbit-in/           # lytter på EventCreated/Updated/Deleted
 │   ├── adapter-rabbit-out/          # RabbitPositionPublisher
-│   ├── adapter-persistence-postgis/ # JDBC + Flyway-migrationer til event-db
+│   ├── adapter-persistence-jdbc/    # JDBC + Flyway-migrationer til event-db (§9.5)
 │   ├── adapter-processing-client/   # REST: hent aktive events ved opstart
 │   ├── adapter-in-memory/           # fakes af alle out-porte til lokal kørsel
 │   └── bootstrap/                   # @SpringBootApplication + @Configuration
@@ -370,7 +372,7 @@ Alle har de samme konfigurationer ved den grønne startknap. De ligger i git og 
 
 | Tilstand | Ingestion (Spring-profil) | Api (launch-profil → miljø) | Docker compose |
 |---|---|---|---|
-| `offline` | `offline`: in-memory fakes, ingen RabbitMQ/PostGIS | `offline` → `Offline`: ingen RabbitMQ (main-db bruges stadig til migrationer) | Nej |
+| `offline` | `offline`: in-memory fakes, ingen RabbitMQ/event-db | `offline` → `Offline`: ingen RabbitMQ (main-db bruges stadig til migrationer) | Nej |
 | `lokal` | `lokal`: rigtig infrastruktur, binder kun til `127.0.0.1` | `lokal` → `Development`, `localhost:5262` | Ja, startes før |
 | `LAN` | `lan`: starter en Cloudflare quick tunnel (`cloudflared`) og printer et offentligt HTTPS-link. HTTPS er krævet af Geolocation API | `lan` → `Development`, `0.0.0.0:5262`, printer et link pr. LAN-IP | Ja, startes før |
 
@@ -418,7 +420,7 @@ Alle har de samme konfigurationer ved den grønne startknap. De ligger i git og 
         <module>adapter-rest-in</module>
         <module>adapter-rabbit-in</module>
         <module>adapter-rabbit-out</module>
-        <module>adapter-persistence-postgis</module>
+        <module>adapter-persistence-jdbc</module>
         <module>adapter-processing-client</module>
         <module>adapter-in-memory</module>
         <module>bootstrap</module>
@@ -431,7 +433,7 @@ Alle har de samme konfigurationer ved den grønne startknap. De ligger i git og 
             <dependency><groupId>dk.crowdcontrol</groupId><artifactId>adapter-rest-in</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>dk.crowdcontrol</groupId><artifactId>adapter-rabbit-in</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>dk.crowdcontrol</groupId><artifactId>adapter-rabbit-out</artifactId><version>${project.version}</version></dependency>
-            <dependency><groupId>dk.crowdcontrol</groupId><artifactId>adapter-persistence-postgis</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>dk.crowdcontrol</groupId><artifactId>adapter-persistence-jdbc</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>dk.crowdcontrol</groupId><artifactId>adapter-processing-client</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>dk.crowdcontrol</groupId><artifactId>adapter-in-memory</artifactId><version>${project.version}</version></dependency>
         </dependencies>
@@ -452,7 +454,7 @@ Hvert modul har `<parent>` = `dk.crowdcontrol:ingestion-server:0.0.1-SNAPSHOT`. 
 | `adapter-rest-in` | `application`, `spring-boot-starter-webmvc`, `spring-boot-starter-validation` | `spring-boot-starter-webmvc-test`, `spring-boot-starter-validation-test` |
 | `adapter-rabbit-in` | `application`, `spring-boot-starter-amqp` | `spring-boot-starter-amqp-test` |
 | `adapter-rabbit-out` | `application`, `spring-boot-starter-amqp` | `spring-boot-starter-amqp-test` |
-| `adapter-persistence-postgis` | `application`, `spring-boot-starter-jdbc`, `spring-boot-starter-flyway`, `org.flywaydb:flyway-database-postgresql`, `org.postgresql:postgresql` (scope runtime) | `spring-boot-starter-jdbc-test`, `spring-boot-starter-flyway-test` |
+| `adapter-persistence-jdbc` | `application`, `spring-boot-starter-jdbc`, `spring-boot-starter-flyway`, `org.flywaydb:flyway-database-postgresql`, `org.postgresql:postgresql` (scope runtime) | `spring-boot-starter-jdbc-test`, `spring-boot-starter-flyway-test`, `spring-boot-testcontainers`, `org.testcontainers:testcontainers-postgresql`, `org.testcontainers:testcontainers-junit-jupiter` |
 | `adapter-processing-client` | `application`, `spring-boot-starter-restclient` | – |
 | `adapter-in-memory` | `application`, `spring-boot-starter` | `org.junit.jupiter:junit-jupiter` |
 | `bootstrap` | `application`, alle `adapter-*`, `spring-boot-starter` | `spring-boot-starter-test` |
@@ -470,7 +472,7 @@ Kun `bootstrap` har dette i sin pom, så kun det modul bygges til en kørbar jar
 </build>
 ```
 
-Flyway-migrationer ligger i `adapter-persistence-postgis/src/main/resources/db/migration/`. De kommer med på classpath, og Spring Boot finder dem automatisk.
+Flyway-migrationer ligger i `adapter-persistence-jdbc/src/main/resources/db/migration/`. De kommer med på classpath, og Spring Boot finder dem automatisk.
 
 ### 5.3 Pakkestruktur
 
@@ -483,7 +485,7 @@ Flyway-migrationer ligger i `adapter-persistence-postgis/src/main/resources/db/m
 | `dk.crowdcontrol.ingestion.application` | `application` (fx `.port.in`, `.port.out`, `.service`) |
 | `dk.crowdcontrol.ingestion.adapter.rest` | `adapter-rest-in` |
 | `dk.crowdcontrol.ingestion.adapter.rabbit` | `adapter-rabbit-in` / `adapter-rabbit-out` (brug evt. `.in` / `.out`) |
-| `dk.crowdcontrol.ingestion.adapter.persistence` | `adapter-persistence-postgis` |
+| `dk.crowdcontrol.ingestion.adapter.persistence` | `adapter-persistence-jdbc` |
 | `dk.crowdcontrol.ingestion.adapter.processing` | `adapter-processing-client` |
 | `dk.crowdcontrol.ingestion.adapter.inmemory` | `adapter-in-memory` |
 
@@ -553,7 +555,7 @@ class RabbitPositionPublisher implements PositionPublisher { ... }
 class LoggingPositionPublisher implements PositionPublisher { ... }
 ```
 
-Med `--spring.profiles.active=offline` skal Java-serveren kunne køre helt uden RabbitMQ, PostGIS og C#-serveren. Bemærk: `offline`-profilen skal også slå DataSource- og Flyway-autokonfiguration fra (fx via `spring.autoconfigure.exclude` i `application-offline.properties`), ellers forsøger Boot at forbinde til databasen ved opstart. Tjek de præcise klassenavne for Spring Boot 4, da autokonfigurationerne er flyttet til nye pakker.
+Med `--spring.profiles.active=offline` skal Java-serveren kunne køre helt uden RabbitMQ, event-db og C#-serveren. Bemærk: `offline`-profilen skal også slå DataSource- og Flyway-autokonfiguration fra (fx via `spring.autoconfigure.exclude` i `application-offline.properties`), ellers forsøger Boot at forbinde til databasen ved opstart. Tjek de præcise klassenavne for Spring Boot 4, da autokonfigurationerne er flyttet til nye pakker.
 
 ---
 
@@ -686,7 +688,7 @@ CI uses path filters: `processing-server/**` only builds the Api solution, `dash
 - [x] `.\mvnw.cmd clean verify` er grøn. Root `.gitignore` er oprettet, og første commit er lavet på `main`.
 - [x] `processing-server/` oprettet jf. afsnit 6 (`dotnet new sln --format sln`, da .NET 10 ellers laver `.slnx`). (`Api` served the dashboard until it was moved to `dashboard/`, see 9.1.) Launch-profilen `offline` sætter miljøet `Offline` (hed tidligere `local`/`Local`). `dotnet build` + `dotnet test` er grønne.
 - [x] `contracts/` med skabeloner: OpenAPI (`POST /positions`, `GET /events/active`, `GET /history`), AsyncAPI (`positions`-kø, `event-changes`-exchange) og JSON-schemas uden felter.
-- [x] `docker-compose.yml`: RabbitMQ (5672, UI 15672), main-db (5434, `maindb`), event-db PostGIS (5433, `eventdb`). Bruger/password: `crowdcontrol`. Forbindelserne står i Java `application.properties` og C# `appsettings.json`.
+- [x] `docker-compose.yml`: RabbitMQ (5672, UI 15672), main-db (5434, `maindb`), event-db (5433, `eventdb`; PostgreSQL since 2026-12-02, was PostGIS, §9.5). Bruger/password: `crowdcontrol`. Forbindelserne står i Java `application.properties` og C# `appsettings.json`.
 - [x] `mobile-app/` (afsnit 7).
 - [x] EF Core i `Infrastructure.Persistence`: Npgsql-provider, snake_case-navne, tom `MainDbContext`, `AddPersistence(IConfiguration)` og `Configurations/` til `IEntityTypeConfiguration<T>`. `Api` kører `Database.Migrate()` ved opstart i Development/Offline. `dotnet-ef` er lokalt værktøj (`processing-server/dotnet-tools.json`; kør `dotnet tool restore`). Ny migration: `dotnet dotnet-ef migrations add <Navn> --project src/CrowdControl.Infrastructure.Persistence --startup-project src/CrowdControl.Api`.
 - [x] CI: `.github/workflows/ingestion-server.yml`, `processing-server.yml` og `dashboard.yml` (GitHub Actions) med path-filtre; `contracts/**` triggers all three. `mvnw` er markeret eksekverbar i git.
@@ -845,9 +847,27 @@ main-db follows the GR diagram (§1.4): `organizers`, `events`, `event_perimeter
 
 **Demo data (2026-12-01):** `MainDbSeeder` (`Infrastructure.Persistence/Seeding/`) fills an **empty** main-db at startup (after `Migrate()`, Development/Offline, `Persistence:Mode = Database`, `Seed:DemoData = true` in `appsettings.json`). It only runs when the `events` table is empty, so it seeds once and never touches real data; set `Seed:DemoData` to `false` to stop it, also after deleting all events. Content: "Roskilde Festival (demo)" (running, started two hours before seeding, ends 14 days after; Arena reaches its capacity), "Smukfest (demo)" (starts 30 days after seeding) and "Distortion (demo)" (ended a week before seeding), each with zones, and history entries every 5 minutes for the time that has passed. Built through the domain, so it follows the same rules as the Api. The organizer account is not seeded (separate to-do). On the shared Neon database, whoever starts the Api first against an empty database seeds it for the whole team.
 
+### 9.5 Ingestion's event-db (ID-39, 2026-12-02)
+
+`JdbcActiveEventRepository` (`adapter-persistence-jdbc`) stores ingestion's copy of the active events in event-db, with the tables from `V1__create_active_events.sql`: `events`, `event_perimeters`, `zones`, `zone_boundaries`. `InMemoryActiveEventRepository` is now only used with `offline`. `DeleteEndedEventsService` (Application) deletes events whose `end_time` has passed, through `ActiveEventRepository.deleteEndedBefore`; `EndedEventCleaner` (bootstrap) runs it at startup and then every `crowdcontrol.cleanup.interval` (1 h). An event that ends exactly at the cut-off is kept, like in C#. `ON DELETE CASCADE` removes the event's corners, zones and zone corners.
+
+**Decisions:**
+
+1. **event-db always runs in docker, never on Neon.** It is rebuilt from `GET /events/active` at every start, every `POST /positions` looks an event up, so it must be local, and a shared event-db would mix events from developers whose Apis use different main-dbs.
+2. **Plain PostgreSQL instead of PostGIS** (`postgres:17`, the same image as main-db, but its own container, port 5433, database and volume). The rule "the position lies in the event's area" stays in the domain (`Event.accepts`, `Boundary.contains`), so it exists once, works in `offline` and is tested without a database. Moving it into SQL (`ST_Covers`) would duplicate it and risk a different edge rule than C# ("on the edge = inside"). PostGIS can be added later with a new migration if a spatial query is needed. Changes NFR-I4 and C2/C3 (team's OK needed).
+3. **Areas are stored as numbered corners** (`corner_no` from 0), the same shape as main-db (§9.4). Zones are read back ordered by ID; their order has no meaning.
+4. **Ingestion logs `event-db: host:port/database` at startup** (`EventDbLogger`, not with `offline`), since main-db and event-db have tables with the same names and a wrong port would otherwise go unnoticed.
+
+**Notes:**
+
+- `createOrReplace` replaces the whole event, its area and zones in one transaction, which fits `EventCreated`/`EventUpdated` in **ID-23** (both carry the whole event): the listener only has to call `createOrReplace` and `delete`.
+- **Open:** an event deleted in the Api while ingestion is down stays in event-db until its `end_time`. Belongs to ID-23/ID-35 (`EventDeleted`), or `SyncActiveEventsService` could later remove events that `GET /events/active` no longer returns.
+- `./mvnw clean verify` needs Docker: `JdbcActiveEventRepositoryTest` runs against `postgres:17` with Testcontainers (GitHub Actions' `ubuntu-latest` has Docker).
+- The demo event (`DemoEventSeeder`) is written to event-db in `lokal`/`LAN` and gets new times at every start.
+
 ---
 
-### 9.5 ID-28 and ID-29: rate limit and send interval (2026-12-02)
+### 9.6 ID-28 and ID-29: rate limit and send interval (2026-12-02)
 
 Coded on branch `feat/id-28-29-send-interval`, in four steps.
 

@@ -189,6 +189,11 @@ class ReceivePositionServiceTest
     {
       events.remove(eventId);
     }
+
+    @Override public int deleteEndedBefore(Instant time)
+    {
+      throw new UnsupportedOperationException("not used by this test");
+    }
   }
 
   /** Stores published positions in a list so the test can check them. */

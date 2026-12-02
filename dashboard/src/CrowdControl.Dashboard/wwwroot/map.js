@@ -128,7 +128,25 @@ window.polygonDrawing = (function () {
         points = [];
         markers = [];
 
-        polygonPoints.foreach(point => {
+        /* might be usefull later
+        eventLayer.eachLayer(layer => {
+            if (!(layer instanceof L.Polygon)) return;
+
+            const existingCoordinates = layer.getLatLngs()[0];
+
+            const matches = existingCoordinates.length === polygonPoints.length &&
+            existingCoordinates.every((point, index) =>
+                point.lat === polygonPoints[index][0] &&
+                point.lng === polygonPoints[index][1]
+            );
+
+            if (matches) {
+                eventLayer.removeLayer(layer);
+            }
+        });
+        */
+
+        polygonPoints.forEach(point => {
             points.push({
                 latitude: point.latitude,
                 longitude: point.longitude
@@ -162,7 +180,7 @@ window.polygonDrawing = (function () {
 
         isDrawing = true;
 
-        map.on('click', onMapClickMarker);
+        map.on('click', onMapClick);
         map.on('mousemove', onMouseMove);
     }
     
@@ -365,7 +383,7 @@ window.startPolygonDrawing = function () {
 };
 
 window.changePolygonDrawing = function (polygonPoints) {
-    window.polygondrawing.changePolygonDrawing(
+    window.polygonDrawing.changePolygonDrawing(
         map,
         polygonPoints,
         mapDotNetReference
