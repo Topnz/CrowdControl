@@ -2,17 +2,11 @@
  * @file Mobile app logic: sends the participant's position pseudonymously to ingestion-server
  * once the participant has given consent (ID-14), can be stopped at any time (ID-18),
  * and always shows whether the position is being shared right now (ID-22).
+ * Positions are sent as often as the organiser has chosen for the event (ID-29).
  *
- * The payload must follow contracts/openapi/ingestion-api.yaml (POST /positions).
+ * The calls must follow contracts/openapi/ingestion-api.yaml (GET /events/{eventId}, POST /positions).
  * The page is opened with the event's ID in the URL: /?event=<eventId>
  */
-
-/**
- * How often the position is sent, in milliseconds.
- * TODO (ID-29): Must be fetched from the event, so the organiser decides the interval.
- * @type {number}
- */
-const INTERVAL_MS = 5000;
 
 /**
  * Pseudonymous session ID that follows the positions for as long as sharing is on (ID-16).
@@ -55,18 +49,56 @@ if (!eventId) {
 }
 
 // The Geolocation API is only called here, after consent (ID-14)
-button.addEventListener("click", () => {
+button.addEventListener("click", async () => {
   if (!("geolocation" in navigator)) {
     status.textContent = "Din browser understøtter ikke positionsdeling.";
     return;
   }
-  sessionId = crypto.randomUUID();
-  showStopButton(true);
+
+  // Disabled while the event is fetched, so a double click does not start sharing twice
+  button.disabled = true;
   showSharing("pending");
   status.textContent = "";
+
+  const intervalMs = await fetchSendInterval();
+  button.disabled = false;
+  if (intervalMs === null) {
+    showSharing("off");
+    return;
+  }
+
+  sessionId = crypto.randomUUID();
+  showStopButton(true);
   sendPosition();
-  timer = setInterval(sendPosition, INTERVAL_MS);
+  timer = setInterval(sendPosition, intervalMs);
 });
+
+/**
+ * Fetches the event's send interval with GET /events/{eventId}, so positions are sent as
+ * often as the organiser has chosen (ID-29). On failure the reason is shown in the status line.
+ *
+ * @returns {Promise<number | null>} the interval in milliseconds, or null if sharing cannot start:
+ *   404 when the event does not exist or has ended, and any other failure.
+ */
+async function fetchSendInterval() {
+  try {
+    const response = await fetch(`/events/${encodeURIComponent(eventId)}`);
+    if (response.status === 404) {
+      status.textContent = "Eventet findes ikke eller er afsluttet.";
+      return null;
+    }
+    if (!response.ok) {
+      status.textContent = "Der skete en fejl. Prøv at genindlæse siden.";
+      return null;
+    }
+    const event = await response.json();
+    return event.sendIntervalSeconds * 1000;
+  } catch {
+    // Network failure, or a body that is not JSON
+    status.textContent = "Der skete en fejl. Prøv at genindlæse siden.";
+    return null;
+  }
+}
 
 // Stop sharing withdraws consent (ID-18)
 stopButton.addEventListener("click", () => stopSharing("Du har stoppet delingen."));
@@ -111,7 +143,7 @@ function showSharing(state) {
 
 /**
  * Gets the current position and sends it to ingestion-server with POST /positions.
- * Called once on consent and then every INTERVAL_MS.
+ * Called once on consent and then once per the event's send interval (ID-29).
  *
  * Answers that arrive after sharing has stopped (or restarted with a new session ID) are ignored,
  * so a late answer cannot show "Deler position" after the participant has pressed stop.

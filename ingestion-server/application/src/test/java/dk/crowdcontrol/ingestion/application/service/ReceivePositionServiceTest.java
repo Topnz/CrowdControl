@@ -61,7 +61,18 @@ class ReceivePositionServiceTest
   }
 
   @Test
-  void rateLimitedPositionIsRejectedBeforeEventLookup()
+  void rateLimitUsesTheEventsMinTimeBetweenPositions()
+  {
+    repository.createOrReplace(event);
+
+    service.receivePosition(positionAt(0.5, 0.5, DURING), event.getId());
+
+    // 80 % of the event's 30 s send interval (ID-28)
+    assertEquals(List.of(Duration.ofSeconds(24)), rateLimiter.requestedTimes);
+  }
+
+  @Test
+  void rateLimitedPositionIsNotPublished()
   {
     repository.createOrReplace(event);
     rateLimiter.allow = false;
@@ -69,8 +80,29 @@ class ReceivePositionServiceTest
     assertThrows(RateLimitExceededException.class,
         () -> service.receivePosition(positionAt(0.5, 0.5, DURING), event.getId()));
 
-    assertEquals(0, repository.lookups);
     assertTrue(publisher.published.isEmpty());
+  }
+
+  @Test
+  void positionOutsideEventAreaUsesTheDevicesAllowance()
+  {
+    repository.createOrReplace(event);
+
+    assertThrows(OutsideActiveEventException.class,
+        () -> service.receivePosition(positionAt(10, 10, DURING), event.getId()));
+
+    // The rate limiter was asked (and registered the position) before the area check rejected it
+    assertEquals(1, rateLimiter.requestedTimes.size());
+  }
+
+  @Test
+  void unknownEventIsRejectedWithoutUsingTheAllowance()
+  {
+    assertThrows(OutsideActiveEventException.class,
+        () -> service.receivePosition(positionAt(0.5, 0.5, DURING), UUID.randomUUID()));
+
+    // Without an event there is no send interval, so the rate limiter is not asked
+    assertTrue(rateLimiter.requestedTimes.isEmpty());
   }
 
   @Test
@@ -122,26 +154,29 @@ class ReceivePositionServiceTest
 
   // Simple fakes of the out-ports, so the service can be tested without Spring, RabbitMQ or a database
 
-  /** Allows or rejects all positions depending on the allow field. */
+  /**
+   * Allows or rejects all positions depending on the allow field, and remembers the
+   * minTimeBetween it was asked with, so the test can see which limit the service used.
+   */
   private static class FakeRateLimiter implements RateLimiter
   {
     boolean allow = true;
+    final List<Duration> requestedTimes = new ArrayList<>();
 
-    @Override public boolean allow(SessionId sessionId)
+    @Override public boolean allow(SessionId sessionId, Duration minTimeBetween)
     {
+      requestedTimes.add(minTimeBetween);
       return allow;
     }
   }
 
-  /** Events in a HashMap; counts lookups so the test can see whether a lookup happened. */
+  /** Events in a HashMap. */
   private static class FakeActiveEventRepository implements ActiveEventRepository
   {
     private final Map<UUID, Event> events = new HashMap<>();
-    int lookups = 0;
 
     @Override public Optional<Event> findById(UUID eventId)
     {
-      lookups++;
       return Optional.ofNullable(events.get(eventId));
     }
 

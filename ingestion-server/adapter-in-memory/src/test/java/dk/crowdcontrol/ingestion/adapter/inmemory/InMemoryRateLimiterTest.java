@@ -16,72 +16,101 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Rate limiting per device (ID-28) and that sessionIds are not kept longer than needed. */
 class InMemoryRateLimiterTest
 {
-  private static final Duration MIN_INTERVAL = Duration.ofSeconds(1);
+  /** 80 % of a 10-second send interval, as Event.minTimeBetweenPositions gives it. */
+  private static final Duration EIGHT_SECONDS = Duration.ofSeconds(8);
 
   private final MutableClock clock = new MutableClock(Instant.parse("2026-12-01T12:00:00Z"));
-  private final InMemoryRateLimiter rateLimiter = new InMemoryRateLimiter(MIN_INTERVAL, clock);
+  private final InMemoryRateLimiter rateLimiter = new InMemoryRateLimiter(clock);
 
   @Test
   void allow_firstPosition_isAllowed()
   {
-    assertTrue(rateLimiter.allow(newSession()));
+    assertTrue(rateLimiter.allow(newSession(), EIGHT_SECONDS));
   }
 
   @Test
-  void allow_secondPositionWithinInterval_isRejected()
+  void allow_justBeforeTheTimeHasPassed_isRejected()
   {
     SessionId session = newSession();
-    rateLimiter.allow(session);
+    rateLimiter.allow(session, EIGHT_SECONDS);
 
-    clock.advance(Duration.ofMillis(500));
+    clock.advance(EIGHT_SECONDS.minusMillis(1));
 
-    assertFalse(rateLimiter.allow(session));
+    assertFalse(rateLimiter.allow(session, EIGHT_SECONDS));
   }
 
   @Test
-  void allow_secondPositionAfterInterval_isAllowed()
+  void allow_exactlyWhenTheTimeHasPassed_isAllowed()
   {
     SessionId session = newSession();
-    rateLimiter.allow(session);
+    rateLimiter.allow(session, EIGHT_SECONDS);
 
-    clock.advance(MIN_INTERVAL);
+    clock.advance(EIGHT_SECONDS);
 
-    assertTrue(rateLimiter.allow(session));
+    assertTrue(rateLimiter.allow(session, EIGHT_SECONDS));
+  }
+
+  @Test
+  void allow_rejectedPosition_doesNotStartANewWait()
+  {
+    SessionId session = newSession();
+    rateLimiter.allow(session, EIGHT_SECONDS);
+
+    clock.advance(Duration.ofSeconds(5));
+    assertFalse(rateLimiter.allow(session, EIGHT_SECONDS));
+
+    // 8 seconds after the allowed position, not 8 seconds after the rejected one
+    clock.advance(Duration.ofSeconds(3));
+    assertTrue(rateLimiter.allow(session, EIGHT_SECONDS));
+  }
+
+  @Test
+  void allow_devicesInEventsWithDifferentIntervals_areLimitedByTheirOwnTime()
+  {
+    SessionId fastEvent = newSession();
+    SessionId slowEvent = newSession();
+    rateLimiter.allow(fastEvent, Duration.ofSeconds(4));
+    rateLimiter.allow(slowEvent, Duration.ofSeconds(48));
+
+    clock.advance(Duration.ofSeconds(10));
+
+    assertTrue(rateLimiter.allow(fastEvent, Duration.ofSeconds(4)));
+    assertFalse(rateLimiter.allow(slowEvent, Duration.ofSeconds(48)));
   }
 
   @Test
   void allow_otherDevicesAreLimitedSeparately()
   {
-    rateLimiter.allow(newSession());
+    rateLimiter.allow(newSession(), EIGHT_SECONDS);
 
-    assertTrue(rateLimiter.allow(newSession()));
+    assertTrue(rateLimiter.allow(newSession(), EIGHT_SECONDS));
   }
 
   @Test
-  void allow_afterInterval_forgetsDevicesThatStoppedSending()
+  void allow_afterCleanupInterval_forgetsDevicesThatStoppedSending()
   {
-    rateLimiter.allow(newSession());
-    rateLimiter.allow(newSession());
+    rateLimiter.allow(newSession(), EIGHT_SECONDS);
+    rateLimiter.allow(newSession(), EIGHT_SECONDS);
     assertEquals(2, rateLimiter.size());
 
-    clock.advance(MIN_INTERVAL);
-    rateLimiter.allow(newSession());
+    clock.advance(InMemoryRateLimiter.CLEANUP_INTERVAL);
+    rateLimiter.allow(newSession(), EIGHT_SECONDS);
 
     // Only the device that just sent is remembered
     assertEquals(1, rateLimiter.size());
   }
 
   @Test
-  void allow_withinInterval_keepsDevicesThatAreStillLimited()
+  void allow_atCleanup_keepsDevicesThatAreStillLimited()
   {
-    SessionId session = newSession();
-    rateLimiter.allow(session);
+    SessionId slow = newSession();
+    rateLimiter.allow(slow, Duration.ofMinutes(2));
 
-    clock.advance(Duration.ofMillis(500));
-    rateLimiter.allow(newSession());
+    clock.advance(InMemoryRateLimiter.CLEANUP_INTERVAL);
+    rateLimiter.allow(newSession(), EIGHT_SECONDS);
 
     assertEquals(2, rateLimiter.size());
-    assertFalse(rateLimiter.allow(session));
+    assertFalse(rateLimiter.allow(slow, Duration.ofMinutes(2)));
   }
 
   private static SessionId newSession()

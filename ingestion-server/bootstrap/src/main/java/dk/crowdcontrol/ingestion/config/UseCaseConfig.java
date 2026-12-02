@@ -1,15 +1,19 @@
 package dk.crowdcontrol.ingestion.config;
 
+import dk.crowdcontrol.ingestion.application.port.in.GetEventInfoUseCase;
 import dk.crowdcontrol.ingestion.application.port.in.ReceivePositionUseCase;
 import dk.crowdcontrol.ingestion.application.port.in.SyncActiveEventsUseCase;
 import dk.crowdcontrol.ingestion.application.port.out.ActiveEventRepository;
 import dk.crowdcontrol.ingestion.application.port.out.ActiveEventSource;
 import dk.crowdcontrol.ingestion.application.port.out.PositionPublisher;
 import dk.crowdcontrol.ingestion.application.port.out.RateLimiter;
+import dk.crowdcontrol.ingestion.application.service.GetEventInfoService;
 import dk.crowdcontrol.ingestion.application.service.ReceivePositionService;
 import dk.crowdcontrol.ingestion.application.service.SyncActiveEventsService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
+import java.time.Clock;
 
 /**
  * Creates services from the application module as Spring beans. Services deliberately
@@ -31,6 +35,16 @@ class UseCaseConfig
       PositionPublisher positionPublisher)
   {
     return new ReceivePositionService(rateLimiter, activeEventRepository, positionPublisher);
+  }
+
+  /**
+   * @param activeEventRepository InMemoryActiveEventRepository
+   * @return the use case used by EventInfoController; the system clock decides whether an event has ended
+   */
+  @Bean
+  GetEventInfoUseCase getEventInfoUseCase(ActiveEventRepository activeEventRepository)
+  {
+    return new GetEventInfoService(activeEventRepository, Clock.systemUTC());
   }
 
   /**

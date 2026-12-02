@@ -12,6 +12,13 @@ import java.util.UUID;
  */
 public class Event
 {
+  /**
+   * How much of the send interval must pass between two positions from the same device (ID-28).
+   * Less than 100 %, because network delays can make two positions sent one interval apart
+   * arrive slightly closer together. Agreed in the team on 2026-12-02.
+   */
+  static final int MIN_TIME_BETWEEN_POSITIONS_PERCENT = 80;
+
   private final UUID id;
   private final String name;
   private final Instant startTime;
@@ -74,6 +81,16 @@ public class Event
   public Duration getSendInterval()
   {
     return sendInterval;
+  }
+
+  /**
+   * The rate limit for the event (ID-28): a device that sends again sooner than this is rejected.
+   *
+   * @return 80 % of the send interval, e.g. 8 seconds for an interval of 10 seconds
+   */
+  public Duration minTimeBetweenPositions()
+  {
+    return sendInterval.multipliedBy(MIN_TIME_BETWEEN_POSITIONS_PERCENT).dividedBy(100);
   }
 
   /** @return the event's area */
