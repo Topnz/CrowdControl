@@ -5,13 +5,16 @@ namespace CrowdControl.Dashboard.Adapters;
 
 /// <summary>
 /// <see cref="IEventsApi"/> without the Api (?feed=fake): one demo event in memory, which zones
-/// can be added to and which can be edited. It answers like the Api, with the same keys and messages:
+/// can be added to and which can be edited, and new events can be created next to it. It answers like the Api, with the same keys and messages:
 /// an empty name or fewer than 3 points ("name"/"area", like the DTO's attributes), a zone
 /// outside the event ("area") and a taken name ignoring case ("name").
 /// "Outside the event" is only checked roughly, against the event's bounding box: the exact rule
 /// (corners inside and no crossing edges) lives in processing-server's domain, and the dashboard
 /// has no business rules of its own (CLAUDE.md §9.1). The rough check is enough to see the
 /// error for "area" on a page without the Api.
+/// For the same reason, an area whose edges cross each other (a bow tie) is accepted for both
+/// events and zones, although the real Api rejects it with "area" (CLAUDE.md §9.3, decision 10).
+/// Try that error against the real Api.
 /// </summary>
 public class FakeEventsApi : IEventsApi
 {
@@ -24,6 +27,63 @@ public class FakeEventsApi : IEventsApi
     public FakeEventsApi()
     {
         _events.Add(CreateDemoEvent());
+    }
+
+    public Task<EventDto> CreateEventAsync(CreateEventRequestDto request, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            // "required" does not stop a page from passing null, so it is treated as no points
+            List<GeoPointDto> area = request.Area ?? [];
+
+            // Like the DTO's attributes in the Api (normalized keys, as HttpEventsApi gives them)
+            Dictionary<string, string[]> errors = new Dictionary<string, string[]>();
+            if (string.IsNullOrWhiteSpace(request.Name))
+            {
+                errors["name"] = ["The Name field is required."];
+            }
+            if (request.SendIntervalSeconds < 1)
+            {
+                errors["sendIntervalSeconds"] = ["The field SendIntervalSeconds must be between 1 and 2147483647."];
+            }
+            if (area.Count < 3)
+            {
+                errors["area"] = ["The field Area must be a string or array type with a minimum length of '3'."];
+            }
+            if (errors.Count > 0)
+            {
+                throw new ApiValidationException(errors);
+            }
+
+            // Like EventService.CreateAsync (end in the future), the domain (end after start) and
+            // the repository (name and start time unique)
+            if (request.EndTime <= DateTimeOffset.UtcNow)
+            {
+                throw new ApiValidationException(new Dictionary<string, string[]> { ["endTime"] = ["End time must be in the future"] });
+            }
+            if (request.EndTime <= request.StartTime)
+            {
+                throw new ApiValidationException(new Dictionary<string, string[]> { ["endTime"] = ["End time must be after start time"] });
+            }
+            if (_events.Any(stored => stored.Name == request.Name && stored.StartTime == request.StartTime.UtcDateTime))
+            {
+                throw new ApiValidationException(new Dictionary<string, string[]> { ["name"] = ["An event with the same name and start time already exists"] });
+            }
+
+            EventDto createdEvent = new EventDto
+            {
+                EventId = Guid.CreateVersion7(),
+                Name = request.Name,
+                StartTime = request.StartTime.UtcDateTime,
+                EndTime = request.EndTime.UtcDateTime,
+                SendIntervalSeconds = request.SendIntervalSeconds,
+                Area = area.Select(CopyPoint).ToList(),
+                Zones = []
+            };
+            _events.Add(createdEvent);
+
+            return Task.FromResult(Copy(createdEvent));
+        }
     }
 
     public Task<EventDto> GetEventAsync(Guid eventId, CancellationToken cancellationToken = default)

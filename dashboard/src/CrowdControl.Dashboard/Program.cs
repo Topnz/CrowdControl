@@ -21,7 +21,6 @@ builder.Services.AddHeatmapFeed(api, serviceProvider => FakeFeedRequested(servic
 builder.Services.AddEventsApi(api, serviceProvider => FakeFeedRequested(serviceProvider.GetRequiredService<NavigationManager>().Uri));
 
 builder.Services.AddScoped<MapService>();
-builder.Services.AddScoped<IEventFeed, EventFeed>();
 
 await builder.Build().RunAsync();
 

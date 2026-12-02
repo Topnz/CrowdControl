@@ -16,6 +16,76 @@ public class HttpEventsApiTests
     private static readonly Guid EventId = new Guid("0193a5c4-7b2e-7c1a-9f00-000000000001");
 
     [Fact]
+    public async Task CreateEventAsync_201_SendsPostAndReturnsTheEvent()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.Created,
+            "{\"eventId\":\"0193a5c4-7b2e-7c1a-9f00-000000000001\",\"name\":\"Roskilde\",\"startTime\":\"2026-12-01T10:00:00Z\","
+            + "\"endTime\":\"2026-12-03T22:00:00Z\",\"sendIntervalSeconds\":10,\"area\":[],\"zones\":[]}");
+
+        EventDto result = await CreateApi(handler).CreateEventAsync(CreateRequest());
+
+        Assert.Equal(EventId, result.EventId);
+        Assert.Equal(HttpMethod.Post, handler.Request!.Method);
+        Assert.Equal("http://localhost:5262/events", handler.Request.RequestUri!.ToString());
+        Assert.Contains("\"sendIntervalSeconds\":10", handler.RequestBody);
+    }
+
+    [Fact]
+    public async Task CreateEventAsync_400_ThrowsValidation()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.BadRequest,
+            "{\"status\":400,\"errors\":{\"endTime\":[\"End time must be in the future\"]}}", "application/problem+json");
+
+        ApiValidationException exception = await Assert.ThrowsAsync<ApiValidationException>(
+            () => CreateApi(handler).CreateEventAsync(CreateRequest()));
+
+        Assert.Equal(["End time must be in the future"], exception.For("endTime"));
+    }
+
+    [Fact]
+    public async Task CreateEventAsync_400_JsonPathKeysGetTheFieldsKey()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.BadRequest,
+            "{\"status\":400,\"errors\":{\"$.startTime\":[\"The JSON value could not be converted\"],\"request\":[\"The request field is required.\"]}}",
+            "application/problem+json");
+
+        ApiValidationException exception = await Assert.ThrowsAsync<ApiValidationException>(
+            () => CreateApi(handler).CreateEventAsync(CreateRequest()));
+
+        Assert.Equal(["The JSON value could not be converted"], exception.For("startTime"));
+        Assert.Equal(["The request field is required."], exception.For("request"));
+    }
+
+    [Fact]
+    public async Task CreateEventAsync_404_ThrowsHttpRequestException()
+    {
+        // POST /events is not about an existing event, so a 404 is not EventNotFoundException
+        StubHandler handler = new StubHandler(HttpStatusCode.NotFound, "");
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => CreateApi(handler).CreateEventAsync(CreateRequest()));
+    }
+
+    [Fact]
+    public async Task CreateEventAsync_500_ThrowsHttpRequestException()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.InternalServerError, "");
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => CreateApi(handler).CreateEventAsync(CreateRequest()));
+    }
+
+    private static CreateEventRequestDto CreateRequest()
+    {
+        return new CreateEventRequestDto
+        {
+            Name = "Roskilde",
+            StartTime = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero),
+            EndTime = new DateTimeOffset(2026, 12, 3, 22, 0, 0, TimeSpan.Zero),
+            SendIntervalSeconds = 10,
+            Area = Request().Area
+        };
+    }
+
+    [Fact]
     public async Task GetEventAsync_200_ReturnsTheEvent()
     {
         StubHandler handler = new StubHandler(HttpStatusCode.OK,

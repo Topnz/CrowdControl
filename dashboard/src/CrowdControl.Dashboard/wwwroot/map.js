@@ -101,16 +101,28 @@ window.polygonDrawing = (function () {
     let drawingLayer = null;
     let isDrawing = false;
 
-    function startDrawing(mapInstance, dotNetRef) {
-        map = mapInstance;
-        dotNetReference = dotNetRef;
+    // Starts on a fresh layer: the previous drawing's layer is removed from its map (it may be
+    // a map from an earlier page), and the listeners are taken off before they are added again,
+    // so restarting after an error neither piles up empty layers nor adds a corner twice per click
+    function resetDrawing(mapInstance, dotNetRef) {
+        if (map) {
+            map.off('click', onMapClick);
+            map.off('mousemove', onMouseMove);
+        }
 
         clearDrawing();
+        if (drawingLayer) {
+            drawingLayer.remove();
+        }
 
+        map = mapInstance;
+        dotNetReference = dotNetRef;
         drawingLayer = L.featureGroup().addTo(map);
+    }
 
-        points = [];
-        markers = [];
+    function startDrawing(mapInstance, dotNetRef) {
+        resetDrawing(mapInstance, dotNetRef);
+
         isDrawing = true;
 
         map.on('click', onMapClick);
@@ -118,12 +130,7 @@ window.polygonDrawing = (function () {
     }
 
     function changePolygonDrawing(mapInstance, polygonPoints, dotNetRef) {
-        map = mapInstance;
-        dotNetReference = dotNetRef;
-
-        clearDrawing();
-
-        drawingLayer = L.featureGroup().addTo(map);
+        resetDrawing(mapInstance, dotNetRef);
 
         points = [];
         markers = [];
