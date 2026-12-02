@@ -5,11 +5,15 @@
 @inject EventListService EventList
 
 @* Home after the Balsamiq screen "Dashboard / Home" (CLAUDE.md §1.5): a welcome, three counters
-   from the same lists as the sidebar (ID-24), a quick guide and the privacy promises. The texts
-   are copied word for word from the board. *@
+   from the same lists as the sidebar (ID-24), a quick guide and the privacy promises. The two
+   lists started as the board's texts; both were rewritten (2026-12-02) to five points each of about
+   the same length. Keep the promises true to the
+   system: CLAUDE.md §1 and §1.4. *@
 
 <PageTitle>Home · CrowdControl</PageTitle>
 
+@* cc-home fills the window's height, so the two cards at the bottom stretch down to it *@
+<div class="cc-home">
 <header class="cc-page-header">
     <div>
         <h1>Welcome back, organizer</h1>
@@ -23,28 +27,19 @@
     </div>
 </header>
 
-<div class="cc-grid">
+<div class="cc-home__content">
     <section class="cc-grid cc-grid--stats" aria-label="Events">
         <div class="cc-card cc-stat">
-            <div>
-                <div class="cc-stat__label">Active right now</div>
-                <div class="cc-stat__value">@Count(RunningCount)</div>
-            </div>
-            <span class="cc-icon-tile" aria-hidden="true"><span class="material-symbols-rounded">sensors</span></span>
+            <div class="cc-stat__label">Active right now</div>
+            <div class="cc-stat__value">@Count(RunningCount)</div>
         </div>
         <div class="cc-card cc-stat">
-            <div>
-                <div class="cc-stat__label">Upcoming</div>
-                <div class="cc-stat__value">@Count(UpcomingCount)</div>
-            </div>
-            <span class="cc-icon-tile" aria-hidden="true"><span class="material-symbols-rounded">event_upcoming</span></span>
+            <div class="cc-stat__label">Upcoming</div>
+            <div class="cc-stat__value">@Count(UpcomingCount)</div>
         </div>
         <div class="cc-card cc-stat">
-            <div>
-                <div class="cc-stat__label">Past</div>
-                <div class="cc-stat__value">@Count(PastCount)</div>
-            </div>
-            <span class="cc-icon-tile" aria-hidden="true"><span class="material-symbols-rounded">history</span></span>
+            <div class="cc-stat__label">Past</div>
+            <div class="cc-stat__value">@Count(PastCount)</div>
         </div>
     </section>
     @if (EventList.LoadFailed)
@@ -52,39 +47,38 @@
         <div class="cc-alert cc-alert--danger" role="alert">The events could not be loaded. Check that the Api is running, then reload the page.</div>
     }
 
-    <div class="cc-grid cc-grid--2">
+    <div class="cc-grid cc-grid--2 cc-home__cards">
         <section class="cc-card">
             <div class="cc-card__header">
                 <h2 class="cc-card__title">Quick guide</h2>
             </div>
-            <div class="cc-card__body">
-                <ol class="cc-list">
-                    <li><strong>Create an event</strong> – click + next to Active Events. Enter name, start/end time and send interval, and draw the event area on the map.</li>
-                    <li><strong>Add zones</strong> – draw named zones inside the area and give each a max capacity.</li>
-                    <li><strong>Participants data</strong> – participants must give consent before anything is shared. This can happen via your app.</li>
-                    <li><strong>Monitor live</strong> – the heatmap and participants per zone update by themselves. You are notified when a zone reaches its capacity.</li>
-                    <li><strong>Review history</strong> – finished events are under History, where you can check what happened at any time.</li>
+            <div class="cc-card__body cc-card__body--fill">
+                <ol class="cc-steps">
+                    <li><span><strong>Create an event</strong> – click + next to Active Events, enter name, time and send interval, and draw the area on the map.</span></li>
+                    <li><span><strong>Add zones</strong> – draw named zones inside the area and give each a max capacity.</span></li>
+                    <li><span><strong>Get consent</strong> – participants must say yes before anything is shared, e.g. via your app.</span></li>
+                    <li><span><strong>Monitor live</strong> – the heatmap and zone counts update by themselves. You are notified when a zone reaches its capacity.</span></li>
+                    <li><span><strong>Review history</strong> – finished events are under History, where you can see what happened at any time.</span></li>
                 </ol>
             </div>
         </section>
 
         <section class="cc-card">
             <div class="cc-card__header">
-                <h2 class="cc-card__title">
-                    <span class="material-symbols-rounded" aria-hidden="true">shield</span>
-                    Privacy by design
-                </h2>
+                <h2 class="cc-card__title">Privacy by design</h2>
             </div>
-            <div class="cc-card__body">
-                <ul class="cc-list">
-                    <li>You only see totals per zone – never a single device.</li>
-                    <li>Participants are pseudonymous: coordinates, time, accuracy and a random session ID only.</li>
-                    <li>Positions less accurate than 50 m are not counted.</li>
-                    <li>Aggregated data is deleted automatically after 24 months.</li>
-                </ul>
+            <div class="cc-card__body cc-card__body--fill">
+                <ol class="cc-steps">
+                    <li><span>You only see totals for the event area and its zones – never a single participant.</span></li>
+                    <li><span>Participants are pseudonymous: a position, its time and accuracy, and a random session ID only.</span></li>
+                    <li><span>Participants see what is collected and how long it is kept before they consent.</span></li>
+                    <li><span>Participants can stop sharing at any time, and sharing stops when the event ends.</span></li>
+                    <li><span>Raw positions are never stored, and participant counts are deleted automatically after 24 months.</span></li>
+                </ol>
             </div>
         </section>
     </div>
+</div>
 </div>
 
 @code {

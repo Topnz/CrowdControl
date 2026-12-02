@@ -5,6 +5,12 @@ let eventLayer;
 // The zones drawn by showEvent, by zoneId, so updateZoneLabels can change their text and colour
 let zoneLayers = new Map();
 let selectedMarker = null;
+// Tells Leaflet when the map's element changes size (e.g. the card next to it grows), so the
+// tiles fill the new size instead of leaving a grey edge
+let mapResizeObserver = null;
+
+// South-west and north-east corner of Denmark (Gedser to Skagen, Esbjerg to Bornholm)
+const denmarkBounds = [[54.55, 8.07], [57.76, 15.20]];
 
 window.initMap = function (dotnetReference) {
     mapDotNetReference = dotnetReference
@@ -12,7 +18,16 @@ window.initMap = function (dotnetReference) {
     // A map left over from the previous page would otherwise keep its layers and listeners
     window.disposeMap();
 
-    map = L.map('map').setView([55.6761, 12.5683], 8);
+    // The whole of Denmark, Bornholm included, until a page zooms to an event or a town
+    map = L.map('map').fitBounds(denmarkBounds);
+
+    const mapInstance = map;
+    mapResizeObserver = new ResizeObserver(() => mapInstance.invalidateSize());
+    mapResizeObserver.observe(mapInstance.getContainer());
+
+    // No "Leaflet" link in the corner (its BSD licence does not ask for one). The OpenStreetMap
+    // credit below must stay: the ODbL and OSM's tile usage policy require it on the map.
+    map.attributionControl.setPrefix(false);
 
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
@@ -24,7 +39,18 @@ window.initMap = function (dotnetReference) {
     heatLayer = L.layerGroup().addTo(map);
 };
 
+// Centres the map on a point at a zoom level, e.g. a town picked in the search field
+window.zoomTo = function (latitude, longitude, zoom) {
+    if (map) {
+        map.setView([latitude, longitude], zoom);
+    }
+};
+
 window.disposeMap = function () {
+    if (mapResizeObserver) {
+        mapResizeObserver.disconnect();
+        mapResizeObserver = null;
+    }
     if (map) {
         map.remove();
         map = null;
@@ -175,37 +201,17 @@ window.polygonDrawing = (function () {
         });
         */
 
+        // The saved corners become movable markers, like corners clicked while drawing (Edit Event)
         polygonPoints.forEach(point => {
             points.push({
                 latitude: point.latitude,
                 longitude: point.longitude
             });
-
-            const marker = L.circleMarker(
-                [point.latitude, point.longitude],
-                {
-                    radius: 5,
-                    color: '#2563eb',
-                    fillColor: '#ffffff',
-                    fillOpacity: 1
-                }
-            );
-
-            marker.addTo(drawingLayer);
-            markers.push(marker);
+            markers.push(addCornerMarker([point.latitude, point.longitude]));
         });
 
-        const coordinates = polygonPoints.map(p => [
-            p.latitude,
-            p.longitude
-        ]);
-
-        L.polygon(coordinates, {
-            color: '#2563eb',
-            weight: 2,
-            fillColor: '#3b82f6',
-            fillOpacity: 0.2
-        }).addTo(drawingLayer);
+        // Kept in polygon, so updatePolygon replaces it when a corner moves instead of drawing a second one
+        updatePolygon();
 
         isDrawing = true;
 
@@ -246,8 +252,14 @@ window.polygonDrawing = (function () {
             longitude: point.lng
         });
 
-        // Add vertex marker
-        const marker = L.circleMarker(point, {
+        markers.push(addCornerMarker(point));
+
+        updatePolygon();
+    }
+
+    // A corner's marker. Clicking it selects it (red); the next click on the map moves it there.
+    function addCornerMarker(latLng) {
+        const marker = L.circleMarker(latLng, {
             radius: 5,
             color: '#2563eb',
             fillColor: '#ffffff',
@@ -275,10 +287,8 @@ window.polygonDrawing = (function () {
                 fillColor: '#ef4444'
             });
         });
-        
-        markers.push(marker);
 
-        updatePolygon();
+        return marker;
     }
 
     function onMouseMove(e) {
@@ -349,6 +359,8 @@ window.polygonDrawing = (function () {
         markers = [];
         polygon = null;
         previewLine = null;
+        // A corner selected for moving belongs to the drawing that just ended
+        selectedMarker = null;
     }
 
     function cancelDrawing() {
@@ -362,6 +374,8 @@ window.polygonDrawing = (function () {
         markers = [];
         polygon = null;
         previewLine = null;
+        // A corner selected for moving belongs to the drawing that just ended
+        selectedMarker = null;
 
         if (drawingLayer) {
             drawingLayer.clearLayers();
@@ -377,6 +391,8 @@ window.polygonDrawing = (function () {
         markers = [];
         polygon = null;
         previewLine = null;
+        // A corner selected for moving belongs to the drawing that just ended
+        selectedMarker = null;
     }
 
     function removeLastPoint() {

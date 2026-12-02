@@ -41,9 +41,9 @@
                     <div class="cc-hint">Pre-filled when you create an event – can be changed per event</div>
                 </div>
                 <select id="default-interval" class="cc-select" @bind="defaultIntervalSeconds">
-                    @foreach ((int seconds, string text) in IntervalOptions)
+                    @foreach (SendIntervalOption option in SendIntervals.Options)
                     {
-                        <option value="@seconds">@text</option>
+                        <option value="@option.Seconds">@option.Text</option>
                     }
                 </select>
             </div>
@@ -169,17 +169,7 @@
     private const int MaxAccuracyMeters = 50;    // ReceivePositionService.MaxAccuracyMeters (ID-40)
     private const int MinPasswordLength = 10;    // Balsamiq's rule for ID-30
 
-    private static readonly (int Seconds, string Text)[] IntervalOptions =
-    [
-        (10, "10 seconds"),
-        (15, "15 seconds"),
-        (30, "30 seconds"),
-        (60, "1 minute"),
-        (120, "2 minutes"),
-        (300, "5 minutes")
-    ];
-
-    private int defaultIntervalSeconds = 30;
+    private int defaultIntervalSeconds = SendIntervals.DefaultSeconds;
     private string? saveNotice;
 
     private string currentPassword = "";

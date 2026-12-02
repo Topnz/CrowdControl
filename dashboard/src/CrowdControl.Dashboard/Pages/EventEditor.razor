@@ -1,0 +1,804 @@
+@page "/create-event"
+@page "/edit-event/{EventId:guid}"
+@using CrowdControl.Dashboard.Core.Contracts
+@using CrowdControl.Dashboard.Core.Ports
+@using CrowdControl.Dashboard.Core.State
+@using CrowdControl.Dashboard.Services
+@implements IAsyncDisposable
+@inject IEventsApi EventsApi
+@inject MapService MapService
+@inject NavigationManager Navigation
+
+@* Create Event and Edit Event in one window, after the Balsamiq screen "Create / Edit Event" and
+   its sticky note (CLAUDE.md §1.5): Edit event, Add zone and Edit zone use the same window, titled
+   "Edit event", with the event's values filled in, the saved area and zones on the map, and the
+   buttons Cancel, Save changes and Delete event.
+
+   Create (ID-13): the area is drawn as a polygon; Create event finishes a drawing in progress and
+   sends POST /events, then opens the new event's page.
+   Edit (ID-33): Draw event area makes the saved corners movable (click a corner, then its new
+   place); Save changes takes the edited area and sends PUT /events/{eventId}.
+   Zones (ID-25, edit only for now): Draw zone, a name, and Add zone sends
+   POST /events/{eventId}/zones at once. "?zone=new" (Active Event's Add zone) starts drawing a zone.
+   Not implemented yet: zones on Create Event, capacity (ID-27), Redraw/Edit/Delete zone (ID-34,
+   ID-36), Delete event (ID-35) and the Move points tool. *@
+
+<PageTitle>@(IsEdit ? "Edit event" : "Create event") · CrowdControl</PageTitle>
+
+@if (IsEdit && currentEvent is null)
+{
+    @if (loadError is not null)
+    {
+        <div class="cc-alert cc-alert--danger" role="alert">@loadError</div>
+    }
+    else
+    {
+        <div class="cc-fetching" role="status">
+            <span class="cc-fetching__spinner" aria-hidden="true"></span>
+            <p class="cc-fetching__text">Fetching data…</p>
+        </div>
+    }
+}
+else
+{
+    <header class="cc-page-header">
+        <div>
+            <h1>@(IsEdit ? "Edit event" : "Create event")</h1>
+            <p class="cc-page-header__subtitle">
+                @(IsEdit
+                    ? $"Change {currentEvent!.Name}, its area and its zones."
+                    : "Give the event a name, a time and a send interval, and draw its area on the map.")
+            </p>
+        </div>
+    </header>
+
+    <div class="cc-grid cc-grid--form">
+        <section class="cc-card" aria-label="Event">
+            <form class="cc-card__body cc-card__body--fill" @onsubmit="SaveEventAsync" novalidate>
+                <div class="cc-field">
+                    <label class="cc-label cc-label--required" for="event-name">Event name</label>
+                    <input id="event-name" class="cc-input @Invalid(nameError)" placeholder="e.g. Friday Bar Week 50"
+                           @bind="name" />
+                    @if (nameError is not null)
+                    {
+                        <span class="cc-field-error">@nameError</span>
+                    }
+                </div>
+
+                <div class="cc-field">
+                    <label class="cc-label cc-label--required" for="start-date">Start</label>
+                    <div class="cc-input-row">
+                        <input id="start-date" type="date" class="cc-input" @bind="startDate" />
+                        <input type="time" class="cc-input" aria-label="Start time" @bind="startTime" @bind:format="HH:mm" />
+                    </div>
+                </div>
+
+                <div class="cc-field">
+                    <label class="cc-label cc-label--required" for="end-date">End</label>
+                    <div class="cc-input-row">
+                        <input id="end-date" type="date" class="cc-input @Invalid(TimeError)" @bind="endDate" />
+                        <input type="time" class="cc-input @Invalid(TimeError)" aria-label="End time" @bind="endTime" @bind:format="HH:mm" />
+                    </div>
+                    @if (TimeError is not null)
+                    {
+                        <span class="cc-field-error">@TimeError</span>
+                    }
+                </div>
+
+                <div class="cc-field">
+                    <label class="cc-label cc-label--required" for="send-interval">Send interval</label>
+                    <select id="send-interval" class="cc-select" aria-describedby="send-interval-hint" @bind="sendInterval">
+                        @if (!SendIntervals.Options.Any(option => option.Seconds == sendInterval))
+                        {
+                            @* An event saved with an interval that is not in the list (e.g. 5 s, before the 10 s minimum) *@
+                            <option value="@sendInterval">@sendInterval seconds</option>
+                        }
+                        @foreach (SendIntervalOption option in SendIntervals.Options)
+                        {
+                            <option value="@option.Seconds">@option.Text</option>
+                        }
+                    </select>
+                    <span id="send-interval-hint" class="cc-hint">How often participants' phones send a position.</span>
+                </div>
+
+                @* Kept at the bottom of the card, which is as tall as the map card next to it *@
+                <div class="cc-card__body-end">
+                @if (errors.Count > 0)
+                {
+                    <div class="cc-alert cc-alert--danger cc-form-alert" role="alert">
+                        <div>
+                            @foreach (string error in errors)
+                            {
+                                <div>@error</div>
+                            }
+                        </div>
+                    </div>
+                }
+
+                <hr class="cc-divider" />
+                <div class="cc-actions cc-actions--fill">
+                    <a class="cc-btn cc-btn--secondary" href="@(IsEdit ? $"events/{EventId}" : "")">Cancel</a>
+                    <button type="submit" class="cc-btn cc-btn--primary" disabled="@savingEvent">
+                        @(IsEdit ? "Save changes" : "Create event")
+                    </button>
+                    @if (IsEdit)
+                    {
+                        @* Not implemented yet: deleting an event is ID-35 (with the "Delete event?" dialog) *@
+                        <button type="button" class="cc-btn cc-btn--danger cc-actions__full">
+                            <span class="material-symbols-rounded" aria-hidden="true">delete</span> Delete event
+                        </button>
+                    }
+                </div>
+                </div>
+            </form>
+        </section>
+
+        <section class="cc-card" aria-label="Event area">
+            <div class="cc-card__header cc-card__header--toolbar">
+                <div class="cc-segmented" role="toolbar" aria-label="Map tools">
+                    <button type="button" class="cc-segmented__item" aria-pressed="@(mode == DrawingMode.Area)" @onclick="DrawAreaAsync">
+                        Draw event area
+                    </button>
+                    <button type="button" class="cc-segmented__item" aria-pressed="@(mode == DrawingMode.Zone)" @onclick="DrawZoneAsync"
+                            disabled="@(!IsEdit)" title="@(IsEdit ? null : "Add zones after the event is created")">
+                        Draw zone
+                    </button>
+                    @* Not implemented yet: corners are moved by clicking them while the area is edited *@
+                    <button type="button" class="cc-segmented__item" aria-pressed="false" disabled title="Not available yet">
+                        Move points
+                    </button>
+                    <button type="button" class="cc-segmented__item" @onclick="ClearAsync">Clear</button>
+                </div>
+                <PlaceSearch />
+            </div>
+            <div class="cc-card__body cc-card__body--fill">
+                <div id="map" class="cc-map"></div>
+                <div class="cc-map-footer">
+                    <span class="cc-hint">@MapHint</span>
+                    @if (IsDrawing)
+                    {
+                        <button type="button" class="cc-btn cc-btn--tonal cc-btn--sm" @onclick="RemoveLastPointAsync">
+                            <span class="material-symbols-rounded" aria-hidden="true">undo</span> Undo last point
+                        </button>
+                    }
+                </div>
+                @if (areaError is not null)
+                {
+                    <span class="cc-field-error">@areaError</span>
+                }
+            </div>
+        </section>
+    </div>
+
+    @if (IsEdit)
+    {
+        <section class="cc-card cc-zones-card" aria-label="Zones">
+            <div class="cc-card__header">
+                <h2 class="cc-card__title">Zones (@zones.Count)</h2>
+            </div>
+            <div class="cc-card__body">
+                <table class="cc-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Zone name</th>
+                            <th scope="col">Max capacity (optional)</th>
+                            <th scope="col">Notify at 90 %</th>
+                            <th scope="col"><span class="visually-hidden">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (ZoneDto zone in zones)
+                        {
+                            <tr>
+                                <td>@zone.Name</td>
+                                @* Zones have no capacity until ID-27 *@
+                                <td class="cc-muted">–</td>
+                                <td class="cc-muted">–</td>
+                                <td class="cc-zones-card__actions">
+                                    @* Not implemented yet: redrawing and editing a zone are ID-34, deleting ID-36 *@
+                                    <button type="button" class="cc-btn cc-btn--ghost cc-btn--sm">Redraw</button>
+                                    <button type="button" class="cc-btn cc-btn--ghost cc-btn--sm">Edit</button>
+                                    <button type="button" class="cc-btn cc-btn--ghost cc-btn--sm cc-text-danger">Delete</button>
+                                </td>
+                            </tr>
+                        }
+                        <tr>
+                            <td>
+                                <input class="cc-input @Invalid(zoneNameError)" placeholder="e.g. Sektion A" aria-label="New zone's name"
+                                       @ref="zoneNameInput" @bind="zoneName" />
+                                @if (zoneNameError is not null)
+                                {
+                                    <span class="cc-field-error">@zoneNameError</span>
+                                }
+                            </td>
+                            <td>
+                                @* Shown as on the board; nothing to send it with until ID-27 *@
+                                <input class="cc-input" type="number" placeholder="optional" aria-label="New zone's max capacity"
+                                       disabled title="Zone capacity is not saved yet" />
+                            </td>
+                            <td class="cc-muted">–</td>
+                            <td class="cc-zones-card__actions">
+                                <button type="button" class="cc-btn cc-btn--secondary cc-btn--sm" @onclick="DrawZoneAsync">
+                                    <span class="material-symbols-rounded" aria-hidden="true">draw</span> Draw on map
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                @if (zoneError is not null)
+                {
+                    <div class="cc-alert cc-alert--danger cc-form-alert" role="alert">@zoneError</div>
+                }
+                @if (zoneNotice is not null)
+                {
+                    <div class="cc-alert cc-alert--success cc-form-alert" role="status">@zoneNotice</div>
+                }
+
+                <div class="cc-map-footer">
+                    <span class="cc-hint">Zones must be drawn inside the event area. New zones show in the live overview straight away.</span>
+                    <button type="button" class="cc-btn cc-btn--primary cc-btn--sm" disabled="@savingZone" @onclick="AddZoneAsync">
+                        <span class="material-symbols-rounded" aria-hidden="true">add</span> Add zone
+                    </button>
+                </div>
+            </div>
+        </section>
+    }
+}
+
+@code {
+    [Parameter]
+    public Guid? EventId { get; set; }
+
+    // "new" when Active Event's Add zone opened the page: drawing a zone starts at once
+    [SupplyParameterFromQuery(Name = "zone")]
+    public string? ZoneQuery { get; set; }
+
+    // What a drawing on the map is for: the event's area, or a new zone (edit only)
+    private enum DrawingMode { None, Area, Zone }
+
+    private bool IsEdit => EventId is not null;
+
+    private string name = "";
+    private DateOnly? startDate;
+    private TimeOnly? startTime;
+    private DateOnly? endDate;
+    private TimeOnly? endTime;
+    private int sendInterval = SendIntervals.DefaultSeconds;
+
+    // The area that is sent: drawn on Create, the saved one (or its edited corners) on Edit
+    private List<GeoPointDto>? area;
+    // The corners the last finished drawing sent back (finishPolygonDrawing → OnPolygonCompleted)
+    private List<GeoPointDto>? polygon;
+    private DrawingMode mode = DrawingMode.None;
+
+    private EventDto? currentEvent;
+    private List<ZoneDto> zones = [];
+    private string? loadError;
+    private Guid? shownEventId;
+    private bool shownOnce;
+
+    private bool mapReady;
+    private bool savingEvent;
+    private string? nameError;
+    private string? timeApiError;
+    private string? areaError;
+    private List<string> errors = [];
+
+    private string? zoneName;
+    private ElementReference zoneNameInput;
+    // A zone drawn to the end but not saved yet (e.g. its name was taken), so it is not lost
+    private List<GeoPointDto>? drawnZone;
+    private bool savingZone;
+    private string? zoneNameError;
+    private string? zoneError;
+    private string? zoneNotice;
+
+    private DateTimeOffset? Start => Combine(startDate, startTime);
+    private DateTimeOffset? End => Combine(endDate, endTime);
+
+    // Shown as soon as both times are filled in, as on the board; the Api's own message wins after a 400
+    private string? TimeError => timeApiError ?? (Start is DateTimeOffset start && End is DateTimeOffset end && end <= start
+        ? "End must be after start"
+        : null);
+
+    private bool IsDrawing => IsEdit ? mode != DrawingMode.None : area is null;
+
+    private string MapHint => (IsEdit, mode) switch
+    {
+        (false, _) when area is null => "Click on the map to add points. Create event closes the area.",
+        (false, _) => "The area is drawn. Clear draws it again.",
+        (true, DrawingMode.Area) => "Click a corner, then click its new place. Clicking elsewhere adds a corner. Save changes keeps the new area.",
+        (true, DrawingMode.Zone) => "Click on the map to add the zone's points, then give it a name and press Add zone.",
+        _ => "Draw event area changes the area. Draw zone adds a zone."
+    };
+
+    protected override void OnInitialized()
+    {
+        MapService.PolygonCompleted += HandlePolygonCompleted;
+    }
+
+    // Also runs when the sidebar's + opens Create Event from Edit Event: Blazor keeps this component
+    // for both routes, so the page starts over when the event changes
+    protected override async Task OnParametersSetAsync()
+    {
+        if (shownOnce && shownEventId == EventId)
+        {
+            return;
+        }
+        shownOnce = true;
+        shownEventId = EventId;
+
+        if (mapReady)
+        {
+            mapReady = false;
+            await MapService.RemoveMapAsync();
+        }
+        ResetPage();
+
+        if (EventId is Guid eventId)
+        {
+            try
+            {
+                EventDto loaded = await EventsApi.GetEventAsync(eventId);
+                if (EventId != eventId)
+                {
+                    return; // another event was opened while this one loaded
+                }
+                currentEvent = loaded;
+                FillIn(loaded);
+            }
+            catch (EventNotFoundException)
+            {
+                Navigation.NavigateTo("events/not-found");
+            }
+            catch (HttpRequestException)
+            {
+                loadError = "The event could not be fetched. Is the Api running?";
+            }
+            catch (Exception)
+            {
+                loadError = "The event could not be fetched. Try again.";
+            }
+        }
+        else
+        {
+            // From the next whole hour, four hours long
+            DateTime now = DateTime.Now;
+            DateTime start = now.Date.AddHours(now.Hour + 1);
+            SetTimes(start, start.AddHours(4));
+        }
+    }
+
+    // The map needs its <div>, which Edit Event only renders once the event has loaded
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (mapReady || (IsEdit && currentEvent is null))
+        {
+            return;
+        }
+        mapReady = true;
+        // No live data on this page, so the heatmap feed is not started
+        await MapService.InitializeAsync(startHeatmapFeed: false);
+
+        if (currentEvent is null)
+        {
+            mode = DrawingMode.Area;
+            await MapService.StartPolygonDrawingAsync();
+        }
+        else
+        {
+            await MapService.ShowEventAsync(currentEvent);
+            if (string.Equals(ZoneQuery, "new", StringComparison.OrdinalIgnoreCase))
+            {
+                await DrawZoneAsync();
+                await zoneNameInput.FocusAsync();
+            }
+        }
+        StateHasChanged();
+    }
+
+    private void ResetPage()
+    {
+        currentEvent = null;
+        zones = [];
+        loadError = null;
+        name = "";
+        sendInterval = SendIntervals.DefaultSeconds;
+        area = null;
+        polygon = null;
+        mode = DrawingMode.None;
+        nameError = null;
+        timeApiError = null;
+        areaError = null;
+        errors = [];
+        zoneName = null;
+        drawnZone = null;
+        zoneNameError = null;
+        zoneError = null;
+        zoneNotice = null;
+    }
+
+    private void FillIn(EventDto loaded)
+    {
+        name = loaded.Name;
+        // The Api sends UTC; the date and time fields show the browser's local time
+        SetTimes(loaded.StartTime.ToLocalTime(), loaded.EndTime.ToLocalTime());
+        sendInterval = loaded.SendIntervalSeconds;
+        area = loaded.Area;
+        zones = loaded.Zones;
+    }
+
+    private void SetTimes(DateTime start, DateTime end)
+    {
+        startDate = DateOnly.FromDateTime(start);
+        startTime = TimeOnly.FromDateTime(start);
+        endDate = DateOnly.FromDateTime(end);
+        endTime = TimeOnly.FromDateTime(end);
+    }
+
+    private async Task SaveEventAsync()
+    {
+        // Set before the first await: Blazor renders the disabled button at that await, and the
+        // check stops a click that was already queued (a double click would send the request twice)
+        if (savingEvent)
+        {
+            return;
+        }
+        savingEvent = true;
+        nameError = null;
+        timeApiError = null;
+        areaError = null;
+        errors = [];
+
+        try
+        {
+            // A drawing of the area in progress is finished and kept; a zone being drawn is not saved
+            await TakeDrawnAreaAsync();
+
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                nameError = "Enter the event's name";
+            }
+            if (Start is null || End is null)
+            {
+                timeApiError = "Enter a date and a time for both start and end";
+            }
+            if (area is null)
+            {
+                areaError = "Draw the event's area with at least 3 points";
+            }
+            if (nameError is not null || TimeError is not null || areaError is not null)
+            {
+                return;
+            }
+
+            if (EventId is Guid eventId)
+            {
+                await EventsApi.EditEventAsync(eventId, new EditEventRequestDto
+                {
+                    Name = name.Trim(),
+                    StartTime = Start!.Value,
+                    EndTime = End!.Value,
+                    SendIntervalSeconds = sendInterval,
+                    Area = area!
+                });
+                Navigation.NavigateTo($"events/{eventId}");
+            }
+            else
+            {
+                EventDto created = await EventsApi.CreateEventAsync(new CreateEventRequestDto
+                {
+                    Name = name.Trim(),
+                    StartTime = Start!.Value,
+                    EndTime = End!.Value,
+                    SendIntervalSeconds = sendInterval,
+                    Area = area!
+                });
+                Navigation.NavigateTo($"events/{created.EventId}");
+            }
+        }
+        catch (ApiValidationException exception)
+        {
+            foreach ((string key, string[] messages) in exception.Errors)
+            {
+                ShowEventError(key, messages);
+            }
+            if (exception.Errors.Count == 0)
+            {
+                // A 400 without "errors" would otherwise show nothing
+                errors.Add("The Api rejected the event. Check the fields and try again.");
+            }
+            // Only Create Event draws the area again; Edit Event keeps its corners to be moved
+            if (!IsEdit && exception.Errors.Keys.Any(key => FieldOf(key) is "area" or "points"))
+            {
+                await RestartAreaDrawingAsync();
+            }
+        }
+        catch (EventNotFoundException)
+        {
+            Navigation.NavigateTo("events/not-found");
+        }
+        catch (HttpRequestException)
+        {
+            errors.Add($"The event could not be {(IsEdit ? "saved" : "created")}. Is the Api running?");
+        }
+        catch (Exception)
+        {
+            // E.g. a timeout or an answer that is not JSON: a message instead of Blazor's error bar
+            errors.Add($"The event could not be {(IsEdit ? "saved" : "created")}. Try again.");
+        }
+        finally
+        {
+            savingEvent = false;
+        }
+    }
+
+    // The Api's keys come normalized from HttpEventsApi ("name", "endTime", "area[1].latitude")
+    private void ShowEventError(string key, string[] messages)
+    {
+        switch (FieldOf(key))
+        {
+            case "name":
+                nameError = "The name is missing, or another event has the same name and start time";
+                break;
+            case "startTime" or "endTime":
+                timeApiError = "End must be after start and in the future";
+                break;
+            case "area" or "points":
+                areaError = IsEdit
+                    ? "The area needs at least 3 points, its edges must not cross, and every zone must lie inside it"
+                    : "The area needs at least 3 points, and its edges must not cross";
+                break;
+            case "sendInterval" or "sendIntervalSeconds":
+                errors.Add("Choose a send interval");
+                break;
+            case "request":
+                // ASP.NET's key when the body cannot be read as a request at all
+                errors.Add("The Api could not read the event. Check that every field is filled in.");
+                break;
+            default:
+                errors.AddRange(messages);
+                break;
+        }
+    }
+
+    private static string FieldOf(string key) => key.Split('.', '[')[0];
+
+    // Finishes a drawing of the area and keeps it in area. finishPolygonDrawing waits for
+    // OnPolygonCompleted, so polygon holds the corners when it returns. With fewer than 3 corners
+    // nothing is sent back: Create keeps drawing with the corners already clicked, Edit keeps its
+    // saved area.
+    private async Task TakeDrawnAreaAsync()
+    {
+        if (mode != DrawingMode.Area)
+        {
+            return;
+        }
+        polygon = null;
+        await MapService.FinishPolygonDrawingAsync();
+        if (polygon is { Count: >= 3 })
+        {
+            area = polygon;
+            mode = DrawingMode.None;
+            if (currentEvent is not null)
+            {
+                // Show the new outline until it is saved; the page's copy of the event, not the Api's
+                await MapService.ShowEventAsync(WithArea(currentEvent, area));
+            }
+        }
+        polygon = null;
+    }
+
+    private async Task DrawAreaAsync()
+    {
+        if (!IsEdit)
+        {
+            // Starting over is only needed once an area has been closed
+            if (area is not null)
+            {
+                await RestartAreaDrawingAsync();
+            }
+            return;
+        }
+        if (mode == DrawingMode.Area || area is null)
+        {
+            return;
+        }
+        drawnZone = null;
+        mode = DrawingMode.Area;
+        await MapService.ChangePolygonDrawing(area);
+    }
+
+    private async Task DrawZoneAsync()
+    {
+        if (!IsEdit || mode == DrawingMode.Zone)
+        {
+            return;
+        }
+        // An area being edited is kept (and sent with Save changes) before the zone is drawn
+        await TakeDrawnAreaAsync();
+        polygon = null;
+        drawnZone = null;
+        zoneNotice = null;
+        mode = DrawingMode.Zone;
+        await MapService.StartPolygonDrawingAsync();
+    }
+
+    private async Task ClearAsync()
+    {
+        areaError = null;
+        if (!IsEdit)
+        {
+            await RestartAreaDrawingAsync();
+            return;
+        }
+        // Throws away the drawing in progress; the area stays as it was before it
+        await MapService.CancelPolygonDrawingAsync();
+        polygon = null;
+        drawnZone = null;
+        mode = DrawingMode.None;
+    }
+
+    private async Task RestartAreaDrawingAsync()
+    {
+        area = null;
+        polygon = null;
+        mode = DrawingMode.Area;
+        await MapService.CancelPolygonDrawingAsync();
+        await MapService.StartPolygonDrawingAsync();
+    }
+
+    private Task RemoveLastPointAsync() => MapService.RemoveLastPointAsync();
+
+    // Saves the drawn zone at once (POST /events/{eventId}/zones, ID-25); the event's other changes
+    // wait for Save changes. Capacity is not sent: CreateZoneRequest has none until ID-27.
+    private async Task AddZoneAsync()
+    {
+        if (savingZone || EventId is not Guid eventId || currentEvent is null)
+        {
+            return;
+        }
+        savingZone = true;
+        zoneNameError = null;
+        zoneError = null;
+        zoneNotice = null;
+
+        try
+        {
+            if (mode != DrawingMode.Zone && drawnZone is null)
+            {
+                zoneError = "Press Draw zone and draw the zone on the map first.";
+                return;
+            }
+            // Checked before the drawing is finished, so a missing name does not cost the drawing
+            if (string.IsNullOrWhiteSpace(zoneName))
+            {
+                zoneNameError = "Enter the zone's name";
+                return;
+            }
+
+            // A zone finished by an earlier attempt (e.g. its name was taken) is reused
+            if (drawnZone is null)
+            {
+                polygon = null;
+                await MapService.FinishPolygonDrawingAsync();
+                drawnZone = polygon;
+                polygon = null;
+            }
+            if (drawnZone is not { Count: >= 3 })
+            {
+                // finishPolygonDrawing does nothing with fewer than 3 corners, so the drawing goes on
+                drawnZone = null;
+                zoneError = "Draw the zone with at least 3 points.";
+                return;
+            }
+
+            ZoneDto created = await EventsApi.CreateZoneAsync(eventId,
+                new CreateZoneRequestDto { Name = zoneName.Trim(), Area = drawnZone });
+
+            // The returned zone is the server's version, so the event is not fetched again
+            zones.Add(created);
+            zoneNotice = $"Zone \"{created.Name}\" is saved.";
+            zoneName = null;
+            drawnZone = null;
+            mode = DrawingMode.None;
+            await MapService.CancelPolygonDrawingAsync();
+            await MapService.ShowEventAsync(WithArea(currentEvent, area ?? currentEvent.Area));
+        }
+        catch (ApiValidationException exception)
+        {
+            foreach ((string key, string[] messages) in exception.Errors)
+            {
+                switch (FieldOf(key))
+                {
+                    case "name":
+                        zoneNameError = "The name is missing, or the event already has a zone with that name";
+                        break;
+                    case "area" or "points":
+                        zoneError = "The zone must lie inside the event's saved area, and its edges must not cross. Draw it again.";
+                        break;
+                    default:
+                        zoneError = string.Join(" ", messages);
+                        break;
+                }
+            }
+            if (exception.Errors.Count == 0)
+            {
+                zoneError = "The Api rejected the zone. Check its name and drawing.";
+            }
+            // Only an error about the area means the zone has to be drawn again; the name is kept
+            if (exception.Errors.Keys.Any(key => FieldOf(key) is "area" or "points"))
+            {
+                drawnZone = null;
+                polygon = null;
+                await MapService.StartPolygonDrawingAsync();
+                mode = DrawingMode.Zone;
+            }
+        }
+        catch (EventNotFoundException)
+        {
+            Navigation.NavigateTo("events/not-found");
+        }
+        catch (HttpRequestException)
+        {
+            // The drawn zone is kept, so it can be saved again when the Api answers
+            zoneError = "The zone could not be saved. Is the Api running?";
+        }
+        catch (Exception)
+        {
+            zoneError = "The zone could not be saved. Try again.";
+        }
+        finally
+        {
+            savingZone = false;
+        }
+    }
+
+    // The page's view of the event: its zones as saved, its area as edited
+    private EventDto WithArea(EventDto source, List<GeoPointDto> newArea) => new()
+    {
+        EventId = source.EventId,
+        Name = source.Name,
+        StartTime = source.StartTime,
+        EndTime = source.EndTime,
+        SendIntervalSeconds = source.SendIntervalSeconds,
+        Area = newArea,
+        Zones = zones
+    };
+
+    private void HandlePolygonCompleted(List<GeoPointDto> corners)
+    {
+        polygon = corners;
+        if (!IsEdit)
+        {
+            area = corners;
+            mode = DrawingMode.None;
+            areaError = null;
+        }
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    // The browser's local date and time, with its UTC offset at that moment
+    private static DateTimeOffset? Combine(DateOnly? date, TimeOnly? time)
+    {
+        if (date is not DateOnly day || time is not TimeOnly clock)
+        {
+            return null;
+        }
+        DateTime local = day.ToDateTime(clock);
+        return new DateTimeOffset(local, TimeZoneInfo.Local.GetUtcOffset(local));
+    }
+
+    private static string? Invalid(string? error) => error is null ? null : "cc-input--invalid";
+
+    public async ValueTask DisposeAsync()
+    {
+        // Unsubscribed before the first await, because Blazor starts the next page without waiting
+        MapService.PolygonCompleted -= HandlePolygonCompleted;
+        if (mapReady)
+        {
+            await MapService.DisposeAsync();
+        }
+    }
+}

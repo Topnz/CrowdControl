@@ -39,14 +39,14 @@ else
             <p class="cc-page-header__subtitle">@Details(currentEvent)</p>
         </div>
         <div class="cc-actions">
-            <a class="cc-btn cc-btn--secondary cc-btn--sm" href="@($"edit-event/{currentEvent.EventId}")">
+            <a class="cc-btn cc-btn--secondary" href="@($"edit-event/{currentEvent.EventId}")">
                 <span class="material-symbols-rounded" aria-hidden="true">edit</span> Edit event
             </a>
-            <a class="cc-btn cc-btn--secondary cc-btn--sm" href="@($"events/{currentEvent.EventId}/zones")">
+            <a class="cc-btn cc-btn--secondary" href="@($"edit-event/{currentEvent.EventId}?zone=new")">
                 <span class="material-symbols-rounded" aria-hidden="true">add</span> Add zone
             </a>
             @* Not implemented yet: deleting an event is ID-35 (with the "Delete event?" dialog) *@
-            <button type="button" class="cc-btn cc-btn--danger-outline cc-btn--sm">
+            <button type="button" class="cc-btn cc-btn--danger-outline">
                 <span class="material-symbols-rounded" aria-hidden="true">delete</span> Delete event
             </button>
         </div>
@@ -87,7 +87,8 @@ else
             <div class="cc-card__header">
                 <h2 class="cc-card__title">Zones (@zones.Count)</h2>
             </div>
-            <div class="cc-card__body">
+            @* Shows 4 zones and scrolls after that, so many zones do not stretch the map next to it *@
+            <div class="cc-card__body cc-zone-list">
                 @if (zones.Count == 0)
                 {
                     <p class="cc-muted">The event has no zones yet.</p>
@@ -118,7 +119,7 @@ else
                 }
             </div>
             <div class="cc-card__footer">
-                <a class="cc-btn cc-btn--secondary cc-btn--sm cc-btn--block" href="@($"events/{currentEvent.EventId}/zones")">
+                <a class="cc-btn cc-btn--secondary cc-btn--sm cc-btn--block" href="@($"edit-event/{currentEvent.EventId}?zone=new")">
                     <span class="material-symbols-rounded" aria-hidden="true">add</span> Add zone
                 </a>
             </div>
