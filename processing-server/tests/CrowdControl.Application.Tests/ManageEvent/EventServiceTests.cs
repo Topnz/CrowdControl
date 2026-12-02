@@ -10,11 +10,12 @@ namespace CrowdControl.Application.Tests.ManageEvent;
 public class EventServiceTests
 {
     private readonly FakeEventRepository _repository = new FakeEventRepository();
+    private readonly FakeEventChangePublisher _publisher = new FakeEventChangePublisher();
     private readonly EventService _service;
 
     public EventServiceTests()
     {
-        _service = new EventService(_repository);
+        _service = new EventService(_repository, _publisher);
     }
 
     [Fact]
@@ -271,6 +272,82 @@ public class EventServiceTests
     }
 
     // The same four corners with the last two swapped, so two edges cross in the middle
+    // --- Publishing to ingestion-server (ID-23) ---
+
+    [Fact]
+    public async Task CreateAsync_ValidValues_PublishesCreatedWithTheSavedEvent()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+
+        Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Triangle(), CancellationToken.None);
+
+        Event published = Assert.Single(_publisher.Created);
+        Assert.Same(created, published);
+        Assert.NotEqual(Guid.Empty, published.Id);
+        Assert.Empty(_publisher.Updated);
+    }
+
+    [Fact]
+    public async Task CreateAsync_Invalid_PublishesNothing()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.CreateAsync("Roskilde", start, start.AddHours(-1), 10, Triangle(), CancellationToken.None));
+
+        Assert.Empty(_publisher.Created);
+    }
+
+    [Fact]
+    public async Task EditAsync_ExistingEvent_PublishesUpdatedWithTheChangedEvent()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+        Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Triangle(), CancellationToken.None);
+
+        await _service.EditAsync(created.Id, "Roskilde 2026", start, start.AddHours(24), 30, Triangle(), CancellationToken.None);
+
+        Event published = Assert.Single(_publisher.Updated);
+        Assert.Equal(created.Id, published.Id);
+        Assert.Equal("Roskilde 2026", published.Name);
+    }
+
+    [Fact]
+    public async Task EditAsync_Invalid_PublishesNothing()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+        Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Triangle(), CancellationToken.None);
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.EditAsync(created.Id, "Renamed", start, start.AddHours(-1), 10, Triangle(), CancellationToken.None));
+
+        Assert.Empty(_publisher.Updated);
+    }
+
+    [Fact]
+    public async Task AddZoneAsync_ZoneInsideTheEvent_PublishesUpdatedWithTheNewZone()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+        Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Triangle(), CancellationToken.None);
+
+        Zone zone = await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), CancellationToken.None);
+
+        Event published = Assert.Single(_publisher.Updated);
+        Assert.Equal(zone.Id, Assert.Single(published.Zones).Id);
+    }
+
+    [Fact]
+    public async Task AddZoneAsync_NameTaken_PublishesOnlyTheFirstZone()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+        Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Triangle(), CancellationToken.None);
+        await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), CancellationToken.None);
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.AddZoneAsync(created.Id, "orange scene", Triangle(), CancellationToken.None));
+
+        Assert.Single(_publisher.Updated);
+    }
+
     private static List<GeoPoint> BowTie(List<GeoPoint> square)
     {
         return [square[0], square[1], square[3], square[2]];

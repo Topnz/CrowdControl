@@ -2,8 +2,9 @@
 
 namespace CrowdControl.Application.ManageEvent;
 
-// Rule: ID is only valid after the event is saved
-public class EventService(IEventRepository eventRepository)
+// Rule: ID is only valid after the event is saved.
+// Every change is published to ingestion-server after it is saved (ID-23).
+public class EventService(IEventRepository eventRepository, IEventChangePublisher eventChangePublisher)
 {
     public async Task<Event> CreateAsync(string name, DateTime startTime, DateTime endTime, int sendInterval, IEnumerable<GeoPoint> geoPoints, CancellationToken ct)
     {
@@ -20,7 +21,8 @@ public class EventService(IEventRepository eventRepository)
         Boundary boundary = new Boundary(geoPoints);
         Event newEvent = new Event(name, startTime, endTime, sendInterval, boundary);
         await eventRepository.SaveAsync(newEvent, ct);
-        
+        await eventChangePublisher.PublishCreatedAsync(newEvent, ct);
+
         return newEvent;
     }
 
@@ -43,6 +45,7 @@ public class EventService(IEventRepository eventRepository)
         Boundary boundary = new Boundary(geoPoints);
         existingEvent.Update(name, startTime, endTime, sendInterval, boundary);
         await eventRepository.UpdateAsync(existingEvent, ct);
+        await eventChangePublisher.PublishUpdatedAsync(existingEvent, ct);
 
         return existingEvent;
     }
@@ -71,6 +74,9 @@ public class EventService(IEventRepository eventRepository)
         Zone zone = new Zone(Guid.CreateVersion7(), name, new Boundary(geoPoints));
         existingEvent.AddZone(zone);
         await eventRepository.UpdateAsync(existingEvent, ct);
+
+        // A new zone is sent as EventUpdated with the whole zone list (contract)
+        await eventChangePublisher.PublishUpdatedAsync(existingEvent, ct);
 
         return zone;
     }

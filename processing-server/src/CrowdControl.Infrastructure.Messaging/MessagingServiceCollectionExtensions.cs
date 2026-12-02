@@ -1,3 +1,4 @@
+using CrowdControl.Application.ManageEvent;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -9,6 +10,18 @@ public static class MessagingServiceCollectionExtensions
     {
         services.Configure<RabbitMqOptions>(configuration.GetSection("RabbitMq"));
         services.AddHostedService<RabbitMqPositionConsumer>();
+        services.AddSingleton<IEventChangePublisher, RabbitMqEventChangePublisher>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Messaging without RabbitMQ (Offline and the integration tests): event changes are only
+    /// logged, and no positions are received.
+    /// </summary>
+    public static IServiceCollection AddFakeMessaging(this IServiceCollection services)
+    {
+        services.AddSingleton<IEventChangePublisher, LoggingEventChangePublisher>();
 
         return services;
     }

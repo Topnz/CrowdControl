@@ -14,7 +14,9 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 >
 > The URL contains the password: it is shared privately in the team or copied from the Neon console (Connect, connection pooling off). It must **never** be written in this file, in git or in the chat; tell the user to paste it only into their own terminal. Keep the quotes, since the URL contains `&`. Check with `dotnet user-secrets list --id d0927609-eee8-4d73-90ba-85a6780428e0` (prints the password, own terminal only), then start the Api and look for the `neon.tech` host in the log. Details in README ("Hosted main-db (Neon)").
 >
-> **In this sprint, not started (decided 2026-12-01):** publish `EventCreated` to ingestion (ID-23), so ingestion knows new events without a restart (§9.2).
+> **ID-23: event changes go over RabbitMQ (PR #46, 2026-12-02).** Creating or editing an event, or adding a zone, reaches ingestion in under a second without a restart (§9.8). This also meets ID-33's criterion "slår igennem i ingestion-serveren". Not done: `event.deleted` is only published once ID-35 has a delete endpoint.
+>
+> **A test event in the shared Neon main-db (2026-12-02):** "Offline check" (`01a2363a-3301-7ed3-8919-bc965350569b`) was created by mistake while testing `Api – offline`. Delete it in the Neon console with `DELETE FROM events WHERE id = '01a2363a-3301-7ed3-8919-bc965350569b';` (cascade removes its corners), then remove this item. Cause: in `Offline`, `Program.cs` adds user secrets after the environment variables, so `ConnectionStrings__MainDb` cannot override a Neon user secret there (it can in Development).
 >
 > **ID-28 and ID-29 (rate limit and send interval) are merged (PR #45, 2026-12-02)** (§9.6). **ID-21 (sharing stops when the event ends) is coded on branch `feat/id-21-auto-stop`** (§9.7). Left for all three: try the mobile app in a browser against `Ingestion – offline` (for ID-21 with a short demo event, see §9.7), and look at the updated diagrams (PlantUML preview, draw.io), since they were not rendered.
 >
@@ -603,14 +605,15 @@ Hvert Infrastructure-projekt eksponerer en extension-metode (`AddPersistence`, `
 // Application/Ports
 public interface IPositionSource  { IAsyncEnumerable<PositionReceived> ReadAsync(CancellationToken ct); }
 public interface IHeatmapNotifier { Task PushAsync(HeatmapSnapshot s, CancellationToken ct); }
-public interface IEventPublisher  { Task PublishAsync(EventChanged e, CancellationToken ct); }
+public interface IEventChangePublisher { Task PublishCreatedAsync(Event e, CancellationToken ct);
+                                      Task PublishUpdatedAsync(Event e, CancellationToken ct); }
 
 // Api/Program.cs  (composition root)
 builder.Services.AddApplication();
 builder.Services.AddPersistence(builder.Configuration);
 
 if (builder.Environment.IsEnvironment("Offline"))
-    builder.Services.AddFakeMessaging();      // genererer syntetiske positioner
+    builder.Services.AddFakeMessaging();      // LoggingEventChangePublisher; no positions are received
 else
     builder.Services.AddRabbitMqMessaging(builder.Configuration);
 
@@ -768,7 +771,7 @@ The dashboard is its own container in C2, but it used to live in `CrowdControl.P
 
 **Follow-ups:**
 
-- [ ] **ID-23: publish `EventCreated`.** Today ingestion-server only learns about a new event via `GET /events/active` at its own startup. ID-13's last acceptance criterion ("Ingestion-serveren kender eventet") is met that way; without a restart needs an `IEventPublisher` port with a fake and a RabbitMQ adapter in C#, and a listener in Java's `adapter-rabbit-in`. The contract (`EventCreated.v1.json`, `messaging.yaml`) is already complete.
+- [x] **ID-23: publish `EventCreated`** (done 2026-12-02, §9.8). Before, ingestion-server only learned about a new event via `GET /events/active` at its own startup. ID-13's last acceptance criterion ("Ingestion-serveren kender eventet") is met that way; without a restart needs an `IEventPublisher` port with a fake and a RabbitMQ adapter in C#, and a listener in Java's `adapter-rabbit-in`. The contract (`EventCreated.v1.json`, `messaging.yaml`) is already complete.
 - [x] **`GET /events/{eventId}`** in `processing-api.yaml` and `EventsController` (done in ID-25, §9.3).
 - [x] **EF Core repositories and a migration** for events, zones and history (2026-12-01, §9.4). `Persistence:Mode` defaults to `Database`.
 - [x] **`Zone` has an `Id`** and `EventMapping` sends the event's zones (done in ID-25, §9.3).
@@ -860,12 +863,10 @@ main-db follows the GR diagram (§1.4): `organizers`, `events`, `event_perimeter
 
 **Notes:**
 
-- `createOrReplace` replaces the whole event, its area and zones in one transaction, which fits `EventCreated`/`EventUpdated` in **ID-23** (both carry the whole event): the listener only has to call `createOrReplace` and `delete`.
+- `createOrReplace` replaces the whole event, its area and zones in one transaction, which fits `EventCreated`/`EventUpdated` (both carry the whole event). ID-23's listener uses it and `delete` directly (§9.8).
 - **Open:** an event deleted in the Api while ingestion is down stays in event-db until its `end_time`. Belongs to ID-23/ID-35 (`EventDeleted`), or `SyncActiveEventsService` could later remove events that `GET /events/active` no longer returns.
 - `./mvnw clean verify` needs Docker: `JdbcActiveEventRepositoryTest` runs against `postgres:17` with Testcontainers (GitHub Actions' `ubuntu-latest` has Docker).
 - The demo event (`DemoEventSeeder`) is written to event-db in `lokal`/`LAN` and gets new times at every start.
-
----
 
 ### 9.6 ID-28 and ID-29: rate limit and send interval (2026-12-02)
 
@@ -901,6 +902,26 @@ Only `mobile-app/app.js` changes; ingestion-server already sends `endTime` in `G
   - The app uses the phone's clock, like the server's time check of `timestamp` (open question under ID-41, §9).
 - **To try it:** start ingestion with a short demo event, `.\mvnw.cmd -pl bootstrap -am spring-boot:run "-Dspring-boot.run.profiles=offline" "-Dspring-boot.run.arguments=--crowdcontrol.demo-event.duration=3m"`, open `http://localhost:8080/?event=00000000-0000-0000-0000-000000000001`, consent, and wait: the app should show the message, the consent button should be back, and DevTools should show no more `POST /positions`. Not tried in a browser yet (2026-12-02).
 - Diagrams updated: `sekvensdiagrammer/sd-send-position.puml` (stores `endTime`, the check in the loop, `opt` "eventet slutter"), `kommunikationsprotokol/protocol-send-position.puml` and `protocol-overview.puml`.
+
+### 9.8 ID-23: event changes over RabbitMQ (2026-12-02)
+
+`EventService` publishes every change after it is saved, through the port `IEventChangePublisher` (Application): `CreateAsync` → `event.created`, `EditAsync` and `AddZoneAsync` → `event.updated` with the whole event and its zones (`EventChangeMessage`, checked against `EventCreated.v1.json`/`EventUpdated.v1.json` by `EventChangeMessageContractTests`). `RabbitMqEventChangePublisher` (Infrastructure.Messaging) sends them on the `event-changes` exchange; `LoggingEventChangePublisher` is the fake for `Offline` and the integration tests (`AddFakeMessaging`). In ingestion, `EventChangeListener` (`adapter-rabbit-in`) reads its own queue and calls `ApplyEventChangeUseCase` (`ApplyEventChangeService` → `ActiveEventRepository.createOrReplace`/`delete`). Measured locally: a new event accepts positions 0.8 s after `POST /events` (ID-23 asks for 30 s).
+
+**Decisions:**
+
+1. **RabbitMQ down when publishing:** the publisher logs the error and does not throw, so the Api still answers 201/200 (the event is saved in main-db); ingestion gets the event at its next start (`GET /events/active`). It gives up after 3 s (`RequestedConnectionTimeout`), so a request never hangs. No outbox.
+2. **Exchange `event-changes`:** topic, durable, declared by both sides with the same arguments, so either may start first.
+3. **Queue `ingestion.event-changes`:** ingestion's own, durable, bound with `event.*`, so changes made while ingestion is down wait in the queue.
+4. **`event.deleted`** is handled by Java but only published once there is a delete endpoint (ID-35). C#'s ID-39 job does not publish it, since ingestion deletes ended events itself (§9.5).
+5. **Bad messages are discarded:** invalid JSON, a missing field, data the domain rejects or an unknown routing key give `AmqpRejectAndDontRequeueException`. Other errors (e.g. event-db down) are retried 5 times with a growing pause (`spring.rabbitmq.listener.simple.retry.*`), then dropped; the next start's sync fetches the event again.
+6. **Java's message DTOs are a copy** of `adapter-processing-client`'s (`EventMessage` etc.), since adapters do not depend on each other; `contracts/` keeps them the same.
+
+**Known limits (not solved):**
+
+- **Race at startup:** if an event changes while ingestion runs its startup sync, the sync's older copy can overwrite the newer one from the queue. The window is a few milliseconds and the next change fixes it; a version or `updated_at` column would solve it.
+- A change published while RabbitMQ is down reaches ingestion only at its next start (decision 1).
+
+---
 
 ## 10. Regler for Claude Code i dette repo
 

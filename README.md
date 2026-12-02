@@ -85,7 +85,7 @@ By default the Api uses docker's main-db (`ConnectionStrings:MainDb` in the Api'
    dotnet user-secrets set "ConnectionStrings:MainDb" "postgresql://…" --id d0927609-eee8-4d73-90ba-85a6780428e0
    ```
 
-   or as the environment variable `ConnectionStrings__MainDb`. Both work in all three modes. Remove it again with `dotnet user-secrets remove "ConnectionStrings:MainDb" --project processing-server/src/CrowdControl.Api`.
+   or as the environment variable `ConnectionStrings__MainDb`. Both work in all three modes. Note: in `offline` the user secret wins over the environment variable (the Api adds user secrets last there), so setting `ConnectionStrings__MainDb` to docker's main-db does **not** keep an `offline` Api away from Neon; remove the user secret first. Remove it again with `dotnet user-secrets remove "ConnectionStrings:MainDb" --project processing-server/src/CrowdControl.Api`.
 4. **Start the Api.** It creates the tables in Neon (EF Core migrations) and logs which database it uses, e.g. `main-db: ep-….neon.tech:5432/maindb`. docker's main-db is then not needed; RabbitMQ and event-db still are in `lokal` and `LAN`.
 
 Every Api that starts against the database runs the migrations. If the whole team shares one Neon database, only start it from a branch whose migrations are on `main`, or give each developer a [Neon branch](https://neon.tech/docs/introduction/branching) of their own.

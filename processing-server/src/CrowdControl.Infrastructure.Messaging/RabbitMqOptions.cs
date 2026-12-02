@@ -10,4 +10,10 @@ public class RabbitMqOptions
 
     /// <summary>Must match crowdcontrol.rabbitmq.positions-queue in ingestion-server.</summary>
     public string PositionsQueue { get; set; } = "positions";
+
+    /// <summary>
+    /// Topic exchange for EventCreated/EventUpdated (C# -> Java, ID-23). Must match
+    /// crowdcontrol.rabbitmq.event-changes-exchange in ingestion-server.
+    /// </summary>
+    public string EventChangesExchange { get; set; } = "event-changes";
 }

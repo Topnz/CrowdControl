@@ -1,6 +1,8 @@
 using CrowdControl.Application.ManageEvent;
 using CrowdControl.Domain;
+using CrowdControl.Infrastructure.Messaging;
 using CrowdControl.Infrastructure.Persistence.InMemory;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace CrowdControl.Api.IntegrationTests;
 
@@ -16,7 +18,8 @@ public class EditEventTests
 
     public EditEventTests()
     {
-        _service = new EventService(_repository);
+        _service = new EventService(_repository,
+            new LoggingEventChangePublisher(NullLogger<LoggingEventChangePublisher>.Instance));
     }
 
     [Fact]

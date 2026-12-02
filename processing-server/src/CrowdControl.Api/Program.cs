@@ -82,10 +82,13 @@ builder.Services.AddScoped<DeleteExpiredHistoryService>();
 builder.Services.AddHostedService<ExpiredHistoryCleaner>();
 builder.Services.AddSingleton<IReceivePositionUseCase, ReceivePositionService>();
 builder.Services.AddScoped<EventService>();
-// Offline runs without RabbitMQ (fake messaging comes later). So do the integration tests
-// (environment "Testing", WebApplicationFactory), which also skip main-db below.
+// Offline runs without RabbitMQ, and so do the integration tests (environment "Testing",
+// WebApplicationFactory), which also skip main-db below. They get fake messaging, which only
+// logs the event changes that would be sent to ingestion-server (ID-23).
 if (!builder.Environment.IsEnvironment("Offline") && !builder.Environment.IsEnvironment("Testing"))
     builder.Services.AddRabbitMqMessaging(builder.Configuration);
+else
+    builder.Services.AddFakeMessaging();
 
 var app = builder.Build();
 
