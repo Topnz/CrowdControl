@@ -43,6 +43,29 @@ public class HttpEventsApiTests
     }
 
     [Fact]
+    public async Task CreateEventAsync_400_JsonPathKeysGetTheFieldsKey()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.BadRequest,
+            "{\"status\":400,\"errors\":{\"$.startTime\":[\"The JSON value could not be converted\"],\"request\":[\"The request field is required.\"]}}",
+            "application/problem+json");
+
+        ApiValidationException exception = await Assert.ThrowsAsync<ApiValidationException>(
+            () => CreateApi(handler).CreateEventAsync(CreateRequest()));
+
+        Assert.Equal(["The JSON value could not be converted"], exception.For("startTime"));
+        Assert.Equal(["The request field is required."], exception.For("request"));
+    }
+
+    [Fact]
+    public async Task CreateEventAsync_404_ThrowsHttpRequestException()
+    {
+        // POST /events is not about an existing event, so a 404 is not EventNotFoundException
+        StubHandler handler = new StubHandler(HttpStatusCode.NotFound, "");
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => CreateApi(handler).CreateEventAsync(CreateRequest()));
+    }
+
+    [Fact]
     public async Task CreateEventAsync_500_ThrowsHttpRequestException()
     {
         StubHandler handler = new StubHandler(HttpStatusCode.InternalServerError, "");

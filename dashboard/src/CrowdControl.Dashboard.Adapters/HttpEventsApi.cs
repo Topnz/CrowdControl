@@ -7,7 +7,7 @@ namespace CrowdControl.Dashboard.Adapters;
 
 /// <summary>
 /// <see cref="IEventsApi"/> against the real Api over HTTP. Turns the answers into DTOs or
-/// exceptions: 404 → <see cref="EventNotFoundException"/>, 400 → <see cref="ApiValidationException"/>
+/// exceptions: 404 on a call about one event → <see cref="EventNotFoundException"/>, 400 → <see cref="ApiValidationException"/>
 /// (with normalized keys), anything else that is not a success → <see cref="HttpRequestException"/>.
 /// The JSON helpers use the web defaults (camelCase), like the Api.
 /// </summary>
@@ -25,8 +25,8 @@ public class HttpEventsApi : IEventsApi
     public async Task<EventDto> CreateEventAsync(CreateEventRequestDto request, CancellationToken cancellationToken = default)
     {
         using HttpResponseMessage response = await _httpClient.PostAsJsonAsync(_api.Resolve("/events"), request, cancellationToken);
-        // POST /events never answers 404, so there is no event ID to report
-        return await ReadAsync<EventDto>(response, Guid.Empty, cancellationToken);
+        // POST /events names no event, so a 404 (e.g. a wrong ApiBaseUrl) is a plain HttpRequestException
+        return await ReadAsync<EventDto>(response, null, cancellationToken);
     }
 
     public async Task<EventDto> GetEventAsync(Guid eventId, CancellationToken cancellationToken = default)
@@ -41,11 +41,12 @@ public class HttpEventsApi : IEventsApi
         return await ReadAsync<ZoneDto>(response, eventId, cancellationToken);
     }
 
-    private static async Task<T> ReadAsync<T>(HttpResponseMessage response, Guid eventId, CancellationToken cancellationToken)
+    // eventId is the event the request is about; without one, a 404 is not "event not found"
+    private static async Task<T> ReadAsync<T>(HttpResponseMessage response, Guid? eventId, CancellationToken cancellationToken)
     {
-        if (response.StatusCode == HttpStatusCode.NotFound)
+        if (response.StatusCode == HttpStatusCode.NotFound && eventId is Guid notFoundId)
         {
-            throw new EventNotFoundException(eventId);
+            throw new EventNotFoundException(notFoundId);
         }
 
         if (response.StatusCode == HttpStatusCode.BadRequest)
@@ -63,7 +64,8 @@ public class HttpEventsApi : IEventsApi
     /// <summary>
     /// "Name" → "name", "Area[1].Latitude" → "area[1].latitude": a lower-case first letter in every
     /// part, like the JSON. The Api mixes both spellings today (open question in CLAUDE.md §9.2),
-    /// so messages for the same field are merged.
+    /// so messages for the same field are merged. JSON binding errors use a JSON path
+    /// ("$.startTime"), so a leading "$." is removed and they get the same key as the field.
     /// </summary>
     public static IReadOnlyDictionary<string, string[]> NormalizeKeys(IReadOnlyDictionary<string, string[]> errors)
     {
@@ -71,7 +73,8 @@ public class HttpEventsApi : IEventsApi
 
         foreach (KeyValuePair<string, string[]> error in errors)
         {
-            string key = string.Join(".", error.Key.Split('.').Select(LowerFirstLetter));
+            string path = error.Key.StartsWith("$.", StringComparison.Ordinal) ? error.Key[2..] : error.Key;
+            string key = string.Join(".", path.Split('.').Select(LowerFirstLetter));
             normalized[key] = normalized.TryGetValue(key, out string[]? existing)
                 ? [.. existing, .. error.Value]
                 : error.Value;

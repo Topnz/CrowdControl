@@ -69,30 +69,37 @@
 
     private async Task CreateEventbtn()
     {
-        errorMessages = [];
-
-        // finishPolygonDrawing waits for OnPolygonCompleted, so polygon holds the corners when it
-        // returns; with fewer than 3 corners nothing is sent back and polygon stays null
-        await FinishDrawing();
-        if (string.IsNullOrWhiteSpace(name) || sendInterval == null || startTime == null || endTime == null || polygon == null)
+        // Set before the first await: Blazor renders the disabled button at that await, and the
+        // check stops a click that was already queued (a double click would send POST /events twice)
+        if (saving)
         {
-            errorMessages = ["Udfyld navn, start- og sluttid og sendeinterval, og tegn eventets område med mindst 3 hjørner."];
-            await RestartDrawingAsync();
             return;
         }
-
-        CreateEventRequestDto createEventRequest = new CreateEventRequestDto
-        {
-            Name = name,
-            StartTime = startTime.Value,
-            EndTime = endTime.Value,
-            SendIntervalSeconds = sendInterval.Value,
-            Area = polygon
-        };
-
         saving = true;
+        errorMessages = [];
+
         try
         {
+            // finishPolygonDrawing waits for OnPolygonCompleted, so polygon holds the corners when
+            // it returns. With fewer than 3 corners nothing is sent back, polygon stays null and
+            // the drawing goes on, so the corners already clicked are kept. After an error that
+            // was not about the area, drawing is already finished and polygon is reused.
+            await FinishDrawing();
+            if (string.IsNullOrWhiteSpace(name) || sendInterval == null || startTime == null || endTime == null || polygon == null)
+            {
+                errorMessages = ["Udfyld navn, start- og sluttid og sendeinterval, og tegn eventets område med mindst 3 hjørner."];
+                return;
+            }
+
+            CreateEventRequestDto createEventRequest = new CreateEventRequestDto
+            {
+                Name = name,
+                StartTime = startTime.Value,
+                EndTime = endTime.Value,
+                SendIntervalSeconds = sendInterval.Value,
+                Area = polygon
+            };
+
             await EventsApi.CreateEventAsync(createEventRequest);
             Navigation.NavigateTo("/");
         }
@@ -102,12 +109,26 @@
                 .SelectMany(error => Translate(error.Key, error.Value))
                 .Distinct()
                 .ToList();
-            await RestartDrawingAsync();
+            if (errorMessages.Count == 0)
+            {
+                // A 400 without "errors" would otherwise show nothing
+                errorMessages = ["Api'et afviste eventet. Tjek felterne og prøv igen."];
+            }
+            // Only an error about the area means it must be drawn again; the form keeps its values
+            if (exception.Errors.Keys.Any(IsAreaKey))
+            {
+                await RestartDrawingAsync();
+            }
         }
         catch (HttpRequestException)
         {
             errorMessages = ["Eventet kunne ikke oprettes. Kører Api'et?"];
-            await RestartDrawingAsync();
+        }
+        catch (Exception)
+        {
+            // E.g. a timeout (TaskCanceledException) or an answer that is not JSON (JsonException):
+            // a message instead of Blazor's "An unhandled error has occurred"
+            errorMessages = ["Eventet kunne ikke oprettes. Prøv igen."];
         }
         finally
         {
@@ -115,25 +136,36 @@
         }
     }
 
-    // After an error the area can be drawn again; the form keeps its values
     private async Task RestartDrawingAsync()
     {
         polygon = null;
         await StartDrawing();
     }
 
+    private static string FieldOf(string key)
+    {
+        return key.Split('.', '[')[0];
+    }
+
+    private static bool IsAreaKey(string key)
+    {
+        return FieldOf(key) is "area" or "points";
+    }
+
     // The Api's messages are English (CLAUDE.md §9.2), but users read Danish, so the known keys get
     // Danish text, as on EventZones.razor. Keys come normalized from HttpEventsApi ("name",
-    // "endTime", "area[1].latitude"); other keys keep the Api's text.
+    // "endTime", "area[1].latitude", and "startTime" for the JSON path "$.startTime"); other keys
+    // keep the Api's text.
     private static IEnumerable<string> Translate(string key, string[] apiMessages)
     {
-        string field = key.Split('.', '[')[0];
-        return field switch
+        return FieldOf(key) switch
         {
             "name" => ["Navnet mangler, eller der findes allerede et event med samme navn og starttid."],
             "startTime" or "endTime" => ["Sluttiden skal ligge efter starttiden og i fremtiden."],
             "sendInterval" or "sendIntervalSeconds" => ["Sendeintervallet skal være mindst 1 sekund."],
             "area" or "points" => ["Området skal have mindst 3 hjørner, og kanterne må ikke krydse hinanden."],
+            // ASP.NET's key when the body cannot be read as a request at all
+            "request" => ["Api'et kunne ikke læse eventet. Tjek at alle felter er udfyldt korrekt."],
             _ => apiMessages
         };
     }

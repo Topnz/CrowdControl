@@ -16,8 +16,8 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 >
 > **Open review findings for Create/Edit Event (PR #49 and #48, 2026-12-02):** listed in §9.9. Each one is removed from §9.9 when it is fixed or the team decides to leave it; remove this item when §9.9 is empty.
 > Plan agreed with the user for the next session (nothing of it is coded yet). **The user approved it on 2026-12-02 (ID-13 and ID-33): start on it right away in the first reply, without asking again**, beginning with PR #49 on `fix/id-13-create-event` (check out that branch first if the session started elsewhere). Stop and ask only if something does not match what is written here. Update this item as the steps are done, and remove it when both are pushed.
-> - On `fix/id-13-create-event` (PR #49, ID-13): fix items 1–4, and 5–8 as well, since they all touch files of this PR. For item 6, document in `FakeEventsApi`'s class doc that crossing edges are not checked (§9.3 decision 10 and §9.1: no business rules in the dashboard) rather than adding the check. For item 7, fix only the `IEventsApi` comment; the §6.4 line waits until PR #48 is merged. Then run `dotnet build` + `dotnet test` in `dashboard/`, remove the fixed items from §9.9, commit (naming ID-13) and push.
-> - On `fix/id-33-save-event` (PR #48, ID-33): it has **2 local commits that are not pushed** (`6dbfefa`, `afc784d`). Apply item 1 there too (`EditEvent.razor`: set `saving` before the first `await` in `SaveEventBtn` and `AddZoneBtn`), then push.
+> - Done (2026-12-02): on `fix/id-13-create-event` (PR #49, ID-13), the Create Event parts of items 1–8 are fixed and pushed.
+> - On `fix/id-33-save-event` (PR #48, ID-33): it has **2 local commits that are not pushed** (`6dbfefa`, `afc784d`; they are not on the Windows machine, so they must be on another machine). Apply item 1 there too (`EditEvent.razor`: set `saving` before the first `await` in `SaveEventBtn` and `AddZoneBtn`), then push.
 > - Afterwards both PRs are ready to merge; whichever is merged second gets small conflicts in `IEventsApi.cs`, `IEventFeed.cs` and `FakeEventsApi.cs` (keep both sides). After both merges, `IEventFeed` only has the unused `GetEvent` and can be deleted, and §6.4 can list "create an event".
 >
 > **ID-23: event changes go over RabbitMQ (PR #46, 2026-12-02).** Creating or editing an event, or adding a zone, reaches ingestion in under a second without a restart (§9.8). This also meets ID-33's criterion "slår igennem i ingestion-serveren". Not done: `event.deleted` is only published once ID-35 has a delete endpoint.
@@ -930,14 +930,10 @@ Only `mobile-app/app.js` changes; ingestion-server already sends `endTime` in `G
 
 From the code review of PR #49 (ID-13, `fix/id-13-create-event`). Each item is to be fixed or decided on; **remove an item when it is fixed, or when the team decides not to fix it** (then write the decision where it belongs). Remove this section and its box item when it is empty.
 
-1. **Double click sends `POST /events` twice** (`CreateEvent.razor`, the Create event button). Blazor only renders at the handler's first `await` and at its end; the first `await` is `FinishDrawing()`, before `saving = true`, so the button is never disabled. The second request gets a duplicate 400 and tries to draw on the disposed map, which crashes the page. The same pattern is in `EditEvent.razor` (PR #48): `saving` is set after `TakeEditedAreaAsync()`.
-2. **Every error wipes the drawn area** (`CreateEvent.razor`, `RestartDrawingAsync`), also when the error has nothing to do with the area (missing interval, duplicate, Api down).
-3. **Other failures still crash the page** (`CreateEvent.razor`): only `ApiValidationException` and `HttpRequestException` are caught. A 404 on `POST /events` becomes `EventNotFoundException(Guid.Empty)` in `HttpEventsApi`, a timeout `TaskCanceledException`, and a body that is not JSON `JsonException`.
-4. **A 400 without `errors` shows no message** (`CreateEvent.razor`): the translated list is empty.
-5. **JSON binding keys are not translated** (`CreateEvent.razor`, `Translate`): ASP.NET uses `$.startTime` and `request`, so the user sees English text.
-6. **`FakeEventsApi.CreateEventAsync` accepts an area whose edges cross**, which the real Api rejects (§9.3 decision 10), and the class doc does not say so.
-7. **Documentation drift:** `IEventsApi`'s doc comment says edit event is in `IEventFeed` "on main", and §6.4 does not list "create an event" for `IEventsApi` (left until PR #48 is merged, since it changes the same line).
-8. **`map.js` `startDrawing` adds a new `L.featureGroup` on every call** without removing the old one, so empty layers pile up after errors (existed before PR #49, which calls it more often).
+Fixed in PR #49 (2026-12-02), for Create Event: a double click no longer sends `POST /events` twice (`saving` is set before the first `await`, and a queued click returns early); the drawn area is only cleared when the error is about the area; all other failures show a message; a 400 without `errors` shows a general message; `$.` JSON-path keys are normalized in `HttpEventsApi` and `request` gets a Danish text; `FakeEventsApi`'s class doc says that crossing edges are not checked (§9.1: no business rules in the dashboard); `IEventsApi`'s doc comment is updated; `map.js` removes the previous drawing layer and listeners before it starts drawing again. What is left:
+
+1. **Double click in `EditEvent.razor` (PR #48):** `saving` is set after `TakeEditedAreaAsync()`, so the button is not disabled before the first `await`. Set it before the first `await` in `SaveEventBtn` and `AddZoneBtn`, as in `CreateEvent.razor`.
+2. **§6.4 does not list "create an event" for `IEventsApi`.** Left until PR #48 is merged, since it changes the same line.
 
 ---
 

@@ -12,6 +12,9 @@ namespace CrowdControl.Dashboard.Adapters;
 /// (corners inside and no crossing edges) lives in processing-server's domain, and the dashboard
 /// has no business rules of its own (CLAUDE.md §9.1). The rough check is enough to see the
 /// error for "area" on a page without the Api.
+/// For the same reason, an area whose edges cross each other (a bow tie) is accepted for both
+/// events and zones, although the real Api rejects it with "area" (CLAUDE.md §9.3, decision 10).
+/// Try that error against the real Api.
 /// </summary>
 public class FakeEventsApi : IEventsApi
 {
