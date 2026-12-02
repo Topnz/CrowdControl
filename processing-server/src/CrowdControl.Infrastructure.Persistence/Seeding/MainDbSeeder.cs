@@ -6,17 +6,36 @@ namespace CrowdControl.Infrastructure.Persistence.Seeding;
 
 /// <summary>
 /// Fills an empty main-db with demo data, so the dashboard and history playback have something
-/// to show: one running event, one upcoming and one that has ended, each with zones, and history
-/// entries for the time that has passed. Runs only when the events table is empty, so it seeds
-/// once and never touches real data. All data is built through the domain, so it follows the
-/// same rules as data created through the Api (zones inside the area, unique names, ...).
-/// The organizer account is not seeded here (separate to-do, the password must come from
-/// configuration).
+/// to show: the events of <see cref="DemoCatalogue"/> (5 running, 10 upcoming and 20 ended, at
+/// real venues in Denmark) with their zones, and history entries for the time that has passed.
+/// Runs only when the events table is empty, so it seeds once and never touches real data. All
+/// data is built through the domain, so it follows the same rules as data created through the Api
+/// (zones inside the area, unique names, ...). The organizer account is not seeded here (separate
+/// to-do, the password must come from configuration).
 /// </summary>
 public static class MainDbSeeder
 {
-    /// <summary>Minutes between two seeded history entries.</summary>
+    /// <summary>Minutes between two seeded history entries, as the Api's history job.</summary>
     public const int HistoryStepMinutes = 5;
+
+    // How busy each kind of event is in each hour of the day (Danish time), as a share of its peak
+    private static readonly double[] FestivalActivity =
+    [
+        0.80, 0.65, 0.40, 0.18, 0.08, 0.05, 0.05, 0.06, 0.10, 0.15, 0.22, 0.30,
+        0.38, 0.45, 0.52, 0.58, 0.64, 0.70, 0.78, 0.86, 0.94, 1.00, 1.00, 0.92
+    ];
+
+    private static readonly double[] ExpoActivity =
+    [
+        0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.02, 0.05, 0.20, 0.55, 0.80, 0.95,
+        1.00, 0.95, 0.90, 0.80, 0.65, 0.40, 0.15, 0.05, 0.02, 0.01, 0.01, 0.01
+    ];
+
+    private static readonly double[] CityEventActivity =
+    [
+        0.20, 0.10, 0.05, 0.02, 0.02, 0.02, 0.03, 0.05, 0.10, 0.20, 0.35, 0.50,
+        0.62, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 1.00, 0.95, 0.80, 0.60, 0.40
+    ];
 
     /// <returns>True if demo data was added, false if main-db already had events.</returns>
     public static async Task<bool> SeedIfEmptyAsync(MainDbContext db, DateTime utcNow, CancellationToken ct)
@@ -27,87 +46,160 @@ public static class MainDbSeeder
         }
 
         DemoData data = CreateDemoData(utcNow);
-        db.Events.AddRange(data.Events.Select(seededEvent => seededEvent.ToRecord()));
-        db.HistoryEntries.AddRange(data.HistoryEntries);
-        db.ZoneHistoryEntries.AddRange(data.ZoneHistoryEntries);
-        await db.SaveChangesAsync(ct);
+        // About 100,000 history rows: no need to track changes while adding them
+        db.ChangeTracker.AutoDetectChangesEnabled = false;
+        try
+        {
+            db.Events.AddRange(data.Events.Select(seededEvent => seededEvent.ToRecord()));
+            db.HistoryEntries.AddRange(data.HistoryEntries);
+            db.ZoneHistoryEntries.AddRange(data.ZoneHistoryEntries);
+            await db.SaveChangesAsync(ct);
+        }
+        finally
+        {
+            db.ChangeTracker.AutoDetectChangesEnabled = true;
+        }
         return true;
     }
 
     /// <summary>
-    /// Builds the demo data relative to <paramref name="utcNow"/>. Deterministic apart from the
-    /// generated IDs, so the tests can check it without a database.
+    /// Builds the demo data relative to <paramref name="utcNow"/>: the running events around now,
+    /// each annual event at its last occurrence that has ended and, for some, at its next one.
+    /// Deterministic apart from the generated IDs, so the tests can check it without a database.
     /// </summary>
     public static DemoData CreateDemoData(DateTime utcNow)
     {
         // Whole minutes, so the timestamps look like the recorder's
         DateTime now = new DateTime(utcNow.Ticks - utcNow.Ticks % TimeSpan.TicksPerMinute, DateTimeKind.Utc);
+        DateTime thisHour = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0, DateTimeKind.Utc);
+        TimeZoneInfo danish = DanishTime();
         Random random = new Random(42);
+        List<Event> events = [];
         List<HistoryEntry> history = [];
         List<ZoneHistoryEntry> zoneHistory = [];
 
-        // Running: started two hours ago, so history playback has data up to now
-        Event running = CreateEvent("Roskilde Festival (demo)", now.AddHours(-2), now.AddDays(14), 10,
-            Rectangle(55.6150, 55.6250, 12.0600, 12.0850));
-        Zone orange = AddZone(running, "Orange Scene", Rectangle(55.6170, 55.6200, 12.0650, 12.0700), 500);
-        // Reaches its capacity during the seeded period, so the 90 % mark and "over capacity" show
-        Zone arena = AddZone(running, "Arena", Rectangle(55.6210, 55.6235, 12.0720, 12.0760), 300);
-        Zone camping = AddZone(running, "Camping Øst", Rectangle(55.6160, 55.6240, 12.0780, 12.0840), null);
-        AddHistory(running.Id, running.StartTime, now, peak: 1200, rising: true, random, history, zoneHistory,
-            (orange, 0.30), (arena, 0.26), (camping, 0.20));
+        foreach (RunningDemoEvent running in DemoCatalogue.Running)
+        {
+            Add(running.Event, running.Event.Name, thisHour.AddHours(-running.HoursAgo), thisHour.AddHours(running.HoursLeft));
+        }
 
-        // Upcoming: no history yet
-        Event upcoming = CreateEvent("Smukfest (demo)", now.Date.AddDays(30).AddHours(12), now.Date.AddDays(33).AddHours(23), 15,
-            Rectangle(56.0280, 56.0360, 9.9200, 9.9400));
-        AddZone(upcoming, "Bøgescenen", Rectangle(56.0300, 56.0320, 9.9250, 9.9300), 2000);
+        foreach (AnnualDemoEvent annual in DemoCatalogue.Annual)
+        {
+            // The last occurrence that has ended: this year's, or last year's if this year's has not ended
+            (DateTime start, DateTime end) last = Occurrence(annual, now.Year, danish);
+            if (last.end > now)
+            {
+                last = Occurrence(annual, now.Year - 1, danish);
+            }
+            Add(annual.Event, $"{annual.Event.Name} {TimeZoneInfo.ConvertTimeFromUtc(last.start, danish).Year}", last.start, last.end);
 
-        // Ended a week ago: a whole evening of history, rising and falling again
-        DateTime pastStart = now.Date.AddDays(-7).AddHours(14);
-        Event ended = CreateEvent("Distortion (demo)", pastStart, pastStart.AddHours(8), 10,
-            Rectangle(55.6700, 55.6800, 12.5500, 12.5800));
-        Zone street = AddZone(ended, "Gaden", Rectangle(55.6720, 55.6760, 12.5550, 12.5650), 3000);
-        Zone stage = AddZone(ended, "Scene Syd", Rectangle(55.6710, 55.6740, 12.5700, 12.5780), 1500);
-        AddHistory(ended.Id, ended.StartTime, ended.EndTime, peak: 5000, rising: false, random, history, zoneHistory,
-            (street, 0.45), (stage, 0.25));
+            if (annual.Upcoming)
+            {
+                // The next occurrence that has not started: this year's, or next year's
+                (DateTime start, DateTime end) next = Occurrence(annual, now.Year, danish);
+                if (next.start <= now)
+                {
+                    next = Occurrence(annual, now.Year + 1, danish);
+                }
+                Add(annual.Event, $"{annual.Event.Name} {TimeZoneInfo.ConvertTimeFromUtc(next.start, danish).Year}", next.start, next.end);
+            }
+        }
 
-        return new DemoData([running, upcoming, ended], history, zoneHistory);
+        return new DemoData(events, history, zoneHistory);
+
+        void Add(DemoEvent template, string name, DateTime start, DateTime end)
+        {
+            Event seeded = CreateEvent(template, name, start, end);
+            events.Add(seeded);
+            AddHistory(seeded, template, now, danish, random, history, zoneHistory);
+        }
     }
 
-    private static Event CreateEvent(string name, DateTime start, DateTime end, int sendInterval, Boundary area)
+    private static Event CreateEvent(DemoEvent template, string name, DateTime start, DateTime end)
     {
-        Event newEvent = new Event(name, start, end, sendInterval, area);
+        (double south, double north, double west, double east) = Bounds(template.Area);
+        Event newEvent = new Event(name, start, end, template.SendIntervalSeconds, Rectangle(south, north, west, east));
         newEvent.AssignId(Guid.CreateVersion7());
+
+        foreach (DemoZone zone in template.Zones)
+        {
+            newEvent.AddZone(new Zone(Guid.CreateVersion7(), zone.Name, Rectangle(
+                Between(south, north, zone.South),
+                Between(south, north, zone.North),
+                Between(west, east, zone.West),
+                Between(west, east, zone.East)), zone.Capacity));
+        }
+
         return newEvent;
     }
 
-    private static Zone AddZone(Event target, string name, Boundary boundary, int? capacity)
+    // One entry per step from the start until the end or now, whichever comes first. The count
+    // follows the time of day for the event's rhythm, with some noise; every zone gets an entry
+    // each step (also 0), never above the event's count, as the real history job does.
+    private static void AddHistory(Event seeded, DemoEvent template, DateTime now, TimeZoneInfo danish, Random random,
+        List<HistoryEntry> history, List<ZoneHistoryEntry> zoneHistory)
     {
-        Zone zone = new Zone(Guid.CreateVersion7(), name, boundary, capacity);
-        target.AddZone(zone);
-        return zone;
-    }
+        double[] activity = template.Rhythm switch
+        {
+            DemoRhythm.Festival => FestivalActivity,
+            DemoRhythm.Expo => ExpoActivity,
+            _ => CityEventActivity
+        };
+        DateTime last = seeded.EndTime < now ? seeded.EndTime : now;
+        List<(Zone Zone, DemoZone Template)> zones = seeded.Zones
+            .Select(zone => (zone, template.Zones.Single(candidate => candidate.Name == zone.Name)))
+            .ToList();
 
-    // One entry per step from start to end. "rising" grows towards the peak at the end (an event
-    // still running); otherwise the count rises to the peak halfway and falls again.
-    private static void AddHistory(Guid eventId, DateTime start, DateTime end, int peak, bool rising, Random random,
-        List<HistoryEntry> history, List<ZoneHistoryEntry> zoneHistory, params (Zone Zone, double Share)[] zones)
-    {
-        double totalMinutes = (end - start).TotalMinutes;
-        for (DateTime timestamp = start.AddMinutes(HistoryStepMinutes); timestamp <= end;
+        for (DateTime timestamp = seeded.StartTime.AddMinutes(HistoryStepMinutes); timestamp <= last;
              timestamp = timestamp.AddMinutes(HistoryStepMinutes))
         {
-            double progress = (timestamp - start).TotalMinutes / totalMinutes;
-            double shape = rising ? progress : Math.Sin(Math.PI * progress);
-            int participants = (int)Math.Round(peak * shape * Jitter(random));
-            history.Add(new HistoryEntry(eventId, timestamp, participants));
+            double busy = activity[TimeZoneInfo.ConvertTimeFromUtc(timestamp, danish).Hour];
+            int participants = (int)Math.Round(template.Peak * busy * Jitter(random));
+            history.Add(new HistoryEntry(seeded.Id, timestamp, participants));
 
-            foreach ((Zone zone, double share) in zones)
+            foreach ((Zone zone, DemoZone zoneTemplate) in zones)
             {
-                int inZone = Math.Min(participants, (int)Math.Round(participants * share * Jitter(random)));
+                int inZone = Math.Min(participants, (int)Math.Round(participants * zoneTemplate.Share * Jitter(random)));
                 zoneHistory.Add(new ZoneHistoryEntry(zone.Id, timestamp, inZone));
             }
         }
     }
+
+    // The occurrence in the given year, in Danish time, as UTC
+    private static (DateTime Start, DateTime End) Occurrence(AnnualDemoEvent annual, int year, TimeZoneInfo danish)
+    {
+        DateTime firstDay = new DateTime(year, annual.Month, annual.Day, 0, 0, 0, DateTimeKind.Unspecified);
+        DateTime start = firstDay.AddHours(annual.StartHour);
+        DateTime end = firstDay.AddDays(annual.Days - 1).AddHours(annual.EndHour);
+        return (TimeZoneInfo.ConvertTimeToUtc(start, danish), TimeZoneInfo.ConvertTimeToUtc(end, danish));
+    }
+
+    // Europe/Copenhagen, or a fixed UTC+1 where the time zone database is missing
+    private static TimeZoneInfo DanishTime()
+    {
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById("Europe/Copenhagen");
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return TimeZoneInfo.CreateCustomTimeZone("Danish time", TimeSpan.FromHours(1), "Danish time", "Danish time");
+        }
+    }
+
+    // The area's rectangle in degrees: a degree of longitude is shorter than one of latitude in Denmark
+    private static (double South, double North, double West, double East) Bounds(DemoArea area)
+    {
+        const double metersPerDegreeLatitude = 111_320;
+        double halfHeight = area.HeightMeters / 2 / metersPerDegreeLatitude;
+        double halfWidth = area.WidthMeters / 2 / (metersPerDegreeLatitude * Math.Cos(area.Latitude * Math.PI / 180));
+        return (area.Latitude - halfHeight, area.Latitude + halfHeight, area.Longitude - halfWidth, area.Longitude + halfWidth);
+    }
+
+    // The point a fraction of the way from a to b; exactly a or b at 0 and 1, so a zone on the
+    // area's edge is not pushed outside it by rounding
+    private static double Between(double a, double b, double fraction) =>
+        fraction <= 0 ? a : fraction >= 1 ? b : a + fraction * (b - a);
 
     // Between 0.9 and 1.1, so the curves do not look drawn with a ruler
     private static double Jitter(Random random) => 0.9 + random.NextDouble() * 0.2;
