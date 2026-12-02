@@ -1065,13 +1065,44 @@
     animation: cc-shimmer 1.4s infinite linear;
 }
 
+/* "Fetching data…" filling the page while an event is loaded, instead of the map */
+.cc-fetching {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cc-space-4);
+    min-height: 70vh;
+    text-align: center;
+}
+
+.cc-app :where(.cc-fetching__text) {
+    margin: 0;
+    font-size: 2rem;
+    font-weight: 600;
+    color: var(--cc-text-muted);
+}
+
+.cc-fetching__spinner {
+    width: 3rem;
+    height: 3rem;
+    border: 4px solid var(--cc-border);
+    border-top-color: var(--cc-text);
+    border-radius: 50%;
+    animation: cc-spin 0.9s linear infinite;
+}
+
+@keyframes cc-spin {
+    to { transform: rotate(360deg); }
+}
+
 @keyframes cc-shimmer {
     from { background-position: 200% 0; }
     to   { background-position: -200% 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .cc-skeleton { animation: none; }
+    .cc-skeleton, .cc-fetching__spinner { animation: none; }
     .cc-btn, .cc-nav__link, .cc-nav__chevron { transition: none; }
     .cc-progress::-webkit-progress-value { transition: none; }
 }

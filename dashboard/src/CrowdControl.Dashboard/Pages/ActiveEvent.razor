@@ -26,7 +26,10 @@
 }
 else if (currentEvent is null)
 {
-    <p class="cc-muted">Loading the event…</p>
+    <div class="cc-fetching" role="status">
+        <span class="cc-fetching__spinner" aria-hidden="true"></span>
+        <p class="cc-fetching__text">Fetching data…</p>
+    </div>
 }
 else
 {
@@ -72,14 +75,14 @@ else
     </div>
 }
 
-@* The map is always rendered, so Leaflet has its element when the page is first drawn *@
-<div class="cc-grid cc-grid--map">
-    <section class="cc-card" aria-label="Map">
-        <div id="map" class="cc-map"></div>
-    </section>
+@* The map is only rendered once the event is loaded; until then the page says "Fetching data…" *@
+@if (currentEvent is not null)
+{
+    <div class="cc-grid cc-grid--map">
+        <section class="cc-card" aria-label="Map">
+            <div id="map" class="cc-map"></div>
+        </section>
 
-    @if (currentEvent is not null)
-    {
         <section class="cc-card">
             <div class="cc-card__header">
                 <h2 class="cc-card__title">Zones (@zones.Count)</h2>
@@ -120,8 +123,8 @@ else
                 </a>
             </div>
         </section>
-    }
-</div>
+    </div>
+}
 
 @code {
     /// <summary>The event's ID from /events/{id}; Guid.Empty on the old route /Active-Event.</summary>
@@ -135,6 +138,7 @@ else
     private IReadOnlyList<ZoneStatus> zones = [];
 
     private bool mapReady;
+    private bool feedStarted;
     private Guid shownEventId;
     private readonly CancellationTokenSource disposed = new CancellationTokenSource();
 
@@ -165,6 +169,14 @@ else
         if (currentEvent?.EventId == EventId && loadError is null)
         {
             return;
+        }
+
+        // Another event: remove the map first, since its element disappears while "Fetching data…" shows
+        if (mapReady)
+        {
+            mapReady = false;
+            shownEventId = Guid.Empty;
+            await MapService.RemoveMapAsync();
         }
 
         currentEvent = null;
@@ -202,9 +214,15 @@ else
         {
             // The page listens to the feed itself, so it can stop drawing when the event ends
             HeatmapFeed.SnapshotReceived += OnSnapshotAsync;
-            await MapService.InitializeAsync();
-            mapReady = true;
             _ = TickAsync(disposed.Token);
+        }
+
+        // The map's element exists from the first render after the event is loaded
+        if (!mapReady && currentEvent is not null)
+        {
+            await MapService.InitializeAsync(startHeatmapFeed: !feedStarted);
+            feedStarted = true;
+            mapReady = true;
         }
 
         if (mapReady && currentEvent is not null && shownEventId != currentEvent.EventId)
@@ -329,7 +347,7 @@ else
         // the next page without waiting for this method
         HeatmapFeed.SnapshotReceived -= OnSnapshotAsync;
         disposed.Cancel();
-        if (mapReady)
+        if (mapReady || feedStarted)
         {
             await MapService.DisposeAsync();
         }

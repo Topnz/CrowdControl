@@ -24,7 +24,8 @@ public class MapService : IAsyncDisposable
     /// SignalR connection is opened.</param>
     public async Task InitializeAsync(bool startHeatmapFeed = true)
     {
-        _dotNetReference = DotNetObjectReference.Create(this);
+        // Kept when the map is drawn again after RemoveMapAsync
+        _dotNetReference ??= DotNetObjectReference.Create(this);
 
         await _js.InvokeVoidAsync("initMap", _dotNetReference);
         _mapInitialized = true;
@@ -33,6 +34,17 @@ public class MapService : IAsyncDisposable
         {
             await _feed.StartAsync();
         }
+    }
+
+    /// <summary>
+    /// Removes the map but keeps the heatmap feed running, e.g. while a page fetches another event
+    /// and shows "Fetching data…" instead of the map. <see cref="InitializeAsync"/> with
+    /// startHeatmapFeed false draws it again.
+    /// </summary>
+    public async Task RemoveMapAsync()
+    {
+        _mapInitialized = false;
+        await _js.InvokeVoidAsync("disposeMap");
     }
 
     private async Task RenderAsync(HeatmapSnapshotDto snapshot)
