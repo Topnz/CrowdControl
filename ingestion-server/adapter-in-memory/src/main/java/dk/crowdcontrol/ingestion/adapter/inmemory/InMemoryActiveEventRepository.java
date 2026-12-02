@@ -2,19 +2,22 @@ package dk.crowdcontrol.ingestion.adapter.inmemory;
 
 import dk.crowdcontrol.ingestion.application.port.out.ActiveEventRepository;
 import dk.crowdcontrol.ingestion.domain.Event;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Keeps active events in memory. Used in all profiles until
- * adapter-persistence-postgis has an implementation; then this one should get @Profile("offline").
+ * Keeps active events in memory with the "offline" profile, which runs without event-db.
+ * The other profiles use JdbcActiveEventRepository (event-db).
  * ConcurrentHashMap, because requests are handled on several threads at once.
  */
 @Component
+@Profile("offline")
 public class InMemoryActiveEventRepository implements ActiveEventRepository
 {
   private final Map<UUID, Event> activeEvents = new ConcurrentHashMap<>();
@@ -32,5 +35,12 @@ public class InMemoryActiveEventRepository implements ActiveEventRepository
   @Override public void delete(UUID eventId)
   {
     activeEvents.remove(eventId);
+  }
+
+  @Override public int deleteEndedBefore(Instant time)
+  {
+    int before = activeEvents.size();
+    activeEvents.values().removeIf(event -> event.getEndTime().isBefore(time));
+    return before - activeEvents.size();
   }
 }

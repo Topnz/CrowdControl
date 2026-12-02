@@ -2,6 +2,7 @@ package dk.crowdcontrol.ingestion.application.port.out;
 
 import dk.crowdcontrol.ingestion.domain.Event;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -32,4 +33,14 @@ public interface ActiveEventRepository
    * @param eventId the ID of the event to remove
    */
   void delete(UUID eventId);
+
+  /**
+   * Removes every event, with its zones, whose end time is before the given time (ID-39).
+   * An ended event no longer accepts positions, so ingestion-server has no use for it.
+   * An event whose end time equals {@code time} is kept.
+   *
+   * @param time the cut-off; usually the current time
+   * @return the number of events removed
+   */
+  int deleteEndedBefore(Instant time);
 }
