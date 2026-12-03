@@ -42,6 +42,8 @@ API (LAN):                 http://192.168.x.x:5262                              
 Dashboard (this machine):  http://localhost:5111
 Dashboard (LAN):           http://192.168.x.x:5111                                                  (LAN only)
 Dashboard with fake data:  http://localhost:5111/?feed=fake   (no Api needed)
+Simulator (this machine):  dotnet run --project tools/participant-simulator/src/CrowdControl.Simulator --
+Simulator (LAN):           dotnet run --project … -- --api http://192.168.x.x:5262 --ingestion http://192.168.x.x:8080   (LAN only)
 ```
 
 The dashboard's dev server cannot print links of its own (it only prints `Now listening on`), so the Api prints the dashboard's links too.
@@ -49,6 +51,64 @@ The dashboard's dev server cannot print links of its own (it only prints `Now li
 **Fake data:** opening the dashboard with `?feed=fake` (http://localhost:5111/?feed=fake) makes it use random data instead of the Api. `Dashboard – offline` opens that address by itself, so it runs without the Api and docker. Without `?feed=fake` the dashboard always uses the real Api. (The launch profile's environment cannot choose this: .NET 10 fixes a standalone WebAssembly app's environment when it is built.)
 
 The RabbitMQ management UI is at http://localhost:15672 (user and password: `crowdcontrol`).
+
+### Simulated festival (participant simulator)
+
+`tools/participant-simulator/` is a console app that plays a festival's phones, so the whole pipeline can be tested without opening the mobile app on real phones. It sends positions to ingestion's `POST /positions` exactly as `mobile-app/app.js` does, so they go through every check (rate limit, area and time), RabbitMQ, processing-server and history.
+
+It needs ingestion in `lokal` or `LAN` (not `offline`, which only logs positions), the Api in the same mode, and docker. From the repository root:
+
+```bash
+dotnet run --project tools/participant-simulator/src/CrowdControl.Simulator
+```
+
+In VS Code, the compound **Alt – simuleret festival** starts docker, ingestion, the Api and the dashboard in `lokal` and the simulator with its defaults (`Simulator – festival` alone starts only the simulator). In Rider, run the command above in a terminal, or add options after `--`, e.g. `-- --participants 500 --duration 30m`.
+
+What it does:
+
+1. Waits up to 3 minutes for the Api and ingestion to answer, so it can be started together with them.
+2. Creates a festival, "Simuleret festival <date> <time>": the made-up Smukfest in Skanderborg Dyrehave also used by the dashboard's fake data, with its five stages as zones (no capacity yet, ID-27). It started a minute ago and lasts `--duration`.
+3. Waits until ingestion knows the event (`event.created` over RabbitMQ, ID-23), and reads the send interval and end time from ingestion like the mobile app does.
+4. Lets the participants walk between the stages and send at the event's interval, each with its own `sessionId`. A status line every 10 s shows, per kind, how many answers were the expected ones.
+5. Stops at the event's end time (ID-21) or on Ctrl+C, deletes the festival (ID-35) and waits until ingestion no longer knows it (`event.deleted`). A second Ctrl+C quits without deleting.
+
+Options (`--help` lists them):
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--api <url>` | `http://localhost:5262` | processing-server |
+| `--ingestion <url>` | `http://localhost:8080` | ingestion-server |
+| `--participants <n>` | 200 | simulated phones, 1–10000 |
+| `--duration <time>` | `2h` | the festival's length, e.g. `30m` |
+| `--send-interval <time>` | `10s` | the festival's send interval |
+| `--bad-share <share>` | `0.05` | invalid positions per valid one, e.g. `0.2` or `20%` |
+| `--event <id>` | – | send to an existing event instead; it is not deleted |
+| `--keep` | – | keep the festival afterwards (delete it in the dashboard) |
+
+**Invalid positions** (`--bad-share`) each hit one check, and the status line counts the expected answer:
+
+| Kind | Expected answer |
+|---|---|
+| outside the area | 422 |
+| the same position sent again at once | 429 (rate limit, ID-28) |
+| accuracy 80 m | 202; processing-server drops it before counting (ID-40) |
+| timestamp before the event's start | 422 (ID-41) |
+
+It ends with "Every answer was the expected one." and exit code 0; exit code 3 means some answers were not the expected ones (a check behaves differently), 1 that the pipeline was not reachable.
+
+**What to look at:** the dashboard's Active Event shows the heatmap cells. Zone counts on the dashboard say "No data yet" until the live snapshot carries the event's zones (HeatmapSnapshot v2), and the history page does not read the Api yet (ID-37/38). Zone counts and history are in main-db, written every 30 s (run with `--keep` to look at them afterwards):
+
+```sql
+select timestamp, participant_count from history_entries where event_id = '<eventId>' order by timestamp;
+```
+
+**From a teammate's PC.** The simulator can run on another PC and send to the PC that runs the system:
+
+1. On the host PC, start docker, `Ingestion – LAN` and `Api – LAN`. Both then listen on the network (the Api on 5262, ingestion on 8080).
+2. The Api prints `Simulator (LAN):` with the command for each of the host's LAN addresses. Run it on the other PC from its own clone of the repository (it needs the .NET 10 SDK, not Java or docker).
+3. On Windows, the host must allow Java and the Api through the firewall for private networks (Windows asks at the first start; if it was declined, allow `java.exe` and `CrowdControl.Api.exe` in "Allow an app through Windows Firewall").
+
+Both PCs must be on the same network. School and public networks often block traffic between devices; use a phone's hotspot then. The Cloudflare tunnel does not help, since it only covers ingestion and the simulator also needs the Api.
 
 ### First time
 

@@ -8,7 +8,9 @@ namespace CrowdControl.Api;
 // Prints the Api's address once it has started. If the Api listens on all network interfaces
 // (the "lan" launch profile), an address per LAN IP is printed too. The dashboard's dev server
 // cannot print links of its own, so the dashboard's links (same host names, port 5111) are
-// printed here as well, including the one that runs the dashboard on fake data.
+// printed here as well, including the one that runs the dashboard on fake data, and the command
+// that runs the participant simulator (tools/participant-simulator) against this machine, also
+// from a teammate's PC on the same network.
 public static class StartupLinks
 {
     // Virtual network interfaces (Docker, WSL, Hyper-V, VPN) that others on the network cannot reach
@@ -17,6 +19,9 @@ public static class StartupLinks
     // See dashboard/src/CrowdControl.Dashboard/Properties/launchSettings.json and Program.cs
     private const int DashboardPort = 5111;
     private const string FakeFeedQuery = "?feed=fake";
+    // ingestion-server's port (server.port in its application.properties)
+    private const int IngestionPort = 8080;
+    private const string SimulatorCommand = "dotnet run --project tools/participant-simulator/src/CrowdControl.Simulator --";
 
     public static void PrintOnStarted(WebApplication app)
     {
@@ -27,11 +32,17 @@ public static class StartupLinks
 
             List<string> apiLinks = new List<string>();
             List<string> dashboardLinks = new List<string>();
+            List<string> simulatorCommands = new List<string>();
 
             void Add(string where, string scheme, string host, int port)
             {
                 apiLinks.Add($"{$"API ({where}):",-26} {scheme}://{host}:{port}");
                 dashboardLinks.Add($"{$"Dashboard ({where}):",-26} http://{host}:{DashboardPort}");
+                // On this machine the simulator's defaults already point here
+                string options = host == "localhost"
+                    ? ""
+                    : $" --api {scheme}://{host}:{port} --ingestion http://{host}:{IngestionPort}";
+                simulatorCommands.Add($"{$"Simulator ({where}):",-26} {SimulatorCommand}{options}");
             }
 
             foreach (string address in addresses)
@@ -51,6 +62,8 @@ public static class StartupLinks
 
             List<string> links = apiLinks.Distinct().Concat(dashboardLinks.Distinct()).ToList();
             links.Add($"{"Dashboard with fake data:",-26} http://localhost:{DashboardPort}/{FakeFeedQuery}   (no Api needed)");
+            // Needs ingestion in lokal or LAN; from another PC both must be in LAN
+            links.AddRange(simulatorCommands.Distinct());
 
             app.Logger.LogInformation("\n\n    {Links}\n", string.Join("\n    ", links));
         });
