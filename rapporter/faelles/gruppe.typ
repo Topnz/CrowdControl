@@ -10,15 +10,15 @@
 
   // Gruppemedlemmer: (navn, studienummer)
   medlemmer: (
-    ("Tobias Elkjær Flugt", "000000"),
-    ("Fornavn Efternavn", "000000"),
-    ("Fornavn Efternavn", "000000"),
-    ("Fornavn Efternavn", "000000"),
+    ("Alexander Sejer Vilhelmsen", "310567"),
+    ("Oscar Holm Nielsen", "363521"),
+    ("Peter Christian Schjermer Egeberg", "362042"),
+    ("Tobias Elkjær Flugt", "363595"),
   ),
 
   vejledere: (
-    "Vejleder Et",
-    "Vejleder To",
+    "Jan Munch Pedersen (JPA)",
+    "Troels Mortensen (TRMO)",
   ),
 
   institution: "VIA University College",
