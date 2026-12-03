@@ -11,6 +11,23 @@ public interface IHeatmapFeed : IAsyncDisposable
     /// <summary>Raised for every new snapshot. Handlers are awaited, so they can call JS interop.</summary>
     event Func<HeatmapSnapshotDto, Task>? SnapshotReceived;
 
-    /// <summary>Starts delivering snapshots.</summary>
+    /// <summary>
+    /// Starts delivering snapshots. Does not fail when the source cannot be reached: the feed
+    /// keeps trying, and <see cref="IsConnected"/> is false meanwhile.
+    /// </summary>
     Task StartAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// False while the live source cannot be reached (e.g. the Api is down), so the page can say
+    /// so instead of "Live". Always true for made-up data.
+    /// </summary>
+    bool IsConnected { get; }
+
+    /// <summary>
+    /// Tells the feed which event the page shows. Only a feed that makes up data for that event
+    /// (simulated positions) needs it; the others send what they have and ignore it.
+    /// </summary>
+    void Follow(Guid eventId)
+    {
+    }
 }

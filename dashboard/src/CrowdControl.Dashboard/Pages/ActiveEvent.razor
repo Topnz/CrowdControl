@@ -64,6 +64,12 @@ else
             <span class="cc-live-dot cc-live-dot--upcoming" aria-hidden="true"></span>
             <span>Not live yet – starts @Format(currentEvent.StartTime)</span>
         }
+        else if (!HeatmapFeed.IsConnected)
+        {
+            @* The feed keeps trying; the page renders every second, so this goes away by itself *@
+            <span class="cc-live-dot cc-live-dot--offline" aria-hidden="true"></span>
+            <span><strong>Not connected</strong> – can't reach the Api's live data, trying again…</span>
+        }
         else
         {
             <span class="cc-live-dot" aria-hidden="true"></span>
@@ -140,6 +146,9 @@ else
     private bool mapReady;
     private bool feedStarted;
     private Guid shownEventId;
+    // RefetchEventAsync: a fetch is running, and the snapshot's zone names it was last done for
+    private bool refetching;
+    private string? refetchedForZoneNames;
     private readonly CancellationTokenSource disposed = new CancellationTokenSource();
 
     private EventState State =>
@@ -147,7 +156,7 @@ else
         : DateTime.UtcNow < currentEvent.StartTime ? EventState.Upcoming
         : EventState.Running;
 
-    // The snapshot (v1) counts positions per cell; this is the sum over the event's grid
+    // Each participant is in one cell (their latest position, ID-26), so the sum is the event's participants
     private int ParticipantsInArea => snapshot?.Cells.Sum(cell => cell.Count) ?? 0;
 
     private string UpdatedText
@@ -183,12 +192,16 @@ else
         loadError = null;
         snapshot = null;
         zones = [];
+        refetchedForZoneNames = null;
 
         if (EventId == Guid.Empty)
         {
             loadError = "No event is chosen. Pick one under Active Events.";
             return;
         }
+
+        // Simulated positions (?feed=sim) are made for this event; the other feeds ignore it
+        HeatmapFeed.Follow(EventId);
 
         try
         {
@@ -273,9 +286,19 @@ else
     {
         await InvokeAsync(async () =>
         {
-            if (currentEvent is null || State != EventState.Running)
+            // The Api sends a snapshot for every running event; only this event's are used (ID-26)
+            if (currentEvent is null || State != EventState.Running || !ZoneStatus.IsFor(currentEvent, received))
             {
                 return;
+            }
+
+            if (ZoneStatus.ZonesDiffer(currentEvent, received))
+            {
+                await RefetchEventAsync(received);
+                if (currentEvent is null)
+                {
+                    return;
+                }
             }
 
             snapshot = received;
@@ -284,6 +307,54 @@ else
             await MapService.RenderHeatmapAsync(received);
             await UpdateMapLabelsAsync();
         });
+    }
+
+    // A zone was created or deleted elsewhere, e.g. in another tab, so the snapshot names other
+    // zones than the page has: fetch the event again and redraw its zones (ID-26). Only once per
+    // set of zone names, so a difference that a fetch does not remove cannot cause a fetch every
+    // 3 seconds, and only one fetch at a time.
+    private async Task RefetchEventAsync(HeatmapSnapshotDto received)
+    {
+        string zoneNames = ZoneStatus.ZoneNamesKey(received);
+        if (refetching || zoneNames == refetchedForZoneNames)
+        {
+            return;
+        }
+
+        refetching = true;
+        refetchedForZoneNames = zoneNames;
+        try
+        {
+            EventDto fresh = await EventsApi.GetEventAsync(EventId, disposed.Token);
+            if (currentEvent is null || fresh.EventId != currentEvent.EventId)
+            {
+                return;
+            }
+
+            currentEvent = fresh;
+            zones = ZoneStatus.For(currentEvent, snapshot);
+            if (mapReady)
+            {
+                await MapService.ShowEventAsync(currentEvent, clickableZones: true);
+            }
+        }
+        catch (EventNotFoundException)
+        {
+            // Deleted elsewhere (ID-35)
+            currentEvent = null;
+            Navigation.NavigateTo("/events/not-found");
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception)
+        {
+            // The Api could not be reached; the page keeps the zones it has
+        }
+        finally
+        {
+            refetching = false;
+        }
     }
 
     // Renders once a second, so "updated 3 s ago" counts up and the page notices when the event

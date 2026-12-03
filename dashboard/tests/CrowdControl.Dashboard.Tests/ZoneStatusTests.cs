@@ -70,6 +70,54 @@ public class ZoneStatusTests
         Assert.Equal(ZoneLevel.None, lounge.Level);
     }
 
+    // The Api sends one snapshot per running event, named by the event (ID-26)
+    [Fact]
+    public void IsFor_ComparesTheEventNameIgnoringCase()
+    {
+        EventDto e = Event();
+
+        Assert.True(ZoneStatus.IsFor(e, Snapshot("EVENT")));
+        Assert.False(ZoneStatus.IsFor(e, Snapshot("Another event")));
+    }
+
+    [Fact]
+    public void ZonesDiffer_SameZonesInAnotherOrderAndCase_IsFalse()
+    {
+        EventDto e = Event("Hall A", "Lounge");
+
+        Assert.False(ZoneStatus.ZonesDiffer(e, Snapshot("Event", "lounge", "HALL A")));
+    }
+
+    // A zone created in another tab is in the snapshot before the page has fetched it
+    [Fact]
+    public void ZonesDiffer_ZoneAddedOrDeletedElsewhere_IsTrue()
+    {
+        EventDto e = Event("Hall A");
+
+        Assert.True(ZoneStatus.ZonesDiffer(e, Snapshot("Event", "Hall A", "New zone")));
+        Assert.True(ZoneStatus.ZonesDiffer(e, Snapshot("Event")));
+    }
+
+    [Fact]
+    public void ZoneNamesKey_IsTheSameWhateverTheOrderAndCase()
+    {
+        Assert.Equal(
+            ZoneStatus.ZoneNamesKey(Snapshot("Event", "Hall A", "Lounge")),
+            ZoneStatus.ZoneNamesKey(Snapshot("Event", "LOUNGE", "hall a")));
+        Assert.NotEqual(
+            ZoneStatus.ZoneNamesKey(Snapshot("Event", "Hall A")),
+            ZoneStatus.ZoneNamesKey(Snapshot("Event", "Hall A", "Lounge")));
+    }
+
+    private static HeatmapSnapshotDto Snapshot(string eventName, params string[] zoneNames)
+    {
+        return new HeatmapSnapshotDto
+        {
+            EventName = eventName,
+            Zones = zoneNames.Select(name => new ZoneCountDto { Name = name, Capacity = null, Count = 0 }).ToList()
+        };
+    }
+
     private static ZoneStatus Single(int? capacity, int count)
     {
         HeatmapSnapshotDto snapshot = new HeatmapSnapshotDto
