@@ -1,61 +1,51 @@
+// ============================================================
+//  SÅDAN VIRKER TYPST (kort)
+//  Overskrifter:  = Kapitel   == Afsnit   === Underafsnit
+//  Nyt afsnit:    en tom linje.  *fed*  _kursiv_  `kode`
+//  Note til gruppen: skriv XXX i teksten (vises gult).
+//
+//  Henvis til en overskrift: sæt et label efter den og skriv @label
+//    == Metoder <metoder>
+//    Som beskrevet i @metoder ...      -> "afsnit 4.2"
+//
+//  Billede med billedtekst (læg filen i ../billeder/):
+//    #figure(
+//      image("../billeder/navn.svg"),
+//      caption: [Tekst under billedet.],
+//    ) <fig:navn>
+//    Se @fig:navn ...                  -> "Figur 3.1"
+//
+//  Kilde: tilføj den i ../kilder.bib og skriv @nøgle
+//    ... ifølge @larman2004            -> "(Larman, 2004)"
+//
+//  Labels skal være unikke i rapporten og skrives uden æ/ø/å.
+//  Flere eksempler (tabel, kode) står i rapporter/README.md.
+// ============================================================
+
 = Implementering
 
-#lorem(60)
+#lorem(10)
 
 == Implementeringsprincipper (LoD, Curley's Law, DRY, KISS)
 
-#lorem(40)
+#lorem(10)
 
-// Fed linje som "mini-overskrift" uden nummer:
-*Law of Demeter (LoD) - "Don't talk to strangers"*
-
-#lorem(60)
-
-*DRY - "Don't Repeat Yourself"*
-
-#lorem(50)
-
-// NB: < og > skal skrives som \< og \> i overskrifter og tekst,
-// ellers tror Typst, at det er et label.
 == Implementering af GenericPackage\<T\>
 
-#lorem(45)
-
-// ------------------------------------------------------------
-//  EKSEMPEL: kodeblok med syntaksfremhævning.
-//  Skriv sproget efter de tre backticks (java, sql, python ...).
-//  Pak den ind i #figure(...) hvis den skal have nummer og tekst.
-// ------------------------------------------------------------
-#figure(
-  ```java
-  public class GenericPackage<T> {
-      private String type;
-      private String errorMessage;
-      private T data;
-
-      public GenericPackage(String type, T data) {
-          this.type = type;
-          this.data = data;
-      }
-  }
-  ```,
-  caption: [Den generiske pakke, der sendes mellem klient og server.],
-) <kode:package>
-
-Som vist i @kode:package #lorem(35)
+#lorem(10)
 
 == Implementering af netværksklasser (Klient/Server)
 
-#lorem(65)
+#lorem(10)
 
 == Implementering af DDL
 
-#lorem(55)
+#lorem(10)
 
 == Implementering af List-klasser
 
-#lorem(50)
+#lorem(10)
 
 == Implementering af DAO-klasser
 
-#lorem(55)
+#lorem(10)

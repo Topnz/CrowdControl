@@ -1,45 +1,57 @@
-= Projektudførelse <projektudfoerelse>
+// ============================================================
+//  SÅDAN VIRKER TYPST (kort)
+//  Overskrifter:  = Kapitel   == Afsnit   === Underafsnit
+//  Nyt afsnit:    en tom linje.  *fed*  _kursiv_  `kode`
+//  Note til gruppen: skriv XXX i teksten (vises gult).
+//
+//  Henvis til en overskrift: sæt et label efter den og skriv @label
+//    == Metoder <metoder>
+//    Som beskrevet i @metoder ...      -> "afsnit 4.2"
+//
+//  Billede med billedtekst (læg filen i ../billeder/):
+//    #figure(
+//      image("../billeder/navn.svg"),
+//      caption: [Tekst under billedet.],
+//    ) <fig:navn>
+//    Se @fig:navn ...                  -> "Figur 3.1"
+//
+//  Kilde: tilføj den i ../kilder.bib og skriv @nøgle
+//    ... ifølge @larman2004            -> "(Larman, 2004)"
+//
+//  Labels skal være unikke i rapporten og skrives uden æ/ø/å.
+//  Flere eksempler (tabel, kode) står i rapporter/README.md.
+// ============================================================
 
-#lorem(45)
+= Projektudførelse
+#lorem(10)
 
 == Fremdrift
 
-#lorem(70)
+#lorem(10)
 
-#lorem(50)
-
-== Metoder <metoder>
-
-#lorem(35)
+== Metoder
+#lorem(10)
 
 === Unified Process
 
-#lorem(70)
-
-#lorem(45)
+#lorem(10)
 
 === Scrum
 
-#lorem(70)
-
-#lorem(50)
-
-=== Figma
-
-#lorem(60)
+#lorem(10)
 
 === Jira
 
-#lorem(55)
+#lorem(10)
 
 == Projektresultater
 
-#lorem(30)
+#lorem(10)
 
 === Faglige læringspunkter
 
-#lorem(65)
+#lorem(10)
 
 === Sociale læringspunkter
 
-#lorem(60)
+#lorem(10)

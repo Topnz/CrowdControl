@@ -22,7 +22,7 @@
   ),
 
   institution: "VIA University College",
-  uddannelse: "VIA University College: Softwareingeniør",
+  uddannelse: "Diplomingeniør i softwareteknologi",
   semester: "3. Semester",
-  dato: "1. januar 2027",
+  dato: "18. december 2026",
 )

@@ -1,25 +1,26 @@
 // ============================================================
-//  KAPITEL 1 – INDLEDNING
+//  SÅDAN VIRKER TYPST (kort)
+//  Overskrifter:  = Kapitel   == Afsnit   === Underafsnit
+//  Nyt afsnit:    en tom linje.  *fed*  _kursiv_  `kode`
+//  Note til gruppen: skriv XXX i teksten (vises gult).
 //
-//  Sådan skriver du:
-//  - En tom linje = nyt afsnit (ligesom Enter to gange).
-//  - Skriv gerne én sætning pr. linje. Det ser ens ud i PDF'en,
-//    men giver langt færre merge-konflikter i Git.
-//  - #lorem(80) laver 80 ord fyldtekst. Slet linjen og skriv
-//    jeres egen tekst i stedet.
-//  - *fed*, _kursiv_, `kode`
-//  - Kildehenvisning: @meyer2014 (nøglen findes i kilder.bib)
+//  Henvis til en overskrift: sæt et label efter den og skriv @label
+//    == Metoder <metoder>
+//    Som beskrevet i @metoder ...      -> "afsnit 4.2"
+//
+//  Billede med billedtekst (læg filen i ../billeder/):
+//    #figure(
+//      image("../billeder/navn.svg"),
+//      caption: [Tekst under billedet.],
+//    ) <fig:navn>
+//    Se @fig:navn ...                  -> "Figur 3.1"
+//
+//  Kilde: tilføj den i ../kilder.bib og skriv @nøgle
+//    ... ifølge @larman2004            -> "(Larman, 2004)"
+//
+//  Labels skal være unikke i rapporten og skrives uden æ/ø/å.
+//  Flere eksempler (tabel, kode) står i rapporter/README.md.
 // ============================================================
 
-= Indledning <indledning>
-
-Procesrapporten er udarbejdet i fællesskab af hele gruppen.
-Denne sætning er et eksempel på almindelig tekst – erstat den med jeres egen.
-#lorem(45)
-
-#lorem(70)
-
-Her er et eksempel på en kildehenvisning i teksten @meyer2014.
-#lorem(55)
-
-#lorem(60)
+= Indledning
+#lorem(10)

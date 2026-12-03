@@ -2,7 +2,7 @@ name: rapporter
 
 # Bygger proces- og projektrapporten (rapporter/) til PDF.
 # - PDF'erne: Actions -> seneste kørsel -> Artifacts -> "rapporter".
-# - Opsummeringen viser antal tegn og antal TODO'er.
+# - Opsummeringen viser antal tegn og antal XXX-noter.
 # - Aflevering: Actions -> rapporter -> "Run workflow" og skriv et navn (f.eks. aflevering-1).
 #   Så laves et tag og en Release med præcis de PDF'er, der blev afleveret.
 
@@ -50,28 +50,28 @@ jobs:
               "$r/main.typ" "pdf/$r.pdf"
           done
 
-      - name: Tæl tegn og find TODO'er
+      - name: Tæl tegn og find XXX
         run: |
           prik() { echo "$1" | sed ':a;s/\B[0-9]\{3\}\>/.&/;ta'; }
           {
             echo "## Rapporter"
             echo ""
-            echo "| Rapport | Antal tegn (ca.) | Sider | TODO'er |"
+            echo "| Rapport | Antal tegn (ca.) | Sider | XXX |"
             echo "|---|---:|---:|---:|"
             for r in procesrapport projektrapport; do
               tegn=$(scripts/tegn.sh "$r")
               sider=$(pdfinfo "pdf/$r.pdf" 2>/dev/null | awk '/^Pages:/ {print $2}')
-              todo=$(grep -rn '#todo\[' --include='*.typ' "$r" | grep -v -E ':[0-9]+:[[:space:]]*//' | wc -l)
-              echo "| $r | $(prik "$tegn") | $sider | $todo |"
+              xxx=$(grep -rn 'XXX' --include='*.typ' "$r" | grep -v -E ':[0-9]+:[[:space:]]*//' | wc -l)
+              echo "| $r | $(prik "$tegn") | $sider | $xxx |"
             done
             echo ""
             echo "_Tegn inkl. mellemrum fra kapitel 1 til #tegn-slut(). Sidehoved og sidetal er fraregnet._"
           } >> "$GITHUB_STEP_SUMMARY"
-          # Vis TODO'er som advarsler direkte på linjerne
-          grep -rn '#todo\[' --include='*.typ' procesrapport projektrapport \
+          # Vis XXX-noter som advarsler direkte på linjerne
+          grep -rn 'XXX' --include='*.typ' procesrapport projektrapport \
             | grep -v -E ':[0-9]+:[[:space:]]*//' \
             | while IFS=: read -r fil linje _; do
-                echo "::warning file=rapporter/$fil,line=$linje::TODO i rapporten"
+                echo "::warning file=rapporter/$fil,line=$linje::XXX i rapporten"
               done || true
 
       - uses: actions/upload-artifact@v4

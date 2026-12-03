@@ -1,64 +1,62 @@
+// ============================================================
+//  SÅDAN VIRKER TYPST (kort)
+//  Overskrifter:  = Kapitel   == Afsnit   === Underafsnit
+//  Nyt afsnit:    en tom linje.  *fed*  _kursiv_  `kode`
+//  Note til gruppen: skriv XXX i teksten (vises gult).
+//
+//  Henvis til en overskrift: sæt et label efter den og skriv @label
+//    == Metoder <metoder>
+//    Som beskrevet i @metoder ...      -> "afsnit 4.2"
+//
+//  Billede med billedtekst (læg filen i ../billeder/):
+//    #figure(
+//      image("../billeder/navn.svg"),
+//      caption: [Tekst under billedet.],
+//    ) <fig:navn>
+//    Se @fig:navn ...                  -> "Figur 3.1"
+//
+//  Kilde: tilføj den i ../kilder.bib og skriv @nøgle
+//    ... ifølge @larman2004            -> "(Larman, 2004)"
+//
+//  Labels skal være unikke i rapporten og skrives uden æ/ø/å.
+//  Flere eksempler (tabel, kode) står i rapporter/README.md.
+// ============================================================
+
 = Analyse
 
-#lorem(40)
+#lorem(10)
 
-== Krav <krav>
-
-#lorem(45)
-
-// ------------------------------------------------------------
-//  EKSEMPEL: tabel. columns angiver kolonnebredder
-//  (auto = så smal som muligt, 1fr = resten af pladsen).
-//  Første række bliver automatisk fed med grå baggrund.
-// ------------------------------------------------------------
-#figure(
-  table(
-    columns: (auto, 1fr, auto),
-    [ID], [Krav], [Prioritet],
-    [K1], [Som bruger vil jeg kunne logge ind, så jeg kan tilgå mine data.], [Høj],
-    [K2], [Som bruger vil jeg kunne sende beskeder i et chatrum.], [Høj],
-    [K3], [Som administrator vil jeg kunne oprette nye brugere.], [Mellem],
-  ),
-  caption: [Udvalgte funktionelle krav. Erstat med jeres egne.],
-) <tab:krav>
-
-@tab:krav viser #lorem(30)
-
-#lorem(50)
+== Krav
+#lorem(10)
 
 == Use-cases
 
-#lorem(40)
+#lorem(10)
 
 === Samlet use-case diagram
 
-#lorem(40)
-
-#figure(
-  image("../billeder/eksempel.svg", width: 60%),
-  caption: [Samlet use-case diagram.],
-) <fig:usecase>
+#lorem(10)
 
 === Use-case beskrivelser (kort og detaljeret format)
 
-#lorem(60)
+#lorem(10)
 
 === Sammenhæng mellem krav og use-cases
 
-#lorem(50)
+#lorem(10)
 
 == Aktivitetsdiagrammer
 
-#lorem(55)
+#lorem(10)
 
 == System-sekvensdiagrammer
 
-#lorem(55)
+#lorem(10)
 
 == Ordliste
 
-#lorem(40)
+#lorem(10)
 
 == Domænemodel
 
-#lorem(55)
+#lorem(10)
