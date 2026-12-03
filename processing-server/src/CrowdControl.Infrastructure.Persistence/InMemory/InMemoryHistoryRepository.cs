@@ -39,6 +39,22 @@ public sealed class InMemoryHistoryRepository : IHistoryRepository
         }
     }
 
+    /// <summary>
+    /// Deletes the history of every zone that is not in <paramref name="existingZoneIds"/>, i.e. of
+    /// deleted zones (ID-36). Called by InMemoryEventRepository; in main-db ON DELETE CASCADE does
+    /// the same. The events' own history is kept.
+    /// </summary>
+    /// <returns>The number of deleted entries.</returns>
+    public int DeleteZonesNotIn(IEnumerable<Guid> existingZoneIds)
+    {
+        HashSet<Guid> existing = existingZoneIds.ToHashSet();
+
+        lock (_lock)
+        {
+            return _zoneEntries.RemoveAll(entry => !existing.Contains(entry.ZoneId));
+        }
+    }
+
     public Task<int> DeleteOlderThanAsync(DateTime cutoff, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

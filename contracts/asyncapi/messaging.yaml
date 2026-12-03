@@ -24,6 +24,8 @@ channels:
       ingestion-server then removes the event and its zones and stops accepting positions for it.
       Ended events deleted by processing-server's 24-month job (ID-39) are not published, since
       ingestion-server deletes ended events itself.
+      A deleted zone (DELETE /events/{eventId}/zones/{zoneId}, ID-36) is sent as EventUpdated with
+      the whole event without the zone; there is no separate message for zones.
     messages:
       EventCreated:
         $ref: '#/components/messages/EventCreated'

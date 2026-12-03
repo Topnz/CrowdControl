@@ -8,9 +8,10 @@ namespace CrowdControl.Api.Controllers;
 
 /// <summary>
 /// Creates events (ID-13), gets, edits (ID-33) and deletes (ID-35) one event, creates zones in an
-/// event (ID-25), lists every event for the dashboard (ID-24) and lists the events that have not
-/// ended yet, which ingestion-server fetches at startup. Follows contracts/openapi/processing-api.yaml. ArgumentException (invalid input) becomes a 400 and
-/// EventNotFoundException a 404.
+/// event (ID-25) and deletes them (ID-36), lists every event for the dashboard (ID-24) and lists
+/// the events that have not ended yet, which ingestion-server fetches at startup. Follows
+/// contracts/openapi/processing-api.yaml. ArgumentException (invalid input) becomes a 400, and
+/// EventNotFoundException and ZoneNotFoundException a 404.
 /// </summary>
 [ApiController]
 [Route("events")]
@@ -151,11 +152,41 @@ public class EventsController(EventService eventService) : ControllerBase
         }
     }
 
+    /// <summary>
+    /// Deletes a zone with its history (ID-36). 204 without a body; 404 "Event not found" when the
+    /// event does not exist, 404 "Zone not found" when the event has no zone with that ID.
+    /// Ingestion-server is told through EventUpdated with the remaining zones.
+    /// </summary>
+    [HttpDelete("{eventId:guid}/zones/{zoneId:guid}")]
+    public async Task<IActionResult> DeleteZone(Guid eventId, Guid zoneId, CancellationToken ct)
+    {
+        try
+        {
+            await eventService.DeleteZoneAsync(eventId, zoneId, ct);
+            return NoContent();
+        }
+        catch (EventNotFoundException exception)
+        {
+            return EventNotFound(exception);
+        }
+        catch (ZoneNotFoundException exception)
+        {
+            return ZoneNotFound(exception);
+        }
+    }
+
     // A 404 as ProblemDetails (application/problem+json), like the 400s, so the dashboard can
     // read every error the same way
     private ObjectResult EventNotFound(EventNotFoundException exception)
     {
         return Problem(statusCode: StatusCodes.Status404NotFound, title: "Event not found", detail: exception.Message);
+    }
+
+    // Like EventNotFound, with its own title, so the dashboard can tell a deleted event from a
+    // deleted zone
+    private ObjectResult ZoneNotFound(ZoneNotFoundException exception)
+    {
+        return Problem(statusCode: StatusCodes.Status404NotFound, title: "Zone not found", detail: exception.Message);
     }
 
     // ArgumentException.Message ends with " (Parameter 'endTime')" (and for

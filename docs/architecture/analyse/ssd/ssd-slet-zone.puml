@@ -1,0 +1,37 @@
+@startuml ssd-slet-zone
+!include ../../styles/astah-style.iuml
+title SSD: Slet zone (ID-36, UC4 Administrér zone)
+
+actor "Arrangør" as A
+participant ":CrowdControl" as S
+
+note over A, S
+  Forudsætning: eventet har mindst én zone (ID-25).
+  Zoner kan også slettes i et afsluttet event.
+  Login (ID-30) er ikke lavet endnu.
+end note
+
+A -> S : vælgSletZone(eventId, zoneId)
+S --> A : "Slet zonen "navn"? Zonen forsvinder straks fra overblikket.\nPositioner i området tæller stadig med i heatmappet."
+
+alt arrangøren bekræfter
+    A -> S : bekræftSletning(eventId, zoneId)
+    alt zonen findes
+        S --> A : zonen er fjernet fra kortet og listen
+    else zonen findes ikke (fx slettet i mellemtiden)
+        S --> A : "Zonen findes ikke"
+    else eventet findes ikke
+        S --> A : "Eventet findes ikke"
+    end
+else arrangøren fortryder
+    A -> S : annullér()
+    S --> A : zonen er uændret
+end
+
+note right of S
+  Zonens historik slettes med den.
+  Eventet og dets egen historik bevares.
+  Navnet kan bruges til en ny zone bagefter.
+end note
+
+@enduml

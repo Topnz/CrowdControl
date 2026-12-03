@@ -50,6 +50,12 @@ public sealed class InMemoryEventRepository(InMemoryHistoryRepository history) :
             // The stored object is usually the same instance the caller changed; storing it again
             // keeps this correct if the caller worked on a copy
             _events[eventToUpdate.Id] = eventToUpdate;
+
+            // A zone removed from the event (ID-36) loses its history, like ON DELETE CASCADE in
+            // main-db. The stored object may be the changed instance itself, so the removed zones
+            // cannot be found by comparing; instead every zone history not belonging to a stored
+            // event's zone is removed.
+            history.DeleteZonesNotIn(_events.Values.SelectMany(stored => stored.Zones).Select(zone => zone.Id));
         }
         return Task.CompletedTask;
     }

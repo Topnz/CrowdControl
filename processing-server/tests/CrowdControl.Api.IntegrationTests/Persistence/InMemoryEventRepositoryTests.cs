@@ -51,6 +51,31 @@ public class InMemoryEventRepositoryTests
         Assert.Equal(1, await _history.DeleteOlderThanAsync(DateTime.MaxValue, CancellationToken.None));
     }
 
+    // ID-36: a zone removed from the event loses its history on UpdateAsync; the event's own history
+    // and the other zones' history are kept
+    [Fact]
+    public async Task UpdateAsync_ZoneRemoved_DeletesOnlyThatZonesHistory()
+    {
+        Event stored = await SavedEventWithZoneAsync("Roskilde");
+        Zone removed = stored.Zones[0];
+        Zone kept = new Zone(Guid.CreateVersion7(), "Anden scene", new Boundary(Square()));
+        stored.AddZone(kept);
+        await _events.UpdateAsync(stored, CancellationToken.None);
+        await _history.SaveAsync(
+            [new HistoryEntry(stored.Id, Now, 30)],
+            [new ZoneHistoryEntry(removed.Id, Now, 10), new ZoneHistoryEntry(kept.Id, Now, 20)],
+            CancellationToken.None);
+
+        stored.RemoveZone(removed.Id);
+        await _events.UpdateAsync(stored, CancellationToken.None);
+
+        Assert.Equal(kept.Id, Assert.Single((await _events.GetEventAsync(stored.Id))!.Zones).Id);
+        // The repository has no read method. The event's entry and the kept zone's entry are still
+        // there (2 deleted now), and nothing else is left, so the removed zone's entry is gone.
+        Assert.Equal(2, _history.DeleteForEvent(stored.Id, [kept.Id]));
+        Assert.Equal(0, await _history.DeleteOlderThanAsync(DateTime.MaxValue, CancellationToken.None));
+    }
+
     private async Task<Event> SavedEventWithZoneAsync(string name)
     {
         Event newEvent = new Event(name, Now, Now.AddHours(12), 10, new Boundary(Square()));

@@ -75,19 +75,41 @@ public class EventRecordMappingTests
         AssertSamePoints(edited.Perimeter, record.ToDomain().Perimeter);
     }
 
+    // ID-36: a zone removed from the event is removed from the record, so EF Core deletes it (and
+    // ON DELETE CASCADE its boundary and history). Before ID-36 the stored zone was kept.
     [Fact]
-    public void CopyFrom_EventWithoutAZoneThatIsStored_KeepsTheStoredZone()
+    public void CopyFrom_ZoneRemovedFromTheEvent_RemovesOnlyThatZoneRecord()
+    {
+        Event source = CreateEvent(Square(0));
+        source.AssignId(Guid.NewGuid());
+        Zone removed = new Zone(Guid.NewGuid(), "Scene A", ZoneSquare());
+        Zone kept = new Zone(Guid.NewGuid(), "Scene B", ZoneSquare());
+        source.AddZone(removed);
+        source.AddZone(kept);
+        EventRecord record = source.ToRecord();
+
+        source.RemoveZone(removed.Id);
+        record.CopyFrom(source);
+
+        ZoneRecord keptRecord = Assert.Single(record.Zones);
+        Assert.Equal(kept.Id, keptRecord.Id);
+        Assert.Equal("Scene B", keptRecord.Name);
+    }
+
+    [Fact]
+    public void CopyFrom_EventWithItsZones_KeepsEveryZoneRecord()
     {
         Event source = CreateEvent(Square(0));
         source.AssignId(Guid.NewGuid());
         source.AddZone(new Zone(Guid.NewGuid(), "Scene A", ZoneSquare()));
+        source.AddZone(new Zone(Guid.NewGuid(), "Scene B", ZoneSquare()));
         EventRecord record = source.ToRecord();
+        List<ZoneRecord> before = record.Zones.ToList();
 
-        Event edited = CreateEvent(Square(0));
-        edited.AssignId(source.Id);
-        record.CopyFrom(edited);
+        record.CopyFrom(source);
 
-        Assert.Single(record.Zones);
+        // The same record objects, so EF Core updates the rows instead of deleting and inserting them
+        Assert.Equal(before, record.Zones);
     }
 
     private static Event CreateEvent(Boundary perimeter) =>
