@@ -221,21 +221,37 @@ else
             _ = TickAsync(disposed.Token);
         }
 
+        if(currentEvent is null)
+            return;
+
+        bool mapInitializedNow = false;
+        bool eventDrawnNow = false;
+
         // The map's element exists from the first render after the event is loaded
-        if (!mapReady && currentEvent is not null)
+        if (!mapReady)
         {
             await MapService.InitializeAsync(startHeatmapFeed: !feedStarted);
             feedStarted = true;
             mapReady = true;
+            mapInitializedNow = true;
         }
 
-        if (mapReady && currentEvent is not null && shownEventId != currentEvent.EventId)
+        if (mapReady && shownEventId != currentEvent.EventId)
         {
-            shownEventId = currentEvent.EventId;
             // Clicking a zone on the map jumps to it in the zone list
             await MapService.ShowEventAsync(currentEvent, clickableZones: true);
-            await MapService.ClearHeatmapAsync();
             await UpdateMapLabelsAsync();
+
+            shownEventId = currentEvent.EventId;
+            eventDrawnNow = true;
+        }
+
+        // Restore the latest snapshot if one arrived before map initialization
+        if (snapshot is not null && 
+            State == EventState.Running &&
+            (mapInitializedNow || eventDrawnNow))
+        {
+            await MapService.RenderHeatmapAsync(snapshot);
         }
     }
 
@@ -354,6 +370,7 @@ else
         disposed.Cancel();
         if (mapReady || feedStarted)
         {
+            mapReady = false;
             await MapService.DisposeAsync();
         }
         disposed.Dispose();

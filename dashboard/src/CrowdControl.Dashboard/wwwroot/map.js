@@ -1,6 +1,5 @@
 let map;
 let mapDotNetReference
-let heatLayer;
 let outsideHeatLayer;
 let zoneHeatLayers = new Map();
 let selectedHeatZones = new Set();
@@ -59,18 +58,18 @@ window.disposeMap = function () {
         mapResizeObserver = null;
     }
     if (map) {
-        if (map) {
-            map.remove();
-            map = null;
-        }
-
-        eventLayer = null;
-        outsideHeatLayer = null;
-        zoneHeatLayers = new Map();
-        selectedHeatZones = new Set();
-        heatmapSnapshot = null;
-        heatmapZones = [];
+        map.remove();
+        map = null;
     }
+    
+    eventLayer = null;
+    outsideHeatLayer = null;
+    zoneHeatLayers = new Map();
+    selectedHeatZones = new Set();
+    heatmapSnapshot = null;
+    heatmapZones = [];
+    zoneLayers = new Map();
+    selectedMarker = null;
 };
 
 // The zone colours: blue by default, amber from 90 % of the capacity, red over it (ID-27).
@@ -218,10 +217,13 @@ function isPointInsideZone(lat, lon, polygon) {
 
 // Draws a HeatmapSnapshotDto: one dot per grid cell in the middle of the cell, coloured by count
 window.renderHeatmap = function (snapshot) {
-    if (!map || !outsideHeatLayer) 
+    if (!snapshot)
         return;
 
     heatmapSnapshot = snapshot;
+
+    if (!map || !outsideHeatLayer) 
+        return;
 
     outsideHeatLayer.clearLayers();
 
@@ -246,48 +248,62 @@ window.renderHeatmap = function (snapshot) {
 
     const outsideCells = [];
 
-    for (const cell of snapshot.cells) {
+    const cells = Array.isArray(snapshot.cells)
+    ? snapshot.cells
+    : [];
+
+    for (const cell of cells) {
         const lat = snapshot.minLat +
             (cell.y + 0.5) * snapshot.cellSizeLat;
 
         const lon = snapshot.minLon +
             (cell.x + 0.5) * snapshot.cellSizeLon;
 
-        const matchingZone = heatmapZones.find(zone =>
-            isPointInsideZone(lat, lon, zone.area)
-        );
+        let insideAnyZone = false;
 
-        if (matchingZone) {
-            groupedCells.get(matchingZone.zoneId).push(cell);
-        } else {
+        for (const zone of heatmapZones) {
+            if (isPointInsideZone(lat, lon, zone.area)) {
+                groupedCells.get(zone.zoneId).push(cell);
+                insideAnyZone = true;
+            }
+        }
+
+        if (!insideAnyZone) {
             outsideCells.push(cell);
         }
     }
 
+    const maxZoneCount = Math.max(
+        1,
+        ...(snapshot.zones ?? []).map(zone => zone.count ?? 0)
+    );
+
     renderHeatmapCells(
         outsideHeatLayer,
         outsideCells,
-        snapshot
+        snapshot,
+        maxZoneCount
     );
 
     for (const zone of heatmapZones) {
+        const zoneCount = (snapshot.zones ?? [])
+            .find(z => z.name === zone.name)?.count ?? 1;
+
         renderHeatmapCells(
             zoneHeatLayers.get(zone.zoneId),
             groupedCells.get(zone.zoneId),
-            snapshot
+            snapshot,
+            Math.max(1, zoneCount)
         );
     }
 
     window.updateHeatmapVisibility();
 };
 
-function renderHeatmapCells(layer, cells, snapshot) {
+function renderHeatmapCells(layer, cells, snapshot, maxCount) {
     if (!layer) return;
 
-    const maxCount = Math.max(
-        1,
-        ...cells.map(cell => cell.count)
-    );
+    maxCount = Math.max(1,maxCount);
 
     for (const cell of cells) {
         const lat = snapshot.minLat +
@@ -664,3 +680,15 @@ window.cancelPolygonDrawing = function () {
 window.removeLastPoint = function () {
     window.polygonDrawing.removeLastPoint();
 }
+
+window.clearHeatmap = function () {
+    if (!map || !outsideHeatLayer) return;
+
+    heatmapSnapshot = null;
+
+    outsideHeatLayer.clearLayers();
+
+    for (const layer of zoneHeatLayers.values()) {
+        layer.clearLayers();
+    }
+};
