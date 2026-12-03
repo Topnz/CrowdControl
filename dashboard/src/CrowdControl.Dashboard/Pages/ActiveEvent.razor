@@ -64,6 +64,12 @@ else
             <span class="cc-live-dot cc-live-dot--upcoming" aria-hidden="true"></span>
             <span>Not live yet – starts @Format(currentEvent.StartTime)</span>
         }
+        else if (!HeatmapFeed.IsConnected)
+        {
+            @* The feed keeps trying; the page renders every second, so this goes away by itself *@
+            <span class="cc-live-dot cc-live-dot--offline" aria-hidden="true"></span>
+            <span><strong>Not connected</strong> – can't reach the Api's live data, trying again…</span>
+        }
         else
         {
             <span class="cc-live-dot" aria-hidden="true"></span>
@@ -193,6 +199,9 @@ else
             loadError = "No event is chosen. Pick one under Active Events.";
             return;
         }
+
+        // Simulated positions (?feed=sim) are made for this event; the other feeds ignore it
+        HeatmapFeed.Follow(EventId);
 
         try
         {
