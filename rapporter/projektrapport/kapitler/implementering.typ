@@ -26,26 +26,33 @@
 
 #lorem(10)
 
-== Implementeringsprincipper (LoD, Curley's Law, DRY, KISS)
+== Implementeringsprincipper
+
+XXX Note: Gennemgå Law of Demeter (LoD), Curly's Law (gør én ting), DRY og KISS, med et konkret eksempel fra koden til hvert princip.
+Afhængighedsreglen (alle pile peger indad), som håndhæves af Maven-moduler og .NET-projektreferencer, kan bruges som eksempel på et princip, der ikke kun er en aftale.
+
+== Mobile App
 
 #lorem(10)
 
-== Implementering af GenericPackage\<T\>
+== Datavalidering
 
 #lorem(10)
 
-== Implementering af netværksklasser (Klient/Server)
+== Købaseret kommunikation
 
-#lorem(10)
+XXX Note: Beskriv den købaserede kommunikation med AMQP og RabbitMQ.
+Positioner går fra ingestion-serveren til processing-serveren gennem køen `positions`.
+Event-ændringer går den anden vej gennem topic-exchangen `event-changes` (routing keys `event.created`, `event.updated` og `event.deleted`) til ingestion-serverens egen kø `ingestion.event-changes`.
+Fortæl, hvad køen giver: de to servere er afkoblet, og ændringer venter i den holdbare kø, hvis ingestion-serveren er nede.
+Kontrakten er `contracts/asyncapi/messaging.yaml`.
 
-== Implementering af DDL
+== Blazor WebAssembly
 
-#lorem(10)
+XXX Note: Dashboardet er en selvstændig statisk side i Blazor WebAssembly (C\# der kører i browseren) med sin egen solution i `dashboard/`.
+Skriv lidt om REST: dashboardet henter og ændrer events og zoner over REST (`IEventsApi`, `HttpEventsApi`) efter kontrakten `contracts/openapi/processing-api.yaml`, mens det live heatmap kommer over SignalR.
+Under udvikling kan dashboardet køre mod fakes med `?feed=fake`, så det ikke behøver Api'et.
 
-== Implementering af List-klasser
-
-#lorem(10)
-
-== Implementering af DAO-klasser
+== Entity Framework Core
 
 #lorem(10)

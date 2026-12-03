@@ -23,6 +23,7 @@
 // ============================================================
 
 = Projektudførelse
+
 #lorem(10)
 
 == Fremdrift
@@ -30,6 +31,7 @@
 #lorem(10)
 
 == Metoder
+
 #lorem(10)
 
 === Unified Process
@@ -40,11 +42,15 @@
 
 #lorem(10)
 
+=== Balsamiq
+
+#lorem(10)
+
 === Jira
 
 #lorem(10)
 
-== Projektresultater
+== Projekt læringspunkter
 
 #lorem(10)
 

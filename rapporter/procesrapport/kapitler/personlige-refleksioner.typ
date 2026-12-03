@@ -29,18 +29,18 @@
 
 #lorem(10)
 
-== Medlem 1
+== Alexander
 
 #lorem(10)
 
-== Medlem 2
+== Peter
 
 #lorem(10)
 
-== Medlem 3
+== Oscar
 
 #lorem(10)
 
-== Medlem 4
+== Tobias
 
 #lorem(10)

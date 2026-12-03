@@ -28,8 +28,9 @@
 
 == Samarbejde med vejleder
 
-#lorem(10)
+XXX Note: Beskriv samarbejdet ud fra to ting: snakken om et Minimum Viable Product (hvad vi valgte at bygge først, og hvorfor) og vejledermøderne (hvor ofte, hvordan vi forberedte os, og hvad vi fik ud af dem).
+Mødereferater kan lægges som bilag.
 
-== Fremadrettet praksis
+== Anbefalinger
 
 #lorem(10)
