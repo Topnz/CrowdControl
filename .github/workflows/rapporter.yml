@@ -33,7 +33,7 @@ jobs:
       run:
         working-directory: rapporter
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: typst-community/setup-typst@v4
         with:
