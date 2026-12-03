@@ -1,0 +1,68 @@
+@* A confirmation pop-up as in Balsamiq: a title, a text, Cancel and a red button. Used for
+   "Delete event?" (ID-35), "Delete zone?" (ID-36) and "Sign Out?" (ID-32). The page owns the
+   state: it sets Open, runs the action in OnConfirm (Busy disables both buttons meanwhile) and
+   shows a failure in Error. Escape, Cancel and a click outside call OnCancel, except while Busy.
+   Cancel gets the focus when the dialog opens, so Escape and Tab work at once. *@
+
+@if (Open)
+{
+    <div class="cc-dialog-backdrop" @onclick="CancelAsync">
+        <div class="cc-dialog" role="alertdialog" aria-modal="true" aria-labelledby="@titleId" aria-describedby="@bodyId"
+             @onclick:stopPropagation="true" @onkeydown="OnKeyAsync">
+            <h2 id="@titleId" class="cc-dialog__title">@Title</h2>
+            <p id="@bodyId" class="cc-dialog__body">@Body</p>
+            @if (Error is not null)
+            {
+                <div class="cc-alert cc-alert--danger cc-dialog__error" role="alert">@Error</div>
+            }
+            <div class="cc-dialog__actions">
+                <button type="button" class="cc-btn cc-btn--secondary" @ref="cancelButton" @onclick="CancelAsync" disabled="@Busy">Cancel</button>
+                <button type="button" class="cc-btn cc-btn--danger" @onclick="OnConfirm" disabled="@Busy">@(Busy ? BusyText : ConfirmText)</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public bool Open { get; set; }
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string Body { get; set; } = "";
+    [Parameter, EditorRequired] public string ConfirmText { get; set; } = "";
+    [Parameter] public string BusyText { get; set; } = "Deleting…";
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter, EditorRequired] public EventCallback OnConfirm { get; set; }
+    [Parameter, EditorRequired] public EventCallback OnCancel { get; set; }
+
+    // Unique per instance, so two dialogs on a page do not share ids
+    private readonly string titleId = $"dialog-title-{Guid.NewGuid():N}";
+    private readonly string bodyId = $"dialog-body-{Guid.NewGuid():N}";
+
+    private ElementReference cancelButton;
+    private bool wasOpen;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Open && !wasOpen)
+        {
+            await cancelButton.FocusAsync();
+        }
+        wasOpen = Open;
+    }
+
+    private async Task CancelAsync()
+    {
+        if (!Busy)
+        {
+            await OnCancel.InvokeAsync();
+        }
+    }
+
+    private async Task OnKeyAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            await CancelAsync();
+        }
+    }
+}

@@ -1,0 +1,92 @@
+@using CrowdControl.Dashboard.Core.Contracts
+@using CrowdControl.Dashboard.Core.Ports
+@inject IEventsApi EventsApi
+@inject NavigationManager Navigation
+
+@* A zone's "Delete" button with Balsamiq's "Delete zone?" dialog (ID-36), shared by Active Event
+   and Edit Event. After DELETE /events/{eventId}/zones/{zoneId} it calls OnDeleted, so the page
+   removes the zone and redraws the map without fetching the event again. A zone that is already
+   gone ("Zone not found") counts as deleted; a deleted event opens /events/not-found. The event
+   and its own history are kept, so positions in the zone's area still count in the heatmap. *@
+
+<button type="button" class="@ButtonClass" @onclick="Open">
+    @if (ShowIcon)
+    {
+        <span class="material-symbols-rounded" aria-hidden="true">delete</span>
+    }
+    Delete
+</button>
+
+<ConfirmDialog Open="open" Title="Delete zone?" Body="@BodyText" ConfirmText="Delete zone"
+               Busy="deleting" Error="@error" OnConfirm="DeleteAsync" OnCancel="Close" />
+
+@code {
+    [Parameter, EditorRequired] public Guid EventId { get; set; }
+    [Parameter, EditorRequired] public ZoneDto Zone { get; set; } = null!;
+
+    /// <summary>Called with the zone's ID once it is deleted.</summary>
+    [Parameter, EditorRequired] public EventCallback<Guid> OnDeleted { get; set; }
+
+    /// <summary>The button's classes, e.g. "cc-btn cc-btn--secondary cc-btn--sm".</summary>
+    [Parameter] public string ButtonClass { get; set; } = "cc-btn cc-btn--secondary cc-btn--sm";
+
+    [Parameter] public bool ShowIcon { get; set; } = true;
+
+    private bool open;
+    private bool deleting;
+    private string? error;
+
+    private string BodyText =>
+        $"Delete zone \"{Zone.Name}\"? The zone disappears from the live overview straight away. Positions in the area still count in the heatmap.";
+
+    private void Open()
+    {
+        error = null;
+        open = true;
+    }
+
+    private void Close()
+    {
+        open = false;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (deleting)
+        {
+            return;
+        }
+        deleting = true;
+        error = null;
+
+        try
+        {
+            await EventsApi.DeleteZoneAsync(EventId, Zone.ZoneId);
+            open = false;
+            await OnDeleted.InvokeAsync(Zone.ZoneId);
+        }
+        catch (ZoneNotFoundException)
+        {
+            // Already deleted, e.g. in another tab: the result is the same
+            open = false;
+            await OnDeleted.InvokeAsync(Zone.ZoneId);
+        }
+        catch (EventNotFoundException)
+        {
+            open = false;
+            Navigation.NavigateTo("events/not-found");
+        }
+        catch (HttpRequestException)
+        {
+            error = "The zone could not be deleted. Is the Api running?";
+        }
+        catch (Exception)
+        {
+            error = "The zone could not be deleted. Try again.";
+        }
+        finally
+        {
+            deleting = false;
+        }
+    }
+}

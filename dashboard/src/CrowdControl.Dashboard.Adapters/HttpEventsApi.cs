@@ -7,7 +7,8 @@ namespace CrowdControl.Dashboard.Adapters;
 
 /// <summary>
 /// <see cref="IEventsApi"/> against the real Api over HTTP. Turns the answers into DTOs or
-/// exceptions: 404 on a call about one event → <see cref="EventNotFoundException"/>, 400 → <see cref="ApiValidationException"/>
+/// exceptions: 404 on a call about one event → <see cref="EventNotFoundException"/> (or
+/// <see cref="ZoneNotFoundException"/> when the title says the zone is missing), 400 → <see cref="ApiValidationException"/>
 /// (with normalized keys), anything else that is not a success → <see cref="HttpRequestException"/>.
 /// The JSON helpers use the web defaults (camelCase), like the Api.
 /// </summary>
@@ -52,6 +53,52 @@ public class HttpEventsApi : IEventsApi
     {
         using HttpResponseMessage response = await _httpClient.PutAsJsonAsync(_api.Resolve($"/events/{eventId}"), request, cancellationToken);
         return await ReadAsync<EventDto>(response, eventId, cancellationToken);
+    }
+
+    public async Task DeleteEventAsync(Guid eventId, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await _httpClient.DeleteAsync(_api.Resolve($"/events/{eventId}"), cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            throw new EventNotFoundException(eventId);
+        }
+
+        // 204 without a body
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async Task DeleteZoneAsync(Guid eventId, Guid zoneId, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await _httpClient.DeleteAsync(_api.Resolve($"/events/{eventId}/zones/{zoneId}"), cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            // Both 404s are ProblemDetails; only the title tells a deleted zone from a deleted event.
+            // Without a readable title (e.g. a wrong ApiBaseUrl) it is treated as the event.
+            ValidationProblemDto? problem = await ReadProblemAsync(response, cancellationToken);
+            if (problem?.Title == ZoneNotFoundTitle)
+            {
+                throw new ZoneNotFoundException(eventId, zoneId);
+            }
+            throw new EventNotFoundException(eventId);
+        }
+
+        // 204 without a body
+        response.EnsureSuccessStatusCode();
+    }
+
+    /// <summary>The title of the Api's 404 for a missing zone (EventsController.ZoneNotFound).</summary>
+    public const string ZoneNotFoundTitle = "Zone not found";
+
+    private static async Task<ValidationProblemDto?> ReadProblemAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await response.Content.ReadFromJsonAsync<ValidationProblemDto>(cancellationToken);
+        }
+        catch (Exception exception) when (exception is System.Text.Json.JsonException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     // eventId is the event the request is about; without one, a 404 is not "event not found"

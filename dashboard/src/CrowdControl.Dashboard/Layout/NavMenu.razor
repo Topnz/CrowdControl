@@ -113,20 +113,8 @@
     </li>
 </ul>
 
-@if (signOutOpen)
-{
-    <div class="cc-dialog-backdrop" @onclick="() => signOutOpen = false">
-        <div class="cc-dialog" role="alertdialog" aria-modal="true" aria-labelledby="sign-out-title" aria-describedby="sign-out-body"
-             @onclick:stopPropagation="true" @onkeydown="OnDialogKey">
-            <h2 id="sign-out-title" class="cc-dialog__title">Sign Out?</h2>
-            <p id="sign-out-body" class="cc-dialog__body">Are you sure, that you wish to sign out?</p>
-            <div class="cc-dialog__actions">
-                <button type="button" class="cc-btn cc-btn--secondary" @ref="cancelButton" @onclick="() => signOutOpen = false">Cancel</button>
-                <button type="button" class="cc-btn cc-btn--danger" @onclick="SignOut">Sign Out</button>
-            </div>
-        </div>
-    </div>
-}
+<ConfirmDialog Open="signOutOpen" Title="Sign Out?" Body="Are you sure, that you wish to sign out?"
+               ConfirmText="Sign Out" OnConfirm="SignOut" OnCancel="() => signOutOpen = false" />
 
 @code {
     // Both lists start open, as in the mockup
@@ -134,8 +122,6 @@
     private bool pastOpen = true;
 
     private bool signOutOpen;
-    private bool focusDialog;
-    private ElementReference cancelButton;
 
     // Loaded, split and kept up to date by EventListService, which Home shares
     private EventLists? lists => EventList.Lists;
@@ -163,25 +149,6 @@
     private void OpenSignOut()
     {
         signOutOpen = true;
-        focusDialog = true;
-    }
-
-    // Focus Cancel when the dialog opens, so Escape and Tab work in it at once
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (focusDialog && signOutOpen)
-        {
-            focusDialog = false;
-            await cancelButton.FocusAsync();
-        }
-    }
-
-    private void OnDialogKey(KeyboardEventArgs e)
-    {
-        if (e.Key == "Escape")
-        {
-            signOutOpen = false;
-        }
     }
 
     private void SignOut()

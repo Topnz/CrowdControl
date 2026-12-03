@@ -1202,6 +1202,11 @@
     color: var(--cc-text-muted);
 }
 
+/* A failed action, e.g. "The event could not be deleted", between the text and the buttons */
+.cc-dialog__error {
+    margin: calc(-1 * var(--cc-space-3)) 0 var(--cc-space-4);
+}
+
 .cc-dialog__actions {
     display: flex;
     justify-content: flex-end;

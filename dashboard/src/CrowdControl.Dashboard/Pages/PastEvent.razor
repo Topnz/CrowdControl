@@ -16,7 +16,7 @@
    counts then, and the table each zone's count then (Now) and its highest count in the range
    (Peak, Peak at). History stores participant counts, not grid cells (§1.4), so there is no
    heatmap. The sidebar's Past Events link here (ID-24). The Api has no history fields yet, so
-   only ?feed=fake has data (FakeHistoryApi). *@
+   only ?feed=fake has data (FakeHistoryApi). Delete event removes the event with its history (ID-35). *@
 
 <PageTitle>@(currentEvent?.Name ?? "History") · CrowdControl</PageTitle>
 
@@ -37,6 +37,10 @@ else
         <div>
             <h1>@currentEvent.Name</h1>
             <p class="cc-page-header__subtitle">@Format(currentEvent.StartTime) – @Format(currentEvent.EndTime)@(currentEvent.EndTime > DateTime.UtcNow ? " · still running, history so far" : "")</p>
+        </div>
+        @* Not on the Balsamiq board: ended events can be deleted too, with their history (ID-35, §9.9) *@
+        <div class="cc-actions">
+            <DeleteEventButton Event="currentEvent" />
         </div>
     </header>
 
