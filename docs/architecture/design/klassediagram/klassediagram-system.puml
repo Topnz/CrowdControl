@@ -205,6 +205,7 @@ package "processing-server (C#)" {
       + Update(name, startTime, endTime, sendInterval, perimeter) : void
       + AssignId(id : Guid) : void
       + AddZone(zone : Zone) : void
+      + RemoveZone(zoneId : Guid) : bool
     }
     class "Zone" as CZone {
       + Id : Guid
@@ -242,6 +243,7 @@ package "processing-server (C#)" {
       + EditAsync(id, name, startTime, endTime, sendInterval, geoPoints, ct) : Task<Event>
       + GetEventAsync(eventId : Guid, ct : CancellationToken) : Task<Event>
       + AddZoneAsync(eventId : Guid, name : string, geoPoints, ct) : Task<Zone>
+      + DeleteZoneAsync(eventId : Guid, zoneId : Guid, ct : CancellationToken) : Task
       + DeleteAsync(eventId : Guid, ct : CancellationToken) : Task
       + GetActiveAsync(ct : CancellationToken) : Task<IReadOnlyList<Event>>
     }
@@ -256,6 +258,10 @@ package "processing-server (C#)" {
       + GetEventAsync(id : Guid) : Task<Event?>
       + GetActiveAsync(now : DateTime, ct : CancellationToken) : Task<IReadOnlyList<Event>>
       + DeleteAsync(id : Guid, ct : CancellationToken) : Task<bool>
+    }
+    class "ZoneNotFoundException" as CZoneNotFound <<exception>> {
+      + EventId : Guid
+      + ZoneId : Guid
     }
     class "EventNotFoundException" as CEventNotFound <<exception>> {
       + EventId : Guid
@@ -351,6 +357,7 @@ package "processing-server (C#)" {
       + EditEvent(id : Guid, request : EditEventRequestDto, ct) : Task<ActionResult<EventDto>>
       + GetEvent(eventId : Guid, ct) : Task<ActionResult<EventDto>>
       + DeleteEvent(eventId : Guid, ct) : Task<IActionResult>
+      + DeleteZone(eventId : Guid, zoneId : Guid, ct) : Task<IActionResult>
       + CreateZone(eventId : Guid, request : CreateZoneRequestDto, ct) : Task<ActionResult<ZoneDto>>
       + GetActiveEvents(ct : CancellationToken) : Task<ActionResult<List<EventDto>>>
       - EventNotFound(exception : EventNotFoundException) : ObjectResult
@@ -645,6 +652,7 @@ EventService --> IEventChangePublisher
 EventService ..> CEvent : <<create>>
 EventService ..> CZone : <<create>>
 EventService ..> CEventNotFound : <<throws>>
+EventService ..> CZoneNotFound : <<throws>>
 InMemoryEventRepository ..|> IEventRepository
 EfEventRepository ..|> IEventRepository
 EfEventRepository --> MainDbContext : db
@@ -656,6 +664,7 @@ EventsController ..> EventMapping : ToDto()
 EventsController ..> ZoneMapping : ToDto()
 EventsController ..> GeoPointMapping : ToDomain()
 EventsController ..> CEventNotFound : 404
+EventsController ..> CZoneNotFound : 404
 EventMapping ..> ApiEventDto : <<create>>
 EventMapping ..> ZoneMapping
 ZoneMapping ..> ApiZoneDto : <<create>>

@@ -226,6 +226,49 @@ public class EventTests
         Assert.Same(oldPerimeter, existingEvent.Perimeter);
     }
 
+    // --- RemoveZone (ID-36) ---
+
+    [Fact]
+    public void RemoveZone_ExistingZone_RemovesOnlyThatZone()
+    {
+        Event existingEvent = new Event("Roskilde", Start, End, 10, Square());
+        Zone removed = new Zone(Guid.NewGuid(), "Orange Scene", Triangle());
+        Zone kept = new Zone(Guid.NewGuid(), "Hele pladsen", Square());
+        existingEvent.AddZone(removed);
+        existingEvent.AddZone(kept);
+
+        bool result = existingEvent.RemoveZone(removed.Id);
+
+        Assert.True(result);
+        Assert.Same(kept, Assert.Single(existingEvent.Zones));
+    }
+
+    [Fact]
+    public void RemoveZone_UnknownId_ReturnsFalseAndKeepsTheZones()
+    {
+        Event existingEvent = new Event("Roskilde", Start, End, 10, Square());
+        existingEvent.AddZone(new Zone(Guid.NewGuid(), "Orange Scene", Triangle()));
+
+        bool result = existingEvent.RemoveZone(Guid.NewGuid());
+
+        Assert.False(result);
+        Assert.Single(existingEvent.Zones);
+    }
+
+    [Fact]
+    public void RemoveZone_ThenAddZoneWithTheSameName_IsAllowed()
+    {
+        Event existingEvent = new Event("Roskilde", Start, End, 10, Square());
+        Zone first = new Zone(Guid.NewGuid(), "Orange Scene", Triangle());
+        existingEvent.AddZone(first);
+        existingEvent.RemoveZone(first.Id);
+
+        Zone again = new Zone(Guid.NewGuid(), "orange scene", Triangle());
+        existingEvent.AddZone(again);
+
+        Assert.Same(again, Assert.Single(existingEvent.Zones));
+    }
+
     // Lies north of Square(), so it does not overlap it
     private static Boundary TriangleNorthOfTheSquare()
     {

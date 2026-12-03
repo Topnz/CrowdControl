@@ -15,8 +15,10 @@ public static class EventRecordMapping
     /// <summary>
     /// Copies the domain event onto a record (new or loaded). Corners are updated in place by
     /// their number, so EF Core updates the rows instead of deleting and inserting the same key.
-    /// Zones are added or updated by ID. Zones missing from the domain event are kept: deleting
-    /// zones is a separate use case (ID-36), and deleting a zone also deletes its history.
+    /// Zones are added or updated by ID, and zones missing from the domain event are removed
+    /// (ID-36): EF Core deletes them as orphans, and ON DELETE CASCADE removes their boundaries and
+    /// history. So the record must be loaded with all its zones, and the domain event must have
+    /// been loaded with all of them too (EventService always does).
     /// </summary>
     public static void CopyFrom(this EventRecord record, Event source)
     {
@@ -27,6 +29,9 @@ public static class EventRecordMapping
 
         SyncCorners(record.Perimeter, source.Perimeter.GeoPoints,
             cornerNo => new EventPerimeterRecord { EventId = record.Id, CornerNo = cornerNo });
+
+        HashSet<Guid> zoneIds = source.Zones.Select(zone => zone.Id).ToHashSet();
+        record.Zones.RemoveAll(zoneRecord => !zoneIds.Contains(zoneRecord.Id));
 
         foreach (Zone zone in source.Zones)
         {

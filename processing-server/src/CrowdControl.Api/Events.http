@@ -237,6 +237,25 @@ Content-Type: application/json
   ]
 }
 
+# ---------------------------------------------------------------------------------------------
+# Delete a zone (ID-36). Paste a zoneId from request 10 or 13 (or from request 9) here:
+@zoneId = 00000000-0000-0000-0000-000000000000
+
+### 20. Delete the zone -> 204 without a body. Its history goes with it; the event and its own
+# history are kept. event.updated is published with the remaining zones.
+DELETE {{baseUrl}}/events/{{eventId}}/zones/{{zoneId}}
+
+### 21. The event again -> 200, the deleted zone is no longer in "zones"
+GET {{baseUrl}}/events/{{eventId}}
+Accept: application/json
+
+### 22. Delete the same zone again (or an unknown zone) -> 404 (ProblemDetails, title "Zone not found")
+DELETE {{baseUrl}}/events/{{eventId}}/zones/{{zoneId}}
+
+### 23. A zone in an unknown event -> 404 (ProblemDetails, title "Event not found")
+DELETE {{baseUrl}}/events/3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90/zones/{{zoneId}}
+
+# ---------------------------------------------------------------------------------------------
 ### 16. Delete the event (ID-35) -> 204 without a body. Its zones and history go with it, and
 # event.deleted is published, so ingestion-server stops accepting positions for it.
 # Run it last: requests 9-15 need the event. Check the Api's log for a docker host, not neon.tech.

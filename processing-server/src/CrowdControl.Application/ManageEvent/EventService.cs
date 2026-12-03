@@ -82,6 +82,29 @@ public class EventService(IEventRepository eventRepository, IEventChangePublishe
     }
 
     /// <summary>
+    /// Deletes a zone from an event (ID-36, DELETE /events/{eventId}/zones/{zoneId}), also in an
+    /// ended event. The zone's history goes with it (ON DELETE CASCADE in main-db); the event and
+    /// its own history are kept. Afterwards EventUpdated is published with the remaining zones,
+    /// as when a zone is created.
+    /// </summary>
+    /// <exception cref="EventNotFoundException">No event has that ID.</exception>
+    /// <exception cref="ZoneNotFoundException">The event has no zone with that ID.</exception>
+    public async Task DeleteZoneAsync(Guid eventId, Guid zoneId, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        Event existingEvent = await GetExistingAsync(eventId);
+
+        if (!existingEvent.RemoveZone(zoneId))
+        {
+            throw new ZoneNotFoundException(eventId, zoneId);
+        }
+
+        await eventRepository.UpdateAsync(existingEvent, ct);
+        await eventChangePublisher.PublishUpdatedAsync(existingEvent, ct);
+    }
+
+    /// <summary>
     /// Deletes an event with its area, zones and history (ID-35, DELETE /events/{eventId}).
     /// Upcoming, running and ended events can all be deleted (decided 2026-12-03). Afterwards
     /// EventDeleted is published, so ingestion-server stops accepting positions for the event.

@@ -93,4 +93,13 @@ public class Event
 
         _zones.Add(zone);
     }
+
+    /// <summary>
+    /// Removes a zone from the event (ID-36). Its name can be used for a new zone afterwards.
+    /// </summary>
+    /// <returns>True if the zone was removed, false if the event has no zone with that ID.</returns>
+    public bool RemoveZone(Guid zoneId)
+    {
+        return _zones.RemoveAll(zone => zone.Id == zoneId) > 0;
+    }
 }
