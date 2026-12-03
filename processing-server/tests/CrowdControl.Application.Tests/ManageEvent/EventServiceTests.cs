@@ -12,11 +12,12 @@ public class EventServiceTests
 {
     private readonly FakeEventRepository _repository = new FakeEventRepository();
     private readonly FakeEventChangePublisher _publisher = new FakeEventChangePublisher();
+    private readonly FakeLiveEventMonitor _liveMonitor = new FakeLiveEventMonitor();
     private readonly EventService _service;
 
     public EventServiceTests()
     {
-        _service = new EventService(_repository, _publisher);
+        _service = new EventService(_repository, _publisher, _liveMonitor);
     }
 
     [Fact]
@@ -371,6 +372,69 @@ public class EventServiceTests
             () => _service.AddZoneAsync(created.Id, "orange scene", Triangle(), CancellationToken.None));
 
         Assert.Single(_publisher.Updated);
+    }
+
+    // --- Telling the live overview (ID-26) ---
+
+    [Fact]
+    public async Task AddZoneAsync_ZoneInsideTheEvent_GivesTheLiveOverviewTheEventWithTheNewZone()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+        Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Triangle(), CancellationToken.None);
+        _liveMonitor.Changed.Clear();
+
+        Zone zone = await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), CancellationToken.None);
+
+        Event changed = Assert.Single(_liveMonitor.Changed);
+        Assert.Equal(zone.Id, Assert.Single(changed.Zones).Id);
+    }
+
+    [Fact]
+    public async Task CreateEditAndDeleteZone_EachGiveTheLiveOverviewTheChangedEvent()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+        Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Triangle(), CancellationToken.None);
+        Zone zone = await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), CancellationToken.None);
+        await _service.EditAsync(created.Id, "Roskilde 2026", start, start.AddHours(24), 30, Triangle(), CancellationToken.None);
+        await _service.DeleteZoneAsync(created.Id, zone.Id, CancellationToken.None);
+
+        Assert.Equal(4, _liveMonitor.Changed.Count);
+        Assert.All(_liveMonitor.Changed, changed => Assert.Equal(created.Id, changed.Id));
+        Assert.Empty(_liveMonitor.Changed[^1].Zones);
+    }
+
+    [Fact]
+    public async Task AddZoneAsync_NameTaken_GivesTheLiveOverviewNothing()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+        Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Triangle(), CancellationToken.None);
+        await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), CancellationToken.None);
+        _liveMonitor.Changed.Clear();
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.AddZoneAsync(created.Id, "orange scene", Triangle(), CancellationToken.None));
+
+        Assert.Empty(_liveMonitor.Changed);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_ExistingEvent_TellsTheLiveOverview()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+        Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Triangle(), CancellationToken.None);
+
+        await _service.DeleteAsync(created.Id, CancellationToken.None);
+
+        Assert.Equal(created.Id, Assert.Single(_liveMonitor.Deleted));
+    }
+
+    [Fact]
+    public async Task DeleteAsync_UnknownId_TellsTheLiveOverviewNothing()
+    {
+        await Assert.ThrowsAsync<EventNotFoundException>(
+            () => _service.DeleteAsync(Guid.NewGuid(), CancellationToken.None));
+
+        Assert.Empty(_liveMonitor.Deleted);
     }
 
     // --- Deleting an event (ID-35) ---

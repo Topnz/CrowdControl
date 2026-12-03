@@ -1,6 +1,8 @@
 {
   "recommendations": [
     "ms-dotnettools.csharp",
-    "ms-azuretools.vscode-docker"
+    "ms-azuretools.vscode-docker",
+    "streetsidesoftware.code-spell-checker",
+    "streetsidesoftware.code-spell-checker-danish"
   ]
 }

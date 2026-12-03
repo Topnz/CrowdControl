@@ -11,18 +11,25 @@
 #let skrift = ("Arial", "Liberation Sans")
 #let kodeskrift = ("Courier New", "Liberation Mono", "DejaVu Sans Mono")
 
-// Mål aflæst fra sidste semesters Word-rapport
-#let venstre = 3cm
-#let hoejre = 3cm
+// Mål aflæst fra sidste semesters Word-rapport, dog med
+// Words standardmargen på 2,5 cm i siderne (i stedet for 3 cm)
+#let venstre = 2.5cm
+#let hoejre = 2.5cm
 #let streg-y = 2.7cm // sidehovedets vandrette streg
+#let logo-bredde = 1.6cm // logoet i sidehovedet
+#let top-margen = streg-y + 1.5cm // teksten starter 1,5 cm under stregen
+#let bund-margen = 3cm
+// Et billede i en figur må højst være så højt, at det og billedteksten
+// kan stå på én side (sidens tekstområde minus 2,5 cm til billedteksten).
+#let billede-maks-hoejde = 29.7cm - top-margen - bund-margen - 2.5cm
 
 // ------------------------------------------------------------
 //  Små hjælpefunktioner I kan bruge i kapitlerne
 // ------------------------------------------------------------
 
-// Synlig note til gruppen, f.eks. #todo[Mangler kilde]
+// Synlig note til gruppen: skriv XXX direkte i teksten,
+// f.eks. "XXX mangler kilde". Det markeres gult (se via-rapport).
 // Husk at fjerne dem inden aflevering (GitHub Action advarer).
-#let todo(tekst) = highlight(fill: rgb("#ffe08a"))[*TODO:* #tekst]
 
 // Et punkt i bilagslisten:
 //   #bilag("A", [Mødereferater (C. Scrum > C.2 Møder)])
@@ -42,10 +49,11 @@
   set par(justify: false, spacing: 1.7em)
   set align(center)
 
-  text(14pt, weight: "bold", gruppe.institution)
-  v(3cm)
-  text(14pt, weight: "bold")[#gruppe.projekt - #titel]
-  v(2.6cm)
+  v(2 * 1.7em) // to linjers luft over "VIA University College"
+  text(16pt, weight: "bold", gruppe.institution)
+  v(3cm - 3 * 1.7em) // tre linjer mindre under den end oprindeligt
+  text(16pt, weight: "bold")[#gruppe.projekt - #titel]
+  v(2.6cm - 1.7em) // én linje mindre under titlen end oprindeligt
 
   for (navn, nr) in gruppe.medlemmer [
     #navn (#nr) \
@@ -82,24 +90,30 @@
   // --- Side: A4, sidehoved med logo og streg, sidetal nederst til højre
   set page(
     paper: "a4",
-    margin: (top: 5.0cm, bottom: 3cm, left: venstre, right: hoejre),
+    margin: (top: top-margen, bottom: bund-margen, left: venstre, right: hoejre),
     background: {
       // Tekst i sidehovedet
       place(top + left, dx: venstre, dy: streg-y - 0.6cm,
         box(width: 21cm - venstre - hoejre, height: 0.5cm,
-          align(left + bottom, text(7pt)[#gruppe.projekt - #titel])))
+          align(left + bottom, text(9pt)[#gruppe.projekt - #titel])))
       // Streg
       place(top + left, dx: venstre, dy: streg-y,
         line(length: 21cm - venstre - hoejre, stroke: 0.5pt))
-      // Logo (stikker lidt ud i højre margen – ligesom i Word-versionen)
-      place(top + left, dx: 17cm, dy: 0.6cm,
-        image("via-logo.png", width: 1.95cm))
+      // Logo: højre kant flugter med stregens højre ende, og det står
+      // lige over stregen (logoet er næsten kvadratisk, så højde ≈ bredde)
+      place(top + left, dx: 21cm - hoejre - logo-bredde,
+        dy: streg-y - 0.15cm - logo-bredde,
+        image("via-logo.png", width: logo-bredde))
     },
-    footer: context align(right, text(7pt, counter(page).display())),
+    // Forside og indholdsfortegnelse har intet sidetal (se længere nede)
+    footer: none,
     footer-descent: 55%,
   )
 
   // --- Brødtekst: Arial 11, 1,5 linjeafstand, lige margener, dansk orddeling
+  // XXX i teksten er en note til gruppen og markeres gult
+  show "XXX": it => highlight(fill: rgb("#ffe08a"), strong(it))
+
   set text(
     font: skrift, size: 11pt, lang: "da", region: "dk",
     top-edge: "ascender", bottom-edge: "descender",
@@ -139,9 +153,27 @@
   // --- Figurer og tabeller: "Figur 2.2: ..." i lille kursiv
   set figure(numbering: n => numbering("1.1", counter(heading).get().first(), n))
   set figure.caption(separator: [: ])
+  // Billeder i figurer fylder hele tekstbredden, og højden følger bredden.
+  // Bliver billedet derved højere end billede-maks-hoejde, gøres det i
+  // stedet netop så højt, og bredden følger højden.
+  // (Skriv ikke width: eller height: i image(...) – det vinder over reglen.)
+  show figure.where(kind: image): it => layout(plads => {
+    let fuld = measure(block(width: plads.width, {
+      set image(width: 100%)
+      it.body
+    }))
+    if fuld.height > billede-maks-hoejde {
+      set image(height: billede-maks-hoejde)
+      it
+    } else {
+      set image(width: 100%)
+      it
+    }
+  })
+  // Billedteksten fylder også hele tekstbredden, med lige margener
   show figure.caption: set text(8pt, style: "italic")
-  show figure.caption: set par(justify: false)
-  show figure.caption: it => align(left, it)
+  show figure.caption: set par(justify: true)
+  show figure.caption: it => block(width: 100%, align(left, it))
   show figure: set block(above: 1.8em, below: 1.8em)
   show figure.where(kind: table): set figure.caption(position: top)
   show figure.where(kind: raw): set figure(supplement: [Kode])
@@ -174,9 +206,8 @@
   set bibliography(style: "apa", title: none)
 
   // ==========================================================
-  //  Forside + indholdsfortegnelse (romertal)
+  //  Forside + indholdsfortegnelse (uden sidetal)
   // ==========================================================
-  set page(numbering: "i")
   forside(titel, gruppe, antal-tegn)
   pagebreak()
 
@@ -190,7 +221,10 @@
   // ==========================================================
   //  Selve rapporten (arabiske sidetal fra 1)
   // ==========================================================
-  set page(numbering: "1")
+  set page(
+    numbering: "1",
+    footer: context align(right, text(9pt, counter(page).display())),
+  )
   counter(page).update(1)
   context [#metadata(here().page()) <tegn-start>]
 

@@ -35,8 +35,9 @@ public class GridAggregator
         _cellSizeLat = cellSizeLat;
         _cellSizeLon = cellSizeLon;
 
-        // Event.Zones is never null and is read-only, so the aggregator cannot change the event's zones
-        _zones = monitoredEvent.Zones;
+        // A copy: the event may get a zone while the aggregator is in use (ID-26), and the zone
+        // counts below must stay in step with these zones
+        _zones = monitoredEvent.Zones.ToList();
 
         // the grid is built from the lower-left corner 
         _minLat = double.MaxValue;

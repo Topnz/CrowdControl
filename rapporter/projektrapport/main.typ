@@ -2,6 +2,8 @@
 //  PROJEKTRAPPORT – hovedfil
 //  Her samles kapitlerne. Selve teksten skrives i /kapitler.
 //  Navne, vejledere, dato osv. rettes i /faelles/gruppe.typ
+//  Kapitlernes rækkefølge er rækkefølgen af #include herunder;
+//  numrene på kapitler og figurer følger automatisk med.
 // ============================================================
 
 #import "../skabelon/via-rapport.typ": *
@@ -11,18 +13,19 @@
   titel: "Projektrapport",
   gruppe: gruppe,
   // Kopiér tallet fra GitHub Actions-opsummeringen (se README)
-  antal-tegn: "00.000",
+  antal-tegn: "XXX",
 )
 
-#include "kapitler/01-resume.typ"
-#include "kapitler/02-indledning.typ"
-#include "kapitler/03-analyse.typ"
-#include "kapitler/04-design.typ"
-#include "kapitler/05-implementering.typ"
-#include "kapitler/06-test.typ"
-#include "kapitler/07-diskussion.typ"
-#include "kapitler/08-konklusion.typ"
-#include "kapitler/09-anbefalinger.typ"
-#include "kapitler/10-referencer-bilag.typ"
+#include "kapitler/resume.typ"
+#include "kapitler/indledning.typ"
+#include "kapitler/analyse.typ"
+#include "kapitler/design.typ"
+#include "kapitler/implementering.typ"
+#include "kapitler/test.typ"
+#include "kapitler/diskussion.typ"
+#include "kapitler/konklusion.typ"
+#include "kapitler/anbefalinger.typ"
 
 #tegn-slut() // alt herefter tælles ikke med i antal tegn
+
+#include "kapitler/referencer-bilag.typ"

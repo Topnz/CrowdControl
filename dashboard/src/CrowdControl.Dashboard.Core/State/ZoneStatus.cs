@@ -83,4 +83,35 @@ public sealed class ZoneStatus
             return new ZoneStatus(zone, count?.Count, count?.Capacity);
         }).ToList();
     }
+
+    /// <summary>
+    /// Whether <paramref name="snapshot"/> belongs to the event. The Api sends one snapshot per
+    /// running event to every dashboard (ID-26), and v1 only names the event, ignoring case.
+    /// </summary>
+    public static bool IsFor(EventDto e, HeatmapSnapshotDto snapshot)
+    {
+        return string.Equals(snapshot.EventName, e.Name, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Whether the snapshot has other zones than the event: a zone was created or deleted
+    /// elsewhere, e.g. in another tab, so the page should fetch the event again (ID-26).
+    /// </summary>
+    public static bool ZonesDiffer(EventDto e, HeatmapSnapshotDto snapshot)
+    {
+        HashSet<string> eventZones = new HashSet<string>(
+            e.Zones.Select(zone => zone.Name), StringComparer.OrdinalIgnoreCase);
+        return !eventZones.SetEquals(snapshot.Zones.Select(zone => zone.Name));
+    }
+
+    /// <summary>
+    /// The snapshot's zone names in one string, the same whatever the order and case, so a page
+    /// can remember which set of zones it has already fetched the event for.
+    /// </summary>
+    public static string ZoneNamesKey(HeatmapSnapshotDto snapshot)
+    {
+        return string.Join('\n', snapshot.Zones
+            .Select(zone => zone.Name.ToUpperInvariant())
+            .Order(StringComparer.Ordinal));
+    }
 }
