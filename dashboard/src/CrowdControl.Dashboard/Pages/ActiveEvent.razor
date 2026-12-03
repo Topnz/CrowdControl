@@ -87,7 +87,7 @@ else
             <div class="cc-card__header">
                 <h2 class="cc-card__title">Zones (@zones.Count)</h2>
             </div>
-            @* Shows 4 zones and scrolls after that, so many zones do not stretch the map next to it *@
+            @* Shows 3 zones and scrolls after that, so many zones do not stretch the map next to it *@
             <div class="cc-card__body cc-zone-list">
                 @if (zones.Count == 0)
                 {
@@ -95,9 +95,12 @@ else
                 }
                 @foreach (ZoneStatus zone in zones)
                 {
-                    <div class="@ZoneClass(zone)">
+                    @* The id lets a click on the zone on the map scroll the list to it (focusZoneInList in map.js);
+                       a click on the name zooms the map to the zone *@
+                    <div class="@ZoneClass(zone)" id="@($"zone-{zone.Zone.ZoneId}")">
                         <div class="cc-zone__head">
-                            <span>@zone.Zone.Name</span>
+                            <button type="button" class="cc-zone__name" title="Show on the map"
+                                    @onclick="() => MapService.ZoomToZoneAsync(zone.Zone.ZoneId)">@zone.Zone.Name</button>
                             <span class="cc-zone__state">@StateText(zone)</span>
                         </div>
                         <span class="cc-zone__count">@CountText(zone)</span>
@@ -229,7 +232,8 @@ else
         if (mapReady && currentEvent is not null && shownEventId != currentEvent.EventId)
         {
             shownEventId = currentEvent.EventId;
-            await MapService.ShowEventAsync(currentEvent);
+            // Clicking a zone on the map jumps to it in the zone list
+            await MapService.ShowEventAsync(currentEvent, clickableZones: true);
             await MapService.ClearHeatmapAsync();
             await UpdateMapLabelsAsync();
         }

@@ -59,11 +59,24 @@ public class MapService : IAsyncDisposable
     /// Draws the event's area and zones and zooms the map to the area (showEvent in map.js).
     /// Call it again after a zone is created to redraw the zones.
     /// </summary>
-    public async Task ShowEventAsync(EventDto eventToShow)
+    /// <param name="clickableZones">
+    /// True on Active Event: a click on a zone jumps to it in the zone list. False where zones are
+    /// drawn, so a click on a zone reaches the map's drawing.
+    /// </param>
+    public async Task ShowEventAsync(EventDto eventToShow, bool clickableZones = false)
     {
         if (_mapInitialized)
         {
-            await _js.InvokeVoidAsync("showEvent", eventToShow.Area, eventToShow.Zones);
+            await _js.InvokeVoidAsync("showEvent", eventToShow.Area, eventToShow.Zones, clickableZones);
+        }
+    }
+
+    /// <summary>Zooms the map to one of the shown zones (zoomToZone in map.js).</summary>
+    public async Task ZoomToZoneAsync(Guid zoneId)
+    {
+        if (_mapInitialized)
+        {
+            await _js.InvokeVoidAsync("zoomToZone", zoneId);
         }
     }
 

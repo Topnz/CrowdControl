@@ -7,8 +7,8 @@
 
 @* Settings after the Balsamiq screen "Settings" (CLAUDE.md §1.5). Most values are fixed rules of
    the system (ID-27, ID-40, ID-41, ID-28, ID-39) and are only shown; they must match the code.
-   Nothing can be saved yet: the default send interval needs an Api endpoint, and changing the
-   password needs sign-in (ID-30), so both buttons say so instead of sending anything. *@
+   There is no default send interval: the interval is only set per event, in the event form (ID-29).
+   Changing the password needs sign-in (ID-30), so its button says so instead of sending anything. *@
 
 <PageTitle>Settings · CrowdControl</PageTitle>
 
@@ -19,7 +19,8 @@
     </div>
 </header>
 
-<div class="cc-grid cc-grid--2">
+@* The cards are stacked in one column across the page's width, as in Balsamiq *@
+<div class="cc-grid">
     <section class="cc-card">
         <div class="cc-card__header">
             <h2 class="cc-card__title">
@@ -29,34 +30,20 @@
         </div>
         <div class="cc-card__body">
             <div class="cc-setting">
-                <div>
-                    <label class="cc-label" for="capacity-warning">Capacity warning</label>
-                    <div class="cc-hint">Fixed by the requirement – shown for information</div>
-                </div>
+                <label class="cc-label" for="capacity-warning">Capacity warning</label>
                 <input id="capacity-warning" class="cc-input" readonly value="@($"{ZoneStatus.WarningShare * 100:0} % of zone capacity")" />
             </div>
             <div class="cc-setting">
-                <div>
-                    <label class="cc-label" for="default-interval">Default send interval</label>
-                    <div class="cc-hint">Pre-filled when you create an event – can be changed per event</div>
-                </div>
-                <select id="default-interval" class="cc-select" @bind="defaultIntervalSeconds">
-                    @foreach (SendIntervalOption option in SendIntervals.Options)
-                    {
-                        <option value="@option.Seconds">@option.Text</option>
-                    }
-                </select>
-            </div>
-            <div class="cc-setting">
-                <div>
-                    <label class="cc-label" for="time-zone">Time zone</label>
-                    <div class="cc-hint">Times in the dashboard are shown in your browser's time zone</div>
-                </div>
+                <label class="cc-label" for="time-zone">Time zone</label>
                 <input id="time-zone" class="cc-input" readonly value="@TimeZoneInfo.Local.Id" />
             </div>
         </div>
     </section>
 
+    @* Its own card (Balsamiq has it inside Dashboard; the user chose four cards). Every point is a
+       rule in the code: ReceivePositionService (50 m, ID-40), Event.accepts (area and time, ID-41),
+       the rate limit at 80 % of the send interval (ID-28), Boundary.Contains (edge = inside, zones
+       may overlap, ID-25), GridAggregator's cell size (§1.3), and zones read per count (§9.4) *@
     <section class="cc-card">
         <div class="cc-card__header">
             <h2 class="cc-card__title">
@@ -68,7 +55,10 @@
             <ul class="cc-list">
                 <li>Positions less accurate than @MaxAccuracyMeters m are not counted.</li>
                 <li>Positions outside the event area or time are rejected.</li>
-                <li>One device can send at most one position per send interval.</li>
+                <li>Positions sent faster than the event's send interval allows are rejected.</li>
+                <li>A participant on a zone's edge counts as inside, and a participant in overlapping zones counts in each of them.</li>
+                <li>The heatmap groups positions in squares of about 22 × 22 m.</li>
+                <li>A zone added while the event runs is counted from then on; it has no data from before it was added.</li>
             </ul>
         </div>
     </section>
@@ -106,71 +96,70 @@
             </h2>
         </div>
         <div class="cc-card__body">
+            @* As in Balsamiq: every field is a settings row (label left, field and its error right),
+               and Change password sits at the bottom right *@
             <form @onsubmit="ChangePassword" novalidate>
-                <div class="cc-setting">
-                    <div>
-                        <label class="cc-label" for="username">Username</label>
-                        <div class="cc-hint">The system comes with one pre-created organizer account</div>
+                <div>
+                    <div class="cc-setting">
+                        <div>
+                            <label class="cc-label" for="username">Username</label>
+                            <div class="cc-hint">The system comes with one pre-created organizer account</div>
+                        </div>
+                        <input id="username" class="cc-input" readonly value="organizer" autocomplete="username" />
                     </div>
-                    <input id="username" class="cc-input" readonly value="organizer" autocomplete="username" />
-                </div>
-
-                <h3 class="cc-settings-subheading">Change password</h3>
-                <div class="cc-field">
-                    <label class="cc-label" for="current-password">Current password</label>
-                    <input id="current-password" type="password" class="cc-input @(currentPasswordError is null ? null : "cc-input--invalid")"
-                           autocomplete="current-password" @bind="currentPassword" />
-                    @if (currentPasswordError is not null)
-                    {
-                        <span class="cc-field-error">@currentPasswordError</span>
-                    }
-                </div>
-                <div class="cc-field">
-                    <label class="cc-label" for="new-password">New password</label>
-                    <input id="new-password" type="password" class="cc-input @(newPasswordError is null ? null : "cc-input--invalid")"
-                           autocomplete="new-password" aria-describedby="new-password-hint" @bind="newPassword" />
-                    <span id="new-password-hint" class="cc-hint">At least @MinPasswordLength characters</span>
-                    @if (newPasswordError is not null)
-                    {
-                        <span class="cc-field-error">@newPasswordError</span>
-                    }
-                </div>
-                <div class="cc-field">
-                    <label class="cc-label" for="repeat-password">Repeat new password</label>
-                    <input id="repeat-password" type="password" class="cc-input @(repeatPasswordError is null ? null : "cc-input--invalid")"
-                           autocomplete="new-password" @bind="repeatPassword" />
-                    @if (repeatPasswordError is not null)
-                    {
-                        <span class="cc-field-error">@repeatPasswordError</span>
-                    }
+                    <div class="cc-setting">
+                        <label class="cc-label" for="current-password">Current password</label>
+                        <div class="cc-setting__value">
+                            <input id="current-password" type="password" class="cc-input @(currentPasswordError is null ? null : "cc-input--invalid")"
+                                   autocomplete="current-password" @bind="currentPassword" />
+                            @if (currentPasswordError is not null)
+                            {
+                                <span class="cc-field-error">@currentPasswordError</span>
+                            }
+                        </div>
+                    </div>
+                    <div class="cc-setting">
+                        <div>
+                            <label class="cc-label" for="new-password">New password</label>
+                            <div id="new-password-hint" class="cc-hint">At least @MinPasswordLength characters</div>
+                        </div>
+                        <div class="cc-setting__value">
+                            <input id="new-password" type="password" class="cc-input @(newPasswordError is null ? null : "cc-input--invalid")"
+                                   autocomplete="new-password" aria-describedby="new-password-hint" @bind="newPassword" />
+                            @if (newPasswordError is not null)
+                            {
+                                <span class="cc-field-error">@newPasswordError</span>
+                            }
+                        </div>
+                    </div>
+                    <div class="cc-setting">
+                        <label class="cc-label" for="repeat-password">Repeat new password</label>
+                        <div class="cc-setting__value">
+                            <input id="repeat-password" type="password" class="cc-input @(repeatPasswordError is null ? null : "cc-input--invalid")"
+                                   autocomplete="new-password" @bind="repeatPassword" />
+                            @if (repeatPasswordError is not null)
+                            {
+                                <span class="cc-field-error">@repeatPasswordError</span>
+                            }
+                        </div>
+                    </div>
                 </div>
                 @if (passwordNotice is not null)
                 {
                     <div class="cc-alert cc-alert--info" role="status">@passwordNotice</div>
                 }
-                <button type="submit" class="cc-btn cc-btn--secondary">Change password</button>
+                <div class="cc-actions cc-settings-actions">
+                    <button type="submit" class="cc-btn cc-btn--secondary">Change password</button>
+                </div>
             </form>
         </div>
     </section>
-</div>
-
-<div class="cc-settings-footer">
-    @if (saveNotice is not null)
-    {
-        <div class="cc-alert cc-alert--info" role="status">@saveNotice</div>
-    }
-    <div class="cc-actions">
-        <button type="button" class="cc-btn cc-btn--primary" @onclick="SaveSettings">Save settings</button>
-    </div>
 </div>
 
 @code {
     // The Api's fixed rules, shown read-only; keep them equal to the code (CLAUDE.md §1.5)
     private const int MaxAccuracyMeters = 50;    // ReceivePositionService.MaxAccuracyMeters (ID-40)
     private const int MinPasswordLength = 10;    // Balsamiq's rule for ID-30
-
-    private int defaultIntervalSeconds = SendIntervals.DefaultSeconds;
-    private string? saveNotice;
 
     private string currentPassword = "";
     private string newPassword = "";
@@ -211,11 +200,6 @@
                 ? "No event has ended yet"
                 : $"{next.Event.Name} – {next.DeletedAt.ToLocalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture)}";
         }
-    }
-
-    private void SaveSettings()
-    {
-        saveNotice = "The settings cannot be saved yet: the Api has no endpoint for the default send interval.";
     }
 
     // Checks the fields like the finished page will, but sends nothing: there is no sign-in yet (ID-30)
