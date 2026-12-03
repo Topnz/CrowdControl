@@ -43,7 +43,9 @@
     @* Its own card (Balsamiq has it inside Dashboard; the user chose four cards). Every point is a
        rule in the code: ReceivePositionService (50 m, ID-40), Event.accepts (area and time, ID-41),
        the rate limit at 80 % of the send interval (ID-28), Boundary.Contains (edge = inside, zones
-       may overlap, ID-25), GridAggregator's cell size (§1.3), and zones read per count (§9.4) *@
+       may overlap, ID-25), GridAggregator's cell size (§1.3), and zones read per count (§9.4).
+       The last two points are not rules but what phone positions allow: typical GPS accuracy, and
+       what it means for small zones *@
     <section class="cc-card">
         <div class="cc-card__header">
             <h2 class="cc-card__title">
@@ -59,6 +61,8 @@
                 <li>A participant on a zone's edge counts as inside, and a participant in overlapping zones counts in each of them.</li>
                 <li>The heatmap groups positions in squares of about 22 × 22 m.</li>
                 <li>A zone added while the event runs is counted from then on; it has no data from before it was added.</li>
+                <li>Positions come from the participants' phones and are typically 5–15 m off, more under a roof or in a dense crowd. Zone counts are therefore estimates, not exact head counts.</li>
+                <li>Draw zones of at least about 20 × 20 m. In a smaller zone, people just outside can count as inside and the other way round, so allow some margin when you set a zone's capacity.</li>
             </ul>
         </div>
     </section>

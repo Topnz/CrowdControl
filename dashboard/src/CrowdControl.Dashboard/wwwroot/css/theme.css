@@ -821,7 +821,7 @@
 /* Settings rows: label + description on the left, control on the right */
 .cc-setting {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 18rem);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 22.5rem);   /* the value column, 25 % wider than the 18rem it was */
     align-items: center;
     gap: var(--cc-space-4);
     padding: var(--cc-space-3) 0;
