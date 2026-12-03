@@ -29,6 +29,6 @@ Proc --> Ing : 10: HTTP 200 JSON List<Event(eventId, name, startTime, endTime,\n
 note right of Ing : 9–10 at startup
 Proc ->> MQ : 11: AMQP basic.publish("event-changes", "event.<type>") JSON Event / EventDeleted(eventId)
 MQ ->> Ing : 11.1: AMQP basic.deliver(deliveryTag) JSON Event / EventDeleted(eventId)
-note over Ing, Proc : 11–11.1 are planned (ID-23). The dashboard's POST /events is in protocol-event-changes.
+note over Ing, Proc : 11–11.1: event.created/event.updated (ID-23) og event.deleted (ID-35).\nDashboardets kald står i protocol-event-changes og protocol-slet-event.
 
 @enduml

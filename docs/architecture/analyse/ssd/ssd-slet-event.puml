@@ -1,0 +1,35 @@
+@startuml ssd-slet-event
+!include ../../styles/astah-style.iuml
+title SSD: Slet event (ID-35, UC3 Administrér event)
+
+actor "Arrangør" as A
+participant ":CrowdControl" as S
+
+note over A, S
+  Forudsætning: eventet er oprettet (ID-13).
+  Kommende, igangværende og afsluttede events kan slettes.
+  Login (ID-30) er ikke lavet endnu.
+end note
+
+A -> S : vælgSletEvent(eventId)
+S --> A : "Slet "navn"? Eventet og dets zoner fjernes fra listen,\nog der modtages ikke flere positioner til det.\nDet kan ikke fortrydes."
+
+alt arrangøren bekræfter
+    A -> S : bekræftSletning(eventId)
+    alt eventet findes
+        S --> A : eventet er fjernet fra listen
+    else eventet findes ikke (fx slettet i mellemtiden)
+        S --> A : "Eventet findes ikke"
+    end
+else arrangøren fortryder
+    A -> S : annullér()
+    S --> A : eventet er uændret
+end
+
+note right of S
+  Eventets område, zoner og historik slettes med det.
+  Ingestion-serveren holder op med at modtage
+  positioner til eventet.
+end note
+
+@enduml

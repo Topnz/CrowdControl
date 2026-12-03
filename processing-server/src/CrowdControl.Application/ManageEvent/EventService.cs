@@ -81,6 +81,25 @@ public class EventService(IEventRepository eventRepository, IEventChangePublishe
         return zone;
     }
 
+    /// <summary>
+    /// Deletes an event with its area, zones and history (ID-35, DELETE /events/{eventId}).
+    /// Upcoming, running and ended events can all be deleted (decided 2026-12-03). Afterwards
+    /// EventDeleted is published, so ingestion-server stops accepting positions for the event.
+    /// </summary>
+    /// <exception cref="EventNotFoundException">No event has that ID.</exception>
+    public async Task DeleteAsync(Guid eventId, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        bool deleted = await eventRepository.DeleteAsync(eventId, ct);
+        if (!deleted)
+        {
+            throw new EventNotFoundException(eventId);
+        }
+
+        await eventChangePublisher.PublishDeletedAsync(eventId, ct);
+    }
+
     private async Task<Event> GetExistingAsync(Guid eventId)
     {
         Event? existingEvent = await eventRepository.GetEventAsync(eventId);

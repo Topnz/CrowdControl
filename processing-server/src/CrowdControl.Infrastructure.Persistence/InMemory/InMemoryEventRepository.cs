@@ -5,10 +5,20 @@ using CrowdControl.Infrastructure.Persistence.Database;
 
 namespace CrowdControl.Infrastructure.Persistence.InMemory;
 
-public sealed class InMemoryEventRepository : IEventRepository
+/// <summary>
+/// Keeps events in memory for the lifetime of the Api (Persistence:Mode = InMemory). Deleting an
+/// event also deletes its history in <see cref="InMemoryHistoryRepository"/>, like the cascade in
+/// main-db, so both modes behave the same.
+/// </summary>
+public sealed class InMemoryEventRepository(InMemoryHistoryRepository history) : IEventRepository
 {
     private readonly ConcurrentDictionary<Guid, Event> _events = new();
     private readonly object _lock = new();
+
+    /// <summary>With its own history repository, for tests that only need events.</summary>
+    public InMemoryEventRepository() : this(new InMemoryHistoryRepository())
+    {
+    }
 
     // Same rules as EfEventRepository: SaveAsync is only for new events (it assigns the ID),
     // UpdateAsync only for saved ones, and two events cannot share name and start time.
@@ -77,6 +87,24 @@ public sealed class InMemoryEventRepository : IEventRepository
     public Task<Event?> GetEventAsync(Guid id)
     {
         return Task.FromResult(_events.GetValueOrDefault(id));
+    }
+
+    // The zones live inside the Event object, so they go with it (ID-35). The history of the
+    // event and of its zones is removed from the history repository, as the cascade does in main-db.
+    public Task<bool> DeleteAsync(Guid id, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        lock (_lock)
+        {
+            if (!_events.TryRemove(id, out Event? deletedEvent))
+            {
+                return Task.FromResult(false);
+            }
+
+            history.DeleteForEvent(deletedEvent.Id, deletedEvent.Zones.Select(zone => zone.Id));
+            return Task.FromResult(true);
+        }
     }
 
     // The zones live inside the Event object, so they go with it. The event's history is in

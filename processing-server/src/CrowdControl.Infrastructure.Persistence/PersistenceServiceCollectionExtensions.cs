@@ -49,10 +49,13 @@ public static class PersistenceServiceCollectionExtensions
         services.AddScoped<IHistoryRepository, EfHistoryRepository>();
     }
 
-    // Kept in memory for the lifetime of the Api, so data is lost on restart
+    // Kept in memory for the lifetime of the Api, so data is lost on restart. The event repository
+    // gets the same history instance, so deleting an event also deletes its history (ID-35).
     private static void AddInMemoryRepositories(IServiceCollection services)
     {
-        services.AddSingleton<IEventRepository, InMemoryEventRepository>();
-        services.AddSingleton<IHistoryRepository, InMemoryHistoryRepository>();
+        services.AddSingleton<InMemoryHistoryRepository>();
+        services.AddSingleton<IHistoryRepository>(sp => sp.GetRequiredService<InMemoryHistoryRepository>());
+        services.AddSingleton<IEventRepository>(sp =>
+            new InMemoryEventRepository(sp.GetRequiredService<InMemoryHistoryRepository>()));
     }
 }

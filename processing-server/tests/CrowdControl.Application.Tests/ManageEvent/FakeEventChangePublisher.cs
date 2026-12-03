@@ -10,6 +10,8 @@ internal sealed class FakeEventChangePublisher : IEventChangePublisher
 
     public List<Event> Updated { get; } = [];
 
+    public List<Guid> Deleted { get; } = [];
+
     public Task PublishCreatedAsync(Event createdEvent, CancellationToken ct)
     {
         Created.Add(createdEvent);
@@ -19,6 +21,12 @@ internal sealed class FakeEventChangePublisher : IEventChangePublisher
     public Task PublishUpdatedAsync(Event updatedEvent, CancellationToken ct)
     {
         Updated.Add(updatedEvent);
+        return Task.CompletedTask;
+    }
+
+    public Task PublishDeletedAsync(Guid eventId, CancellationToken ct)
+    {
+        Deleted.Add(eventId);
         return Task.CompletedTask;
     }
 }

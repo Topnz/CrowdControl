@@ -14,10 +14,13 @@ import dk.crowdcontrol.ingestion.application.service.DeleteEndedEventsService;
 import dk.crowdcontrol.ingestion.application.service.GetEventInfoService;
 import dk.crowdcontrol.ingestion.application.service.ReceivePositionService;
 import dk.crowdcontrol.ingestion.application.service.SyncActiveEventsService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.time.Clock;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * Creates services from the application module as Spring beans. Services deliberately
@@ -54,13 +57,19 @@ class UseCaseConfig
   /**
    * @param activeEventSource     ProcessingActiveEventSource, or EmptyActiveEventSource with the "offline" profile
    * @param activeEventRepository JdbcActiveEventRepository, or InMemoryActiveEventRepository with the "offline" profile
-   * @return the use case called by ActiveEventSync at startup
+   * @param demoEventEnabled      whether DemoEventSeeder creates the demo event (crowdcontrol.demo-event.enabled)
+   * @param demoEventId           the demo event's ID, which the sync must keep, since processing-server does not know it
+   * @return the use case called by ActiveEventSync at startup; it also removes events processing-server
+   *     no longer has (ID-35)
    */
   @Bean
   SyncActiveEventsUseCase syncActiveEventsUseCase(ActiveEventSource activeEventSource,
-      ActiveEventRepository activeEventRepository)
+      ActiveEventRepository activeEventRepository,
+      @Value("${crowdcontrol.demo-event.enabled:false}") boolean demoEventEnabled,
+      @Value("${crowdcontrol.demo-event.id}") UUID demoEventId)
   {
-    return new SyncActiveEventsService(activeEventSource, activeEventRepository);
+    Set<UUID> localEventIds = demoEventEnabled ? Set.of(demoEventId) : Set.of();
+    return new SyncActiveEventsService(activeEventSource, activeEventRepository, localEventIds);
   }
 
   /**

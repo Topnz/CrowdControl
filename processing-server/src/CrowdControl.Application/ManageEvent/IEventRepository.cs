@@ -18,6 +18,13 @@ public interface IEventRepository
     Task<Event?> GetEventAsync(Guid id);
 
     /// <summary>
+    /// Deletes one event with its area, zones and history (ID-35), whether it has ended or not.
+    /// In main-db the zones and history go with it through ON DELETE CASCADE.
+    /// </summary>
+    /// <returns>True if the event existed and was deleted, false if no event has that ID.</returns>
+    Task<bool> DeleteAsync(Guid id, CancellationToken ct);
+
+    /// <summary>
     /// Deletes every event that ended before <paramref name="cutoff"/>, with its area, zones and
     /// history (ID-39). In main-db the zones and history go with it through ON DELETE CASCADE.
     /// </summary>

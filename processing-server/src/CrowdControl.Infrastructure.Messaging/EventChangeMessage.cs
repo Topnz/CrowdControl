@@ -4,9 +4,11 @@ using CrowdControl.Domain;
 namespace CrowdControl.Infrastructure.Messaging;
 
 /// <summary>
-/// The body of EventCreated and EventUpdated on the event-changes exchange (C# -> Java): the whole
-/// event with its zones, as Event in contracts/schemas/shared/common.v1.json. Capacity is not sent,
-/// since only processing-server uses it. Checked by EventChangeMessageContractTests.
+/// The bodies of the messages on the event-changes exchange (C# -> Java). EventCreated and
+/// EventUpdated carry the whole event with its zones, as Event in
+/// contracts/schemas/shared/common.v1.json; capacity is not sent, since only processing-server uses
+/// it. EventDeleted carries only the event's ID (EventDeleted.v1.json, ID-35). Checked by
+/// EventChangeMessageContractTests.
 /// </summary>
 public static class EventChangeMessage
 {
@@ -16,8 +18,14 @@ public static class EventChangeMessage
     /// <summary>Routing key of EventUpdated (contracts/asyncapi/messaging.yaml).</summary>
     public const string UpdatedRoutingKey = "event.updated";
 
+    /// <summary>Routing key of EventDeleted (contracts/asyncapi/messaging.yaml).</summary>
+    public const string DeletedRoutingKey = "event.deleted";
+
     // Web defaults: camelCase, which Jackson in ingestion-server reads
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    /// <summary>The body of EventDeleted.</summary>
+    public sealed record EventDeletedMessage(Guid EventId);
 
     public sealed record GeoPointMessage(double Latitude, double Longitude);
 
@@ -51,6 +59,12 @@ public static class EventChangeMessage
     public static byte[] Serialize(Event source)
     {
         return JsonSerializer.SerializeToUtf8Bytes(From(source), Json);
+    }
+
+    /// <summary>EventDeleted for the event as UTF-8 JSON, ready to publish.</summary>
+    public static byte[] SerializeDeleted(Guid eventId)
+    {
+        return JsonSerializer.SerializeToUtf8Bytes(new EventDeletedMessage(eventId), Json);
     }
 
     private static List<GeoPointMessage> ToMessage(Boundary boundary)

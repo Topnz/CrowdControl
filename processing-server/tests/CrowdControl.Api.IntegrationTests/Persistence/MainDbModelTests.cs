@@ -57,4 +57,23 @@ public class MainDbModelTests
 
         Assert.Equal(columns.Split(','), keyColumns);
     }
+
+    // Deleting an event (ID-35, ID-39) is one DELETE on events, which relies on ON DELETE CASCADE
+    // to remove the event's perimeter, zones, zone boundaries and all history
+    [Theory]
+    [InlineData("event_perimeters", "events")]
+    [InlineData("zones", "events")]
+    [InlineData("zone_boundaries", "zones")]
+    [InlineData("history_entries", "events")]
+    [InlineData("zone_history_entries", "zones")]
+    public void ForeignKey_CascadesOnDelete(string table, string principalTable)
+    {
+        using MainDbContext db = CreateContext();
+        IEntityType entityType = db.Model.GetEntityTypes().Single(type => type.GetTableName() == table);
+
+        IForeignKey foreignKey = Assert.Single(entityType.GetForeignKeys(),
+            key => key.PrincipalEntityType.GetTableName() == principalTable);
+
+        Assert.Equal(DeleteBehavior.Cascade, foreignKey.DeleteBehavior);
+    }
 }

@@ -20,6 +20,10 @@ channels:
       Exchange med event-ændringer (C# -> Java). Routing key angiver beskedtypen:
       `event.created`, `event.updated` og `event.deleted`. EventCreated og EventUpdated
       indeholder hele eventet inkl. zoner, så ingestion-server blot erstatter sin kopi.
+      EventDeleted is published when an event is deleted through DELETE /events/{eventId} (ID-35);
+      ingestion-server then removes the event and its zones and stops accepting positions for it.
+      Ended events deleted by processing-server's 24-month job (ID-39) are not published, since
+      ingestion-server deletes ended events itself.
     messages:
       EventCreated:
         $ref: '#/components/messages/EventCreated'

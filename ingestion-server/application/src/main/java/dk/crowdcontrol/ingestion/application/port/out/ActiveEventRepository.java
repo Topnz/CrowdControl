@@ -4,6 +4,7 @@ import dk.crowdcontrol.ingestion.domain.Event;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -18,6 +19,14 @@ public interface ActiveEventRepository
    * @return the event, or empty if it is not known
    */
   Optional<Event> findById(UUID eventId);
+
+  /**
+   * The IDs of every stored event, used by the startup sync to find events that processing-server
+   * no longer has (e.g. deleted while RabbitMQ was down, ID-35).
+   *
+   * @return the IDs, in no particular order; empty if no events are stored
+   */
+  Set<UUID> findAllIds();
 
   /**
    * Stores the event, or replaces it if one with the same ID already exists

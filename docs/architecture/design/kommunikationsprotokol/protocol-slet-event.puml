@@ -1,0 +1,39 @@
+@startuml protocol-slet-event
+!include ../../styles/astah-style.iuml
+title Slet event (ID-35)
+
+participant "Dashboard" as Dash
+participant "Processing-server" as Proc
+participant "RabbitMQ" as MQ
+participant "Ingestion-server" as Ing
+
+Dash -> Proc : 1: HTTP DELETE /events/{eventId}
+alt eventet findes
+    Proc --> Dash : 2: HTTP 204 No Content
+    Proc ->> MQ : 2.1: AMQP basic.publish("event-changes", "event.deleted")\nJSON EventDeleted(eventId)
+    MQ ->> Ing : 2.2: AMQP basic.deliver(deliveryTag) JSON EventDeleted(eventId)
+    Ing ->> MQ : 2.3: AMQP basic.ack(deliveryTag)
+else eventet findes ikke
+    Proc --> Dash : 2: HTTP 404 Not Found JSON ProblemDetails(title: "Event not found", status, detail)
+end
+
+== Ved ingestion-serverens næste opstart ==
+Ing -> Proc : 3: HTTP GET /events/active
+Proc --> Ing : 4: HTTP 200 JSON List<Event(eventId, name, startTime, endTime,\nsendIntervalSeconds, area, zones)>
+note right of Ing
+  Gemte events, som ikke er i listen, slettes
+  (undtagen demo-eventet). Det fanger et event, der blev
+  slettet, mens RabbitMQ var nede, så 2.1 gik tabt.
+end note
+
+note over Dash, Proc
+  Ingen request body. {eventId} skal være et GUID.
+  Fejl: application/problem+json.
+end note
+
+note over MQ, Ing
+  Køen ingestion.event-changes er durable: er ingestion-serveren
+  nede, venter EventDeleted i køen til næste opstart.
+end note
+
+@enduml

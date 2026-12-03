@@ -109,6 +109,15 @@ paths:
                 description: ProblemDetails
         '404':
           $ref: '#/components/responses/EventNotFound'
+    delete:
+      summary: Delete an event (ID-35)
+      description: "Deletes the event with its area, zones and history, whether it is upcoming, running or ended. It cannot be undone; the dashboard asks the organizer to confirm first. After the event is deleted, EventDeleted is published on the event-changes exchange, so ingestion-server stops accepting positions for it."
+      operationId: deleteEvent
+      responses:
+        '204':
+          description: The event was deleted. No body.
+        '404':
+          $ref: '#/components/responses/EventNotFound'
   /events/{eventId}/zones:
     parameters:
       - $ref: '#/components/parameters/EventId'
