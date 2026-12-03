@@ -34,49 +34,10 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .AllowAnyMethod()
     .AllowCredentials()));
 
-// Disabled: the demo event is no longer used; the map only shows positions from the queue
-// // Demo event as in ingestion-server's DemoEventSeeder: rectangle around Denmark,
-// // split into two zones at the Great Belt
-// const double denmarkSouth = 54.5;
-// const double denmarkNorth = 57.8;
-// const double denmarkWest = 8.0;
-// const double denmarkEast = 15.2;
-// const double zoneSplitLongitude = 11.0;
-//
-// Event demoEvent = new Event
-// {
-//     Name = "Demo-event",
-//     // Starts an hour before now, so phones with a slightly wrong clock are not rejected
-//     StartTime = DateTime.UtcNow.AddHours(-1),
-//     EndTime = DateTime.UtcNow.AddDays(30),
-//     SendInterval = 10,
-//     Perimeter = Rectangle(denmarkSouth, denmarkNorth, denmarkWest, denmarkEast),
-//     Zones = new List<Zone>
-//     {
-//         new Zone { Name = "Vestdanmark", Boundary = Rectangle(denmarkSouth, denmarkNorth, denmarkWest, zoneSplitLongitude) },
-//         new Zone { Name = "Østdanmark", Boundary = Rectangle(denmarkSouth, denmarkNorth, zoneSplitLongitude, denmarkEast) }
-//     }
-// };
-//
-// Boundary Rectangle(double south, double north, double west, double east)
-// {
-//     Boundary boundary = new Boundary();
-//     boundary.AddGeoPoints(new List<GeoPoint>
-//     {
-//         new GeoPoint { Latitude = south, Longitude = west },
-//         new GeoPoint { Latitude = south, Longitude = east },
-//         new GeoPoint { Latitude = north, Longitude = east },
-//         new GeoPoint { Latitude = north, Longitude = west }
-//     });
-//     return boundary;
-// }
-//
-// builder.Services.AddSingleton(new GridAggregator(demoEvent));
-builder.Services.AddSingleton(new GridAggregator("Positioner fra køen"));
-// The live overview per event (ID-26). HeatmapBroadcaster still sends the global aggregator's
-// snapshot until it is switched to the monitor.
+// The live overview: one snapshot per running event, sent by HeatmapBroadcaster (ID-17, ID-26)
 builder.Services.AddSingleton<LiveEventMonitor>();
 builder.Services.AddSingleton<ILiveEventMonitor>(sp => sp.GetRequiredService<LiveEventMonitor>());
+builder.Services.AddScoped<LiveOverviewService>();
 builder.Services.AddSingleton<LatestHeatmap>();
 builder.Services.AddHostedService<HeatmapBroadcaster>();
 builder.Services.AddSingleton<ParticipantCounter>();

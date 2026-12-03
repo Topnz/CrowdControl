@@ -1,4 +1,4 @@
-using CrowdControl.Application.MonitorEvent;
+﻿using CrowdControl.Application.MonitorEvent;
 using CrowdControl.Domain;
 
 namespace CrowdControl.Application.ManageEvent;

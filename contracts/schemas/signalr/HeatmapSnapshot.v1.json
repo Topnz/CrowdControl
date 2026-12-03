@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://crowdcontrol.dk/schemas/signalr/HeatmapSnapshot.v1.json",
   "title": "HeatmapSnapshot",
-  "description": "Current heatmap for an event: positions counted per grid cell and per zone. Pushed by processing-server to the dashboard as the SignalR message HeatmapUpdated on /hubs/heatmap, and returned by GET /heatmap. Counts currently accumulate from when processing-server started and are never reset. Known gap (planned v2): the snapshot carries no eventId or zoneId, only names.",
+  "description": "Current heatmap for one running event: participants counted per grid cell and per zone. A participant (one sessionId) counts once, at their latest position, while it is at most two send intervals (minimum 30 seconds) old, so the counts are where people are now and do not accumulate. Pushed by processing-server to the dashboard as the SignalR message HeatmapUpdated on /hubs/heatmap, one message per running event; GET /heatmap returns the last one sent. Known gap (planned v2): the snapshot carries no eventId or zoneId, only names, so the dashboard tells events apart by eventName.",
   "type": "object",
   "properties": {
     "eventName": {
@@ -38,12 +38,12 @@
     },
     "cells": {
       "type": "array",
-      "description": "Grid cells with at least one position. Empty cells are left out.",
+      "description": "Grid cells with at least one participant. Empty cells are left out.",
       "items": { "$ref": "#/$defs/Cell" }
     },
     "zones": {
       "type": "array",
-      "description": "Position count for each of the event's zones. Empty if the event has no zones.",
+      "description": "Participant count for each of the event's zones, including zones created while the event runs (from the next snapshot). Empty if the event has no zones.",
       "items": { "$ref": "#/$defs/ZoneCount" }
     }
   },
@@ -56,14 +56,14 @@
       "properties": {
         "x": { "type": "integer", "description": "Column index, counted eastwards from minLon." },
         "y": { "type": "integer", "description": "Row index, counted northwards from minLat." },
-        "count": { "type": "integer", "minimum": 1, "description": "Number of positions in the cell." }
+        "count": { "type": "integer", "minimum": 1, "description": "Number of participants in the cell." }
       },
       "required": ["x", "y", "count"],
       "additionalProperties": false
     },
     "ZoneCount": {
       "type": "object",
-      "description": "Position count for one zone. The dashboard notifies the event holder at 90 % of capacity and marks the zone when capacity is exceeded.",
+      "description": "Participant count for one zone. A participant in overlapping zones counts in each of them. The dashboard notifies the event holder at 90 % of capacity and marks the zone when capacity is exceeded.",
       "properties": {
         "name": { "type": "string", "description": "Zone name, e.g. \"Bøgescenen Sektion A\"." },
         "capacity": {
@@ -71,7 +71,7 @@
           "minimum": 1,
           "description": "Maximum number of participants, or null if the zone has no capacity."
         },
-        "count": { "type": "integer", "minimum": 0, "description": "Number of positions counted inside the zone." }
+        "count": { "type": "integer", "minimum": 0, "description": "Number of participants inside the zone (on the edge counts as inside)." }
       },
       "required": ["name", "capacity", "count"],
       "additionalProperties": false
