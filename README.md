@@ -48,7 +48,7 @@ Simulator (LAN):           dotnet run --project … -- --api http://192.168.x.x:
 
 The dashboard's dev server cannot print links of its own (it only prints `Now listening on`), so the Api prints the dashboard's links too.
 
-**Fake data:** opening the dashboard with `?feed=fake` (http://localhost:5111/?feed=fake) makes it use random data instead of the Api. `Dashboard – offline` opens that address by itself, so it runs without the Api and docker. Without `?feed=fake` the dashboard always uses the real Api. (The launch profile's environment cannot choose this: .NET 10 fixes a standalone WebAssembly app's environment when it is built.)
+**Fake data:** opening the dashboard with `?feed=fake` (http://localhost:5111/?feed=fake) makes it use fake data instead of the Api: a made-up Smukfest with five stages as zones and events in every state (upcoming, running, ended), the same on every load. `Dashboard – offline` opens that address by itself, so it runs without the Api and docker. Without `?feed=fake` the dashboard always uses the real Api. (The launch profile's environment cannot choose this: .NET 10 fixes a standalone WebAssembly app's environment when it is built.)
 
 The RabbitMQ management UI is at http://localhost:15672 (user and password: `crowdcontrol`).
 
@@ -172,6 +172,6 @@ docker compose up -d
 - **The Api fails at startup with `password authentication failed for user "crowdcontrol"`:** the Api reaches another PostgreSQL instead of docker's main-db. main-db listens on host port 5434 (not 5432, which a PostgreSQL installed directly on Windows often uses). Check that main-db was recreated after pulling (`docker compose up -d` does it) and that nothing else uses port 5434.
 - **No dots on the dashboard:** ingestion runs in `offline`, so positions are only logged. Use `lokal` or `LAN`, or open the dashboard with `?feed=fake`.
 - **The dashboard loads but the map never updates, or shows "An unhandled error has occurred":** the Api is not running, or runs in another mode than the dashboard. Start `Api – …` in the same mode, or open the dashboard with `?feed=fake` to use fake data.
-- **The dots are one small blob:** the map starts zoomed out over Zealand. Zoom in on the event's area.
+- **The dots are one small blob:** the map opens on the whole of Denmark. Zoom in on the event's area.
 - **http://localhost:5262 shows 404:** expected. The Api only serves REST and SignalR; the dashboard is on port 5111.
 - **The tunnel lives on after stopping:** if ingestion was killed hard, `cloudflared` can keep running. Stop the `cloudflared` process manually.
