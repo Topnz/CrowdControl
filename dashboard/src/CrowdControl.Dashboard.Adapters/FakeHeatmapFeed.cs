@@ -36,6 +36,9 @@ public class FakeHeatmapFeed : IHeatmapFeed
 
     public event Func<HeatmapSnapshotDto, Task>? SnapshotReceived;
 
+    // Made-up data needs no connection
+    public bool IsConnected => true;
+
     public FakeHeatmapFeed() : this(TimeSpan.FromSeconds(3), new Random())
     {
     }
@@ -181,22 +184,8 @@ public class FakeHeatmapFeed : IHeatmapFeed
             .Sum(cell => cell.Count);
     }
 
-    // Ray casting, only for the fake: the real rule is Boundary.Contains in processing-server
-    private static bool Contains(List<GeoPointDto> area, double latitude, double longitude)
-    {
-        bool inside = false;
-        for (int i = 0, j = area.Count - 1; i < area.Count; j = i++)
-        {
-            GeoPointDto a = area[i];
-            GeoPointDto b = area[j];
-            if ((a.Latitude > latitude) != (b.Latitude > latitude) &&
-                longitude < (b.Longitude - a.Longitude) * (latitude - a.Latitude) / (b.Latitude - a.Latitude) + a.Longitude)
-            {
-                inside = !inside;
-            }
-        }
-        return inside;
-    }
+    private static bool Contains(List<GeoPointDto> area, double latitude, double longitude) =>
+        Polygons.Contains(area, latitude, longitude);
 
     // The cells whose centre satisfies the condition
     private static List<(int Column, int Row)> CellsWhere(Func<double, double, bool> condition)

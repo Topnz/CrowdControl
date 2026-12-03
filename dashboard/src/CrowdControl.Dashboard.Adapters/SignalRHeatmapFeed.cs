@@ -7,11 +7,19 @@ namespace CrowdControl.Dashboard.Adapters;
 /// <summary>
 /// Receives snapshots from HeatmapBroadcaster in the Api (/hubs/heatmap), which sends one every
 /// 3 seconds. See contracts/asyncapi/dashboard.yaml.
+/// <para>
+/// Never fails because the Api cannot be reached: <see cref="StartAsync"/> returns at once and the
+/// feed keeps trying in the background every <see cref="RetryInterval"/>, also when SignalR's own
+/// reconnect gives up, until it is disposed. <see cref="IsConnected"/> tells the page meanwhile.
+/// </para>
 /// </summary>
 public class SignalRHeatmapFeed : IHeatmapFeed
 {
+    public static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(5);
+
     private readonly ApiAddress _api;
     private HubConnection? _hub;
+    private CancellationTokenSource? _running;
 
     public event Func<HeatmapSnapshotDto, Task>? SnapshotReceived;
 
@@ -20,14 +28,22 @@ public class SignalRHeatmapFeed : IHeatmapFeed
         _api = api;
     }
 
-    public async Task StartAsync(CancellationToken cancellationToken = default)
+    public bool IsConnected => _hub?.State == HubConnectionState.Connected;
+
+    public Task StartAsync(CancellationToken cancellationToken = default)
     {
-        _hub = new HubConnectionBuilder()
+        // Started already (e.g. the page rendered again); one connection is enough
+        if (_hub is not null)
+        {
+            return Task.CompletedTask;
+        }
+
+        HubConnection hub = new HubConnectionBuilder()
             .WithUrl(_api.Resolve("/hubs/heatmap"))
             .WithAutomaticReconnect()
             .Build();
 
-        _hub.On<HeatmapSnapshotDto>("HeatmapUpdated", async snapshot =>
+        hub.On<HeatmapSnapshotDto>("HeatmapUpdated", async snapshot =>
         {
             Func<HeatmapSnapshotDto, Task>? handler = SnapshotReceived;
             if (handler != null)
@@ -36,15 +52,66 @@ public class SignalRHeatmapFeed : IHeatmapFeed
             }
         });
 
-        await _hub.StartAsync(cancellationToken);
+        CancellationTokenSource running = new CancellationTokenSource();
+        // SignalR's automatic reconnect gave up (the Api was down too long): keep trying ourselves
+        hub.Closed += error =>
+        {
+            if (!running.IsCancellationRequested)
+            {
+                _ = ConnectAsync(hub, running.Token);
+            }
+            return Task.CompletedTask;
+        };
+
+        _hub = hub;
+        _running = running;
+        _ = ConnectAsync(hub, running.Token);
+        return Task.CompletedTask;
+    }
+
+    // Tries until connected or disposed. A failure is expected while the Api is down, not an error.
+    private static async Task ConnectAsync(HubConnection hub, CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested && hub.State == HubConnectionState.Disconnected)
+        {
+            try
+            {
+                await hub.StartAsync(cancellationToken);
+                return;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception)
+            {
+                // The Api cannot be reached (yet); IsConnected stays false
+            }
+
+            try
+            {
+                await Task.Delay(RetryInterval, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
     }
 
     public async ValueTask DisposeAsync()
     {
-        // Clear the field before awaiting, so a StartAsync that runs while this method waits
+        // Clear the fields before awaiting, so a StartAsync that runs while this method waits
         // (the next page starting the feed) is not overwritten.
         HubConnection? hub = _hub;
+        CancellationTokenSource? running = _running;
         _hub = null;
+        _running = null;
+        if (running != null)
+        {
+            await running.CancelAsync();
+            running.Dispose();
+        }
         if (hub != null)
         {
             await hub.DisposeAsync();

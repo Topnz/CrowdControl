@@ -5,6 +5,8 @@ using CrowdControl.Dashboard.Adapters;
 using CrowdControl.Dashboard.Services;
 using CrowdControl.Dashboard;
 using CrowdControl.Dashboard.Core.Ports;
+using CrowdControl.Dashboard.Core.State;
+using Microsoft.JSInterop;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
@@ -13,19 +15,45 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 ApiAddress api = ApiAddress.From(builder.Configuration["ApiBaseUrl"], new Uri(builder.HostEnvironment.BaseAddress));
 builder.Services.AddScoped(serviceProvider => new HttpClient { BaseAddress = api.BaseUrl });
 
-// Opening the dashboard with "?feed=fake" (e.g. http://localhost:5111/?feed=fake) runs it on fake
-// data without the Api; the "offline" launch profile opens that address. The environment cannot
-// decide this: .NET 10 fixes a standalone WebAssembly app's environment when it is built, so the
-// launch profile's ASPNETCORE_ENVIRONMENT never reaches the browser.
-builder.Services.AddHeatmapFeed(api, serviceProvider => FakeFeedRequested(serviceProvider.GetRequiredService<NavigationManager>().Uri));
-builder.Services.AddEventsApi(api, serviceProvider => FakeFeedRequested(serviceProvider.GetRequiredService<NavigationManager>().Uri));
-builder.Services.AddHistoryApi(serviceProvider => FakeFeedRequested(serviceProvider.GetRequiredService<NavigationManager>().Uri));
+// Where the data comes from (DataMode): ?feed=real|sim|fake in the address, remembered in the
+// browser, so it survives navigating (the "offline" launch profile opens ?feed=fake, "lokal"
+// ?feed=real). The environment cannot decide this: .NET 10 fixes a standalone WebAssembly app's
+// environment when it is built, so the launch profile's ASPNETCORE_ENVIRONMENT never reaches the
+// browser.
+builder.Services.AddDataMode();
+builder.Services.AddHeatmapFeed(api);
+builder.Services.AddEventsApi(api);
+builder.Services.AddHistoryApi();
+builder.Services.AddSingleton<DataModeAddress>();
 
 builder.Services.AddScoped<MapService>();
 // The sidebar's and Home's event lists (ID-24), shared so the Api is asked once
 builder.Services.AddScoped<EventListService>();
 
-await builder.Build().RunAsync();
+WebAssemblyHost host = builder.Build();
+await ChooseDataModeAsync(host.Services);
+// Pages with event data show the mode in the address (?feed=…), also after clicking around
+await host.Services.GetRequiredService<DataModeAddress>().StartAsync();
+await host.RunAsync();
 
-static bool FakeFeedRequested(string address) =>
-    new Uri(address).Query.TrimStart('?').Split('&').Contains("feed=fake", StringComparer.OrdinalIgnoreCase);
+// Runs once, before the first page: the address wins, then what the browser remembers, then Real.
+// A mode in the address is remembered for the next visit.
+static async Task ChooseDataModeAsync(IServiceProvider services)
+{
+    IJSRuntime js = services.GetRequiredService<IJSRuntime>();
+    DataMode? fromAddress = DataModes.FromAddress(services.GetRequiredService<NavigationManager>().Uri);
+    DataMode? remembered = null;
+    try
+    {
+        remembered = DataModes.FromValue(await js.InvokeAsync<string?>("localStorage.getItem", DataModes.StorageKey));
+        if (fromAddress is { } mode)
+        {
+            await js.InvokeVoidAsync("localStorage.setItem", DataModes.StorageKey, DataModes.ToValue(mode));
+        }
+    }
+    catch (JSException)
+    {
+        // localStorage can be blocked (e.g. some private windows); then the mode only lasts this visit
+    }
+    services.GetRequiredService<CurrentDataMode>().Mode = DataModes.Choose(fromAddress, remembered);
+}

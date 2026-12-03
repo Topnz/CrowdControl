@@ -1,4 +1,5 @@
 using CrowdControl.Dashboard.Core.Ports;
+using CrowdControl.Dashboard.Core.State;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CrowdControl.Dashboard.Adapters;
@@ -6,43 +7,61 @@ namespace CrowdControl.Dashboard.Adapters;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers the heatmap feed. <paramref name="useFake"/> is asked when the feed is first
-    /// resolved: true gives random data without the Api, false the real feed via SignalR. The fake
-    /// follows the fake events' demo event, so it needs <see cref="AddEventsApi"/> (ID-26).
+    /// Registers <see cref="CurrentDataMode"/>, which the data sources below are chosen by. Set its
+    /// mode before the first page resolves them (Program.cs does it right after Build()).
     /// </summary>
-    public static IServiceCollection AddHeatmapFeed(this IServiceCollection services, ApiAddress api, Func<IServiceProvider, bool> useFake)
+    public static IServiceCollection AddDataMode(this IServiceCollection services)
+    {
+        services.AddSingleton<CurrentDataMode>();
+        return services;
+    }
+
+    /// <summary>
+    /// Registers the heatmap feed: the real feed via SignalR in <see cref="DataMode.Real"/>,
+    /// participants simulated in the event the page shows (from the Api) in
+    /// <see cref="DataMode.SimulatedPositions"/>, and the fake events' demo event in
+    /// <see cref="DataMode.AllFake"/> (ID-26). Needs <see cref="AddEventsApi"/> and
+    /// <see cref="AddDataMode"/>.
+    /// </summary>
+    public static IServiceCollection AddHeatmapFeed(this IServiceCollection services, ApiAddress api)
     {
         services.AddSingleton(api);
-        services.AddScoped<IHeatmapFeed>(serviceProvider => useFake(serviceProvider)
-            ? new FakeHeatmapFeed(serviceProvider.GetRequiredService<IEventsApi>())
-            : new SignalRHeatmapFeed(api));
+        services.AddScoped<IHeatmapFeed>(serviceProvider => Mode(serviceProvider) switch
+        {
+            DataMode.SimulatedPositions => new SimulatedHeatmapFeed(serviceProvider.GetRequiredService<IEventsApi>()),
+            DataMode.AllFake => new FakeHeatmapFeed(serviceProvider.GetRequiredService<IEventsApi>()),
+            _ => new SignalRHeatmapFeed(api)
+        });
         return services;
     }
 
     /// <summary>
-    /// Registers the access to events and zones (ID-25). <paramref name="useFake"/> works as in
-    /// <see cref="AddHeatmapFeed"/>: true gives an in-memory demo event without the Api, false the
-    /// real Api over HTTP. Scoped, which in WebAssembly lives as long as the page is open, so
-    /// zones added to the fake stay until the page is reloaded. Needs an HttpClient registered.
+    /// Registers the access to events and zones (ID-25): the real Api over HTTP, or in
+    /// <see cref="DataMode.AllFake"/> an in-memory demo event without the Api. Scoped, which in
+    /// WebAssembly lives as long as the page is open, so zones added to the fake stay until the
+    /// page is reloaded. Needs an HttpClient and <see cref="AddDataMode"/>.
     /// </summary>
-    public static IServiceCollection AddEventsApi(this IServiceCollection services, ApiAddress api, Func<IServiceProvider, bool> useFake)
+    public static IServiceCollection AddEventsApi(this IServiceCollection services, ApiAddress api)
     {
-        services.AddScoped<IEventsApi>(serviceProvider => useFake(serviceProvider)
-            ? new FakeEventsApi()
-            : new HttpEventsApi(api, serviceProvider.GetRequiredService<HttpClient>()));
+        services.AddScoped<IEventsApi>(serviceProvider => DataModes.UsesApi(Mode(serviceProvider))
+            ? new HttpEventsApi(api, serviceProvider.GetRequiredService<HttpClient>())
+            : new FakeEventsApi());
         return services;
     }
 
     /// <summary>
-    /// Registers the access to an event's history (ID-37/38). <paramref name="useFake"/> works as in
-    /// <see cref="AddEventsApi"/>: true gives made-up history for the fake events, false a stand-in
-    /// that says the Api has no history yet. Needs <see cref="AddEventsApi"/>.
+    /// Registers the access to an event's history (ID-37/38): in <see cref="DataMode.AllFake"/>
+    /// made-up history for the fake events, otherwise a stand-in that says the Api has no history
+    /// yet. Needs <see cref="AddEventsApi"/> and <see cref="AddDataMode"/>.
     /// </summary>
-    public static IServiceCollection AddHistoryApi(this IServiceCollection services, Func<IServiceProvider, bool> useFake)
+    public static IServiceCollection AddHistoryApi(this IServiceCollection services)
     {
-        services.AddScoped<IHistoryApi>(serviceProvider => useFake(serviceProvider)
-            ? new FakeHistoryApi(serviceProvider.GetRequiredService<IEventsApi>())
-            : new UnavailableHistoryApi());
+        services.AddScoped<IHistoryApi>(serviceProvider => DataModes.UsesApi(Mode(serviceProvider))
+            ? new UnavailableHistoryApi()
+            : new FakeHistoryApi(serviceProvider.GetRequiredService<IEventsApi>()));
         return services;
     }
+
+    private static DataMode Mode(IServiceProvider serviceProvider) =>
+        serviceProvider.GetRequiredService<CurrentDataMode>().Mode;
 }
