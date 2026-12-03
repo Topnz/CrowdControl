@@ -10,7 +10,7 @@
 
   // Gruppemedlemmer: (navn, studienummer)
   medlemmer: (
-    ("Fornavn Efternavn", "000000"),
+    ("Tobias Elkjær Flugt", "000000"),
     ("Fornavn Efternavn", "000000"),
     ("Fornavn Efternavn", "000000"),
     ("Fornavn Efternavn", "000000"),

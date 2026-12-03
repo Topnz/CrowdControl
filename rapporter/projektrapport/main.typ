@@ -23,7 +23,6 @@
 #include "kapitler/07-diskussion.typ"
 #include "kapitler/08-konklusion.typ"
 #include "kapitler/09-anbefalinger.typ"
+#include "kapitler/10-referencer-bilag.typ"
 
 #tegn-slut() // alt herefter tælles ikke med i antal tegn
-
-#include "kapitler/10-referencer-bilag.typ"

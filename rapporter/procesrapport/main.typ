@@ -22,6 +22,7 @@
 #include "kapitler/06-vejledning.typ"
 #include "kapitler/07-konklusion.typ"
 
-#tegn-slut() // alt herefter tælles ikke med i antal tegn
 
 #include "kapitler/08-bilag-kilder.typ"
+
+#tegn-slut() // alt herefter tælles ikke med i antal tegn
