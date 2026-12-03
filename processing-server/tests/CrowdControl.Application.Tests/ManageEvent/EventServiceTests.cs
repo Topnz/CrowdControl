@@ -426,6 +426,87 @@ public class EventServiceTests
         Assert.Single(_publisher.Deleted);
     }
 
+    // --- Deleting a zone (ID-36) ---
+
+    [Fact]
+    public async Task DeleteZoneAsync_ExistingZone_RemovesItSavesAndPublishesUpdatedWithoutIt()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+        Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Square(), CancellationToken.None);
+        Zone removed = await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), CancellationToken.None);
+        Zone kept = await _service.AddZoneAsync(created.Id, "Hele pladsen", Square(), CancellationToken.None);
+        int updatesBefore = _repository.UpdateCount;
+        _publisher.Updated.Clear();
+
+        await _service.DeleteZoneAsync(created.Id, removed.Id, CancellationToken.None);
+
+        Event stored = await _service.GetEventAsync(created.Id, CancellationToken.None);
+        Assert.Equal(kept.Id, Assert.Single(stored.Zones).Id);
+        Assert.Equal(updatesBefore + 1, _repository.UpdateCount);
+        Event published = Assert.Single(_publisher.Updated);
+        Assert.Equal(kept.Id, Assert.Single(published.Zones).Id);
+        Assert.Empty(_publisher.Deleted);
+    }
+
+    // Like events (ID-35), zones of an ended event can be deleted too
+    [Fact]
+    public async Task DeleteZoneAsync_ZoneOfAnEndedEvent_IsDeleted()
+    {
+        Event ended = new Event("Roskilde 2025", DateTime.UtcNow.AddDays(-10), DateTime.UtcNow.AddDays(-9), 10, new Boundary(Square()));
+        await _repository.SaveAsync(ended, CancellationToken.None);
+        Zone zone = new Zone(Guid.NewGuid(), "Orange Scene", new Boundary(Triangle()));
+        ended.AddZone(zone);
+
+        await _service.DeleteZoneAsync(ended.Id, zone.Id, CancellationToken.None);
+
+        Assert.Empty(ended.Zones);
+        Assert.Single(_publisher.Updated);
+    }
+
+    [Fact]
+    public async Task DeleteZoneAsync_UnknownEvent_ThrowsEventNotFoundAndPublishesNothing()
+    {
+        await Assert.ThrowsAsync<EventNotFoundException>(
+            () => _service.DeleteZoneAsync(Guid.NewGuid(), Guid.NewGuid(), CancellationToken.None));
+
+        Assert.Equal(0, _repository.UpdateCount);
+        Assert.Empty(_publisher.Updated);
+    }
+
+    [Fact]
+    public async Task DeleteZoneAsync_UnknownZone_ThrowsZoneNotFoundAndChangesNothing()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+        Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Square(), CancellationToken.None);
+        await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), CancellationToken.None);
+        int updatesBefore = _repository.UpdateCount;
+        _publisher.Updated.Clear();
+        Guid unknownZoneId = Guid.NewGuid();
+
+        ZoneNotFoundException exception = await Assert.ThrowsAsync<ZoneNotFoundException>(
+            () => _service.DeleteZoneAsync(created.Id, unknownZoneId, CancellationToken.None));
+
+        Assert.Equal(created.Id, exception.EventId);
+        Assert.Equal(unknownZoneId, exception.ZoneId);
+        Assert.Single(created.Zones);
+        Assert.Equal(updatesBefore, _repository.UpdateCount);
+        Assert.Empty(_publisher.Updated);
+    }
+
+    [Fact]
+    public async Task DeleteZoneAsync_ZoneOfAnotherEvent_ThrowsZoneNotFound()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+        Event first = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Square(), CancellationToken.None);
+        Event second = await _service.CreateAsync("Smukfest", start, start.AddHours(12), 10, Square(), CancellationToken.None);
+        Zone zoneOfSecond = await _service.AddZoneAsync(second.Id, "Orange Scene", Triangle(), CancellationToken.None);
+
+        await Assert.ThrowsAsync<ZoneNotFoundException>(
+            () => _service.DeleteZoneAsync(first.Id, zoneOfSecond.Id, CancellationToken.None));
+
+        Assert.Single(second.Zones);
+    }
+
     private static List<GeoPoint> BowTie(List<GeoPoint> square)
     {
         return [square[0], square[1], square[3], square[2]];

@@ -18,8 +18,9 @@ public sealed class EfEventRepository(MainDbContext db) : IEventRepository
     }
 
     /// <summary>
-    /// Copies an already saved event onto the stored rows (EventService.EditAsync and AddZoneAsync).
-    /// Zones are added or updated, never deleted (see EventRecordMapping.CopyFrom).
+    /// Copies an already saved event onto the stored rows (EventService.EditAsync, AddZoneAsync and
+    /// DeleteZoneAsync). Zones are added, updated or, when missing from the event, deleted with
+    /// their history (ID-36, see EventRecordMapping.CopyFrom).
     /// </summary>
     public async Task UpdateAsync(Event eventToUpdate, CancellationToken ct)
     {

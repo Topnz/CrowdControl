@@ -200,6 +200,76 @@ public class HttpEventsApiTests
         await Assert.ThrowsAsync<EventNotFoundException>(() => CreateApi(handler).EditEventAsync(EventId, EditRequest()));
     }
 
+    private static readonly Guid ZoneId = new Guid("0193a5c4-7b2e-7c1a-9f00-0000000000a1");
+
+    [Fact]
+    public async Task DeleteEventAsync_204_SendsDelete()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.NoContent, "");
+
+        await CreateApi(handler).DeleteEventAsync(EventId);
+
+        Assert.Equal(HttpMethod.Delete, handler.Request!.Method);
+        Assert.Equal($"http://localhost:5262/events/{EventId}", handler.Request.RequestUri!.ToString());
+    }
+
+    [Fact]
+    public async Task DeleteEventAsync_404_ThrowsEventNotFound()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.NotFound,
+            "{\"status\":404,\"title\":\"Event not found\"}", "application/problem+json");
+
+        await Assert.ThrowsAsync<EventNotFoundException>(() => CreateApi(handler).DeleteEventAsync(EventId));
+    }
+
+    [Fact]
+    public async Task DeleteEventAsync_500_ThrowsHttpRequestException()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.InternalServerError, "");
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => CreateApi(handler).DeleteEventAsync(EventId));
+    }
+
+    [Fact]
+    public async Task DeleteZoneAsync_204_SendsDeleteForTheZone()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.NoContent, "");
+
+        await CreateApi(handler).DeleteZoneAsync(EventId, ZoneId);
+
+        Assert.Equal(HttpMethod.Delete, handler.Request!.Method);
+        Assert.Equal($"http://localhost:5262/events/{EventId}/zones/{ZoneId}", handler.Request.RequestUri!.ToString());
+    }
+
+    [Fact]
+    public async Task DeleteZoneAsync_404ZoneNotFound_ThrowsZoneNotFound()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.NotFound,
+            "{\"status\":404,\"title\":\"Zone not found\"}", "application/problem+json");
+
+        ZoneNotFoundException exception = await Assert.ThrowsAsync<ZoneNotFoundException>(
+            () => CreateApi(handler).DeleteZoneAsync(EventId, ZoneId));
+
+        Assert.Equal(ZoneId, exception.ZoneId);
+    }
+
+    [Fact]
+    public async Task DeleteZoneAsync_404EventNotFound_ThrowsEventNotFound()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.NotFound,
+            "{\"status\":404,\"title\":\"Event not found\"}", "application/problem+json");
+
+        await Assert.ThrowsAsync<EventNotFoundException>(() => CreateApi(handler).DeleteZoneAsync(EventId, ZoneId));
+    }
+
+    [Fact]
+    public async Task DeleteZoneAsync_404WithoutBody_ThrowsEventNotFound()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.NotFound, "");
+
+        await Assert.ThrowsAsync<EventNotFoundException>(() => CreateApi(handler).DeleteZoneAsync(EventId, ZoneId));
+    }
+
     private static EditEventRequestDto EditRequest()
     {
         return new EditEventRequestDto

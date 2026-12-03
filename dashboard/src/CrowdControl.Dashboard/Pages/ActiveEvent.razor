@@ -15,8 +15,9 @@
    §1.5): the event's details, a live status line, the map with the area, zones and heatmap, and
    the zones with their counts against capacity. The sidebar's Active Events link here (ID-24).
    Counts and capacities come from the heatmap snapshot, matched by zone name (ZoneStatus); with
-   ?feed=fake they are the fake Smukfest's. Edit event and + Add zone go to the existing pages;
-   Delete event and the zones' Edit/Delete do nothing yet (ID-35, ID-34, ID-36). *@
+   ?feed=fake they are the fake Smukfest's. Edit event and + Add zone go to the existing pages.
+   Delete event (ID-35) and a zone's Delete (ID-36) ask first (ConfirmDialog); a zone's Edit does
+   nothing yet (ID-34). *@
 
 <PageTitle>@(currentEvent?.Name ?? "Event") · CrowdControl</PageTitle>
 
@@ -45,10 +46,7 @@ else
             <a class="cc-btn cc-btn--secondary" href="@($"edit-event/{currentEvent.EventId}?zone=new")">
                 <span class="material-symbols-rounded" aria-hidden="true">add</span> Add zone
             </a>
-            @* Not implemented yet: deleting an event is ID-35 (with the "Delete event?" dialog) *@
-            <button type="button" class="cc-btn cc-btn--danger-outline">
-                <span class="material-symbols-rounded" aria-hidden="true">delete</span> Delete event
-            </button>
+            <DeleteEventButton Event="currentEvent" />
         </div>
     </header>
 }
@@ -97,7 +95,7 @@ else
                 {
                     @* The id lets a click on the zone on the map scroll the list to it (focusZoneInList in map.js);
                        a click on the name zooms the map to the zone *@
-                    <div class="@ZoneClass(zone)" id="@($"zone-{zone.Zone.ZoneId}")">
+                    <div class="@ZoneClass(zone)" id="@($"zone-{zone.Zone.ZoneId}")" @key="zone.Zone.ZoneId">
                         <div class="cc-zone__head">
                             <button type="button" class="cc-zone__name" title="Show on the map"
                                     @onclick="() => MapService.ZoomToZoneAsync(zone.Zone.ZoneId)">@zone.Zone.Name</button>
@@ -109,14 +107,12 @@ else
                             <progress class="@ProgressClass(zone)" value="@count" max="@capacity"
                                       aria-label="@($"{zone.Zone.Name}: {count} of {capacity} participants")"></progress>
                         }
-                        @* Not implemented yet: editing and deleting zones are ID-34 and ID-36 *@
                         <div class="cc-zone__actions">
+                            @* Not implemented yet: editing a zone is ID-34 *@
                             <button type="button" class="cc-btn cc-btn--secondary cc-btn--sm">
                                 <span class="material-symbols-rounded" aria-hidden="true">edit</span> Edit
                             </button>
-                            <button type="button" class="cc-btn cc-btn--secondary cc-btn--sm">
-                                <span class="material-symbols-rounded" aria-hidden="true">delete</span> Delete
-                            </button>
+                            <DeleteZoneButton EventId="currentEvent.EventId" Zone="zone.Zone" OnDeleted="OnZoneDeletedAsync" />
                         </div>
                     </div>
                 }
@@ -252,6 +248,24 @@ else
             (mapInitializedNow || eventDrawnNow))
         {
             await MapService.RenderHeatmapAsync(snapshot);
+        }
+    }
+
+    // The zone is removed from the page's event, and the map is drawn again without it; the
+    // event is not fetched again (ID-36)
+    private async Task OnZoneDeletedAsync(Guid zoneId)
+    {
+        if (currentEvent is null)
+        {
+            return;
+        }
+
+        currentEvent.Zones.RemoveAll(zone => zone.ZoneId == zoneId);
+        zones = ZoneStatus.For(currentEvent, snapshot);
+        if (mapReady)
+        {
+            await MapService.ShowEventAsync(currentEvent, clickableZones: true);
+            await UpdateMapLabelsAsync();
         }
     }
 

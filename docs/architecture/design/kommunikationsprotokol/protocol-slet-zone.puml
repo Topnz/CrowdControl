@@ -1,0 +1,34 @@
+@startuml protocol-slet-zone
+!include ../../styles/astah-style.iuml
+title Slet zone (ID-36)
+
+participant "Dashboard" as Dash
+participant "Processing-server" as Proc
+participant "RabbitMQ" as MQ
+participant "Ingestion-server" as Ing
+
+Dash -> Proc : 1: HTTP DELETE /events/{eventId}/zones/{zoneId}
+alt zonen findes
+    Proc --> Dash : 2: HTTP 204 No Content
+    Proc ->> MQ : 2.1: AMQP basic.publish("event-changes", "event.updated")\nJSON EventUpdated(eventId, name, startTime, endTime,\nsendIntervalSeconds, area, zones) uden den slettede zone
+    MQ ->> Ing : 2.2: AMQP basic.deliver(deliveryTag) JSON EventUpdated(...)
+    Ing ->> MQ : 2.3: AMQP basic.ack(deliveryTag)
+else eventet har ingen zone med det ID (også en zone i et andet event)
+    Proc --> Dash : 2: HTTP 404 Not Found JSON ProblemDetails(title: "Zone not found", status, detail)
+else eventet findes ikke
+    Proc --> Dash : 2: HTTP 404 Not Found JSON ProblemDetails(title: "Event not found", status, detail)
+end
+
+note over Dash, Proc
+  Ingen request body. {eventId} og {zoneId} skal være GUID'er.
+  Fejl: application/problem+json.
+end note
+
+note over MQ, Ing
+  Der er ingen særskilt besked for zoner: EventUpdated
+  indeholder hele eventet, og ingestion-serveren erstatter
+  sine zoner. Går beskeden tabt, retter opstartens
+  GET /events/active det.
+end note
+
+@enduml
