@@ -27,8 +27,11 @@ public class MapService : IAsyncDisposable
         // Kept when the map is drawn again after RemoveMapAsync
         _dotNetReference ??= DotNetObjectReference.Create(this);
 
-        await _js.InvokeVoidAsync("initMap", _dotNetReference);
-        _mapInitialized = true;
+        if (!_mapInitialized)
+        {
+            await _js.InvokeVoidAsync("initMap", _dotNetReference);
+            _mapInitialized = true;
+        }
 
         if (startHeatmapFeed)
         {
@@ -72,11 +75,11 @@ public class MapService : IAsyncDisposable
     }
 
     /// <summary>Zooms the map to one of the shown zones (zoomToZone in map.js).</summary>
-    public async Task ZoomToZoneAsync(Guid zoneId)
+    public async Task SelectZoneAsync(Guid zoneId)
     {
         if (_mapInitialized)
         {
-            await _js.InvokeVoidAsync("zoomToZone", zoneId);
+            await _js.InvokeVoidAsync("selectZone", zoneId.ToString());
         }
     }
 
@@ -103,7 +106,7 @@ public class MapService : IAsyncDisposable
     {
         if (_mapInitialized)
         {
-            await _js.InvokeVoidAsync("renderHeatmap", new HeatmapSnapshotDto());
+            await _js.InvokeVoidAsync("clearHeatmap");
         }
     }
 
