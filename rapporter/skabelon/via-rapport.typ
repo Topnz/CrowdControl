@@ -17,6 +17,7 @@
 #let hoejre = 2.5cm
 #let streg-y = 2.7cm // sidehovedets vandrette streg
 #let logo-bredde = 1.6cm // logoet i sidehovedet
+#let tab = 0.43cm // indrykning pr. overskriftsniveau (ca. 4 mellemrum i Arial 11)
 #let top-margen = streg-y + 1.5cm // teksten starter 1,5 cm under stregen
 #let bund-margen = 3cm
 // Et billede i en figur må højst være så højt, at det og billedteksten
@@ -132,6 +133,22 @@
   show heading.where(level: 2): set text(12pt)
   show heading.where(level: 3): set text(11pt)
   show heading.where(level: 4): set text(11pt, style: "italic")
+  show heading.where(level: 5): set text(11pt, style: "italic")
+  // Overskrifter rykkes ind (tab, ca. 4 mellemrum) for hvert niveau under
+  // kapitlet (2): 2.1 én gang, 2.1.1 to gange osv. Brødteksten står i margenen.
+  // Blokken bygges her selv (nummer + titel), da Typst ikke kan indrykke
+  // overskriftens egen blok; afstand, skrift og kursiv følger reglerne ovenfor.
+  show heading: it => {
+    let antal = it.level - 1
+    if antal < 1 { return it }
+    block(sticky: true, inset: (left: antal * tab), {
+      if it.numbering != none {
+        counter(heading).display(it.numbering)
+        h(0.3em)
+      }
+      it.body
+    })
+  }
   // Hvert kapitel starter på en ny side, og figurnumre starter forfra
   show heading.where(level: 1): it => {
     pagebreak(weak: true)
@@ -215,7 +232,7 @@
     show outline.entry: set block(above: 1.05em)
     show outline.entry.where(level: 1): set block(above: 1.05em)
     set outline.entry(fill: repeat([.], gap: 0.1em))
-    outline(title: [Indholdsfortegnelse], indent: 0.45cm, depth: 3)
+    outline(title: [Indholdsfortegnelse], indent: 0.45cm, depth: 5)
   }
 
   // ==========================================================

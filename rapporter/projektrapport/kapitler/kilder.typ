@@ -22,21 +22,8 @@
 //  Flere eksempler (tabel, kode) står i rapporter/README.md.
 // ============================================================
 
-#import "../../skabelon/via-rapport.typ": *
+= Kilder
 
-= Referencer & Bilag
-
-#lorem(10)
-
-== Referencer
-
-// Kun kilder, I henviser til med @nøgle, kommer med.
-// full: true viser alle kilder i filen.
+// Kilderne hentes fra kilder.bib. full: true viser alle kilder i
+// filen; uden den kommer kun dem, I henviser til med @nøgle.
 #bibliography("../kilder.bib", full: true)
-
-== Bilag
-
-// Tilføj bilag med #bilag("bogstav", [beskrivelse og placering]), f.eks.
-// #bilag("A", [Mødereferater (C. Scrum > C.2 Møder)])
-
-#lorem(10)

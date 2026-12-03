@@ -16,6 +16,7 @@
   antal-tegn: "XXX",
 )
 
+#include "kapitler/resume.typ"
 #include "kapitler/indledning.typ"
 #include "kapitler/gruppearbejde.typ"
 #include "kapitler/projektopstart.typ"
@@ -23,7 +24,9 @@
 #include "kapitler/personlige-refleksioner.typ"
 #include "kapitler/vejledning.typ"
 #include "kapitler/konklusion.typ"
+#include "kapitler/anbefalinger.typ"
 
 #tegn-slut() // alt herefter tælles ikke med i antal tegn
 
-#include "kapitler/bilag-kilder.typ"
+#include "kapitler/bilag.typ"
+#include "kapitler/kilder.typ"

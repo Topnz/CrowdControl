@@ -28,4 +28,5 @@
 
 #tegn-slut() // alt herefter tælles ikke med i antal tegn
 
-#include "kapitler/referencer-bilag.typ"
+#include "kapitler/bilag.typ"
+#include "kapitler/kilder.typ"

@@ -27,17 +27,18 @@
 #lorem(10)
 
 == Krav
+
 #lorem(10)
 
 == Use-cases
 
 #lorem(10)
 
-=== Samlet use-case diagram
+=== Samlet use-casediagram
 
 #lorem(10)
 
-=== Use-case beskrivelser (kort og detaljeret format)
+=== Use-case beskrivelser
 
 #lorem(10)
 

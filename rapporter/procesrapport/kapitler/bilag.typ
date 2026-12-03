@@ -24,20 +24,9 @@
 
 #import "../../skabelon/via-rapport.typ": *
 
-= Bilag & Kilder
-
-#lorem(10)
-
-== Bilag
+= Bilag
 
 // Tilføj bilag med #bilag("bogstav", [beskrivelse og placering]), f.eks.
 // #bilag("A", [Mødereferater (C. Scrum > C.2 Møder)])
 
 #lorem(10)
-
-== Kilder
-
-// Kilderne hentes fra kilder.bib. Kun de kilder, I henviser til
-// med @nøgle i teksten, kommer med. Vil I have alle med, så
-// tilføj  full: true  i parentesen.
-#bibliography("../kilder.bib")

@@ -22,14 +22,6 @@
 //  Flere eksempler (tabel, kode) står i rapporter/README.md.
 // ============================================================
 
-= Konklusion & Anbefalinger
-
-#lorem(10)
-
-== Konklusion
-
-#lorem(10)
-
-== Anbefalinger
+= Konklusion
 
 #lorem(10)

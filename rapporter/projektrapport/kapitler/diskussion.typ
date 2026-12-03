@@ -30,7 +30,7 @@
 
 #lorem(10)
 
-== Systemets begrænsninger og udviklingspotentiale
+== Begrænsninger og udviklingspotentiale
 
 #lorem(10)
 

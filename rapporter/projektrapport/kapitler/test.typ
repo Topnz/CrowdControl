@@ -28,12 +28,14 @@
 
 == Teststrategi
 
-#lorem(10)
+XXX Note: Vær ærlig om, at AI (Claude Code) er brugt til at skrive tests, og beskriv, hvordan vi har kontrolleret dem: at de bygger på acceptkriterierne i user stories, at vi har gennemgået dem, og at vi har tjekket i hånden mod docker.
+Testtyperne i projektet: unit-tests af domæne og application, integrationstests af Api'et over HTTP (`WebApplicationFactory`), kontrakttests på begge sider mod `contracts/`, Testcontainers mod PostgreSQL i Java, og CI i GitHub Actions.
 
-== Systemtest (use-case testcases)
-
-#lorem(10)
-
-== Unit-tests (JUnit / ZOMB+E)
+== Systemtest
 
 #lorem(10)
+
+== Unit-tests
+
+XXX Note: Java bruger JUnit 5 (`junit-jupiter`).
+C\#s modstykke er xUnit, som bruges i alle C\#-testprojekter (fx `CrowdControl.Domain.Tests` og `CrowdControl.Application.Tests`).
