@@ -88,6 +88,13 @@
       "command": "dotnet run --project src/CrowdControl.Dashboard --launch-profile lan"
     },
     {
+      "name": "Simulator – festival",
+      "type": "node-terminal",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/tools/participant-simulator",
+      "command": "dotnet run --project src/CrowdControl.Simulator"
+    },
+    {
       "name": "Ingestion – lokal (uden docker)",
       "type": "node-terminal",
       "request": "launch",
@@ -159,6 +166,17 @@
         "Ingestion – LAN (uden docker)",
         "Api – LAN (uden docker og build)",
         "Dashboard – LAN"
+      ]
+    },
+    {
+      "name": "Alt – simuleret festival",
+      "preLaunchTask": "docker compose up + build api",
+      "stopAll": true,
+      "configurations": [
+        "Ingestion – lokal (uden docker)",
+        "Api – lokal (uden docker og build)",
+        "Dashboard – lokal",
+        "Simulator – festival"
       ]
     }
   ]

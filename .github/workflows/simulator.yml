@@ -1,0 +1,29 @@
+name: simulator
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/participant-simulator/**'
+      - 'contracts/**'
+      - '.github/workflows/simulator.yml'
+  pull_request:
+    paths:
+      - 'tools/participant-simulator/**'
+      - 'contracts/**'
+      - '.github/workflows/simulator.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/participant-simulator
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet restore
+      - run: dotnet build --no-restore -c Release
+      - run: dotnet test --no-build -c Release

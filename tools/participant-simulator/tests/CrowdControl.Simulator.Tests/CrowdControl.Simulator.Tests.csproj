@@ -1,0 +1,34 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="JsonSchema.Net" Version="9.5.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!-- The contracts the simulator's DTOs are checked against (ContractTests) -->
+  <ItemGroup>
+    <None Include="..\..\..\..\contracts\schemas\rest\CreateEventRequest.v1.json" Link="contracts\CreateEventRequest.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\..\contracts\schemas\rest\CreateZoneRequest.v1.json" Link="contracts\CreateZoneRequest.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\..\contracts\schemas\shared\common.v1.json" Link="contracts\common.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\..\contracts\openapi\ingestion-api.yaml" Link="contracts\ingestion-api.yaml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CrowdControl.Simulator\CrowdControl.Simulator.csproj" />
+  </ItemGroup>
+
+</Project>
