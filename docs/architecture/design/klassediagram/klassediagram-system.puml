@@ -275,6 +275,22 @@ package "processing-server (C#)" {
       Accuracy : double
       Timestamp : DateTimeOffset
     }
+    interface ILiveEventMonitor {
+      + EventChanged(changedEvent : Event) : void
+      + EventDeleted(eventId : Guid) : void
+    }
+    class LiveEventMonitor {
+      + {static} MinimumWindow : TimeSpan = 30 s
+      + {static} WindowFor(monitoredEvent : Event) : TimeSpan
+      + Add(eventId : Guid, sessionId : Guid, position : GeoPoint, receivedAtUtc : DateTime) : void
+      + EventIdsWithoutEvent() : IReadOnlyList<Guid>
+      + Ignore(eventId : Guid) : void
+      + TakeSnapshots(nowUtc : DateTime) : IReadOnlyList<HeatmapSnapshot>
+    }
+    class LiveOverviewService {
+      + LoadActiveEventsAsync(nowUtc : DateTime, ct : CancellationToken) : Task
+      + TakeSnapshotsAsync(nowUtc : DateTime, ct : CancellationToken) : Task<IReadOnlyList<HeatmapSnapshot>>
+    }
     class GridAggregator {
       - _eventName : string
       - _zones : IReadOnlyList<Zone>
@@ -625,7 +641,13 @@ CEvent ..> CBoundary : Contains(zonens område)
 
 ' --- C#: application, infrastructure and api
 CReceive ..|> IReceivePositionUseCase
-CReceive --> GridAggregator
+CReceive --> LiveEventMonitor : Add(...)
+LiveEventMonitor ..|> ILiveEventMonitor
+LiveEventMonitor --> "0..*" CEvent : kørende events
+LiveEventMonitor ..> GridAggregator : <<create>> pr. event og snapshot
+LiveOverviewService --> LiveEventMonitor
+LiveOverviewService --> IEventRepository
+EventService --> ILiveEventMonitor
 GridAggregator --> "0..*" CZone
 GridAggregator ..> CBoundary : Contains(punkt)
 GridAggregator *-- "0..*" GridCell
@@ -637,7 +659,7 @@ RabbitMqPositionConsumer --> RabbitMqOptions
 RabbitMqPositionConsumer ..> PositionMessage
 RabbitMqPositionConsumer ..> IReceivePositionUseCase
 PositionMessage ..> PositionReceived
-HeatmapBroadcaster --> GridAggregator
+HeatmapBroadcaster ..> LiveOverviewService : scope pr. tick
 HeatmapBroadcaster ..> HeatmapSnapshotMapping : ToDto()
 HeatmapBroadcaster --> LatestHeatmap
 HeatmapBroadcaster ..> HeatmapHub : IHubContext

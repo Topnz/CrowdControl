@@ -1,4 +1,5 @@
 using CrowdControl.Application.ManageEvent;
+using CrowdControl.Application.MonitorEvent;
 using CrowdControl.Domain;
 using CrowdControl.Infrastructure.Messaging;
 using CrowdControl.Infrastructure.Persistence.InMemory;
@@ -19,7 +20,8 @@ public class EditEventTests
     public EditEventTests()
     {
         _service = new EventService(_repository,
-            new LoggingEventChangePublisher(NullLogger<LoggingEventChangePublisher>.Instance));
+            new LoggingEventChangePublisher(NullLogger<LoggingEventChangePublisher>.Instance),
+            new LiveEventMonitor());
     }
 
     [Fact]

@@ -1,0 +1,96 @@
+@startuml sd-ny-zone-live
+!include ../../styles/astah-style.iuml
+title SD: Ny zone vises straks med antal deltagere (ID-26)
+
+actor "Arrangør" as A
+box "Dashboard (Blazor WebAssembly)" #FFFFFF
+    participant "EventEditor.razor" as Editor
+    participant "ActiveEvent.razor" as Page
+    participant "ZoneStatus" as ZS
+    participant "HttpEventsApi\n(IEventsApi)" as Http
+    participant "SignalRHeatmapFeed\n(IHeatmapFeed)" as Feed
+end box
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "RabbitMqPositionConsumer" as Consumer
+    participant "ReceivePositionService" as Receive
+    participant "EventsController" as Ctrl
+    participant "EventService" as Svc
+    participant "EfEventRepository\n(IEventRepository)" as Repo
+    participant "LiveEventMonitor\n(ILiveEventMonitor)" as Monitor
+    participant "HeatmapBroadcaster" as Broadcaster
+    participant "LiveOverviewService" as Overview
+    participant "GridAggregator" as Grid
+end box
+
+== Positioner (hele tiden) ==
+loop for hver position fra køen positions
+    Consumer -> Receive : HandleAsync(position)
+    alt accuracy > 50 m
+        Receive -> Receive : springes over (ID-40)
+    else
+        Receive -> Monitor : Add(eventId, sessionId, punkt, modtaget)
+        Monitor -> Monitor : erstatter deltagerens seneste position
+    end
+end
+
+== Opret zone (ID-25) ==
+A -> Editor : tegner zonen, skriver navn og klikker "Add zone"
+Editor -> Http : CreateZoneAsync(eventId, CreateZoneRequestDto(name, area))
+Http -> Ctrl : POST /events/{eventId}/zones
+Ctrl -> Svc : AddZoneAsync(eventId, name, area)
+Svc -> Repo : GetEventAsync(eventId)
+Repo --> Svc : event
+Svc -> Svc : event.AddZone(zone)
+Svc -> Repo : UpdateAsync(event)
+Svc -> Svc : PublishUpdatedAsync(event)\n(event.updated til ingestion, ID-23)
+Svc -> Monitor : EventChanged(event)
+Monitor -> Monitor : gemmer eventet med den nye zone
+Svc --> Ctrl : zone
+Ctrl --> Http : 201 ZoneDto
+Http --> Editor : ZoneDto
+Editor --> A : "Zone "navn" is saved."
+
+== Næste snapshot (højst 3 sekunder efter) ==
+Broadcaster -> Overview : TakeSnapshotsAsync(nu)\n(ny DI-scope pr. tick)
+opt events med positioner, som monitoren ikke kender (fx efter genstart)
+    Overview -> Repo : GetEventAsync(eventId)
+    Overview -> Monitor : EventChanged(event) eller Ignore(eventId)
+end
+Overview -> Monitor : TakeSnapshots(nu)
+loop for hvert kørende event
+    Monitor -> Monitor : glemmer deltagere, hvis seneste position er\nældre end 2 × sendeinterval (mindst 30 s)
+    Monitor -> Grid : new GridAggregator(event)
+    loop for hver deltager
+        Monitor -> Grid : Add(seneste position)
+        Grid -> Grid : celle + alle zoner, punktet ligger i\n(Boundary.Contains, kanten tæller som inde)
+    end
+    Monitor -> Grid : GetSnapshot()
+end
+note right of Monitor
+  Positionerne er allerede gemt, så den nye zone
+  tæller de deltagere, der står i den nu.
+  Session-ID'er findes kun i hukommelsen (§1.4).
+end note
+Overview --> Broadcaster : ét snapshot pr. kørende event
+loop for hvert snapshot
+    Broadcaster -> Feed : HeatmapUpdated(HeatmapSnapshot.v1)\n(SignalR, til alle dashboards)
+end
+
+== Active Event viser zonen ==
+Feed -> Page : SnapshotReceived(snapshot)
+Page -> ZS : IsFor(event, snapshot)
+alt snapshot for et andet event
+    Page -> Page : ignoreres
+else snapshot for sidens event
+    Page -> ZS : ZonesDiffer(event, snapshot)
+    opt zonen er oprettet et andet sted (fx i en anden fane)
+        Page -> Http : GetEventAsync(eventId)\n(én gang pr. sæt zonenavne)
+        Http --> Page : EventDto med den nye zone
+        Page -> Page : tegner zonerne på kortet igen
+    end
+    Page -> ZS : For(event, snapshot)
+    ZS --> Page : zoner med antal (fundet ved navn)
+    Page --> A : den nye zone vises med antal deltagere,\nuden at siden genindlæses
+end
+
+@enduml

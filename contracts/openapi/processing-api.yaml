@@ -177,6 +177,8 @@ paths:
       description: |
         Same snapshot as the SignalR message HeatmapUpdated (see asyncapi/dashboard.yaml),
         so the dashboard can draw the map right away instead of waiting for the next push.
+        With several running events it is the last snapshot sent, whichever event it belongs
+        to; choosing an event needs the eventId planned for HeatmapSnapshot v2.
       operationId: getHeatmap
       responses:
         '200':

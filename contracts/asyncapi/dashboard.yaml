@@ -29,7 +29,9 @@ operations:
     action: send
     channel:
       $ref: '#/channels/heatmap'
-    summary: Processing-server pushes a heatmap snapshot to all clients every 3 seconds.
+    summary: >-
+      Every 3 seconds, processing-server pushes one heatmap snapshot per running event to all
+      clients. The dashboard keeps the ones whose eventName is the event it shows.
   receiveHeatmap:
     action: receive
     channel:
