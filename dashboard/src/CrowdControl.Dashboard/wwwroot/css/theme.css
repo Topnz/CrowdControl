@@ -484,6 +484,12 @@
     box-shadow: 0 0 0 3px var(--cc-surface-muted);
 }
 
+/* Amber while the live data cannot be reached (Active Event, "Not connected") */
+.cc-live-dot--offline {
+    background: var(--cc-warning);
+    box-shadow: 0 0 0 3px var(--cc-warning-soft);
+}
+
 /* An event's name in the sidebar: one line, cut with "…" when it is too long (hover shows it all) */
 .cc-nav__label {
     min-width: 0;
