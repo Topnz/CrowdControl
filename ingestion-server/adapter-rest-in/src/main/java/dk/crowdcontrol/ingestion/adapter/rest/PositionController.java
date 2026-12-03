@@ -26,6 +26,7 @@ public class PositionController
    * Accepts a position from the mobile app.
    * An invalid body gives 400, too many positions 429, and outside the event 422.
    *
+   *
    * @param request the position and the event's ID, validated with @Valid
    * @return 202 Accepted: the position has been received and forwarded to processing-server
    */
