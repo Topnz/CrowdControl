@@ -4,10 +4,11 @@ namespace CrowdControl.Dashboard.Core.State;
 public sealed record SendIntervalOption(int Seconds, string Text);
 
 /// <summary>
-/// The send intervals the organizer can choose from (ID-29), shared by Create Event and Settings.
+/// The send intervals the organizer can choose from (ID-29) in the event form (EventEditor). The
+/// interval is only set per event; there is no global default setting.
 /// The shortest is 10 seconds: people move less than a heatmap cell (about 22 m) in that time, and
-/// sending more often only costs battery, mobile network and server load. 30 seconds is the
-/// default and marked as recommended. The Api still accepts 1 second (sendIntervalSeconds minimum 1
+/// sending more often only costs battery, mobile network and server load. 30 seconds is
+/// pre-selected in a new event and marked as recommended. The Api still accepts 1 second (sendIntervalSeconds minimum 1
 /// in contracts/); raising that to 10 is a contract change for the team.
 /// </summary>
 public static class SendIntervals

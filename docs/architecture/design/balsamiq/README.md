@@ -50,14 +50,14 @@ Sidebar with the logo "CrowdControl" and "version 1.0.0", and three sections:
 
 - **Dashboard**:
   - Capacity warning at "90 % of zone capacity", read-only ("Fixed by the requirement – shown for information").
-  - Default send interval (dropdown, "Pre-filled when you create an event – can be changed per event").
+  - Default send interval (dropdown, "Pre-filled when you create an event – can be changed per event"). **Left out on purpose (decided 2026-12-03):** the send interval is only set per event, in Create/Edit Event, not globally.
   - Time zone "Europe/Copenhagen".
-- **Data filtering (read only)**: positions less accurate than 50 m are not counted; positions outside the event area or time are rejected; one device can send at most one position per send interval.
+- **Data filtering (read only)**: positions less accurate than 50 m are not counted; positions outside the event area or time are rejected; one device can send at most one position per send interval. In Balsamiq it is part of the Dashboard card. **In the dashboard (2026-12-03):** its own card, the rate limit reworded ("faster than the event's send interval allows", since the limit is 80 % of it) and three more points: zone edges and overlapping zones, the heatmap's 22 × 22 m squares, and zones added during an event.
 - **History**: "Delete aggregated heatmap data after 24 months" (automatic) and "Next automatic deletion: Company Dating Spring 2025 – 14 Mar 2027".
 - **Profile**:
   - Username, read-only ("The system comes with one pre-created organizer account").
   - Change password: Current password, New password ("At least 10 characters"), Repeat new password (validation: "The passwords do not match"), and a **Change password** button.
-- **Save settings** button at the bottom.
+- **Save settings** button at the bottom. Left out with the default send interval, since it was the only setting to save.
 
 ### History (past event)
 

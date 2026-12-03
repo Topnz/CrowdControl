@@ -65,10 +65,13 @@ window.disposeMap = function () {
 const zoneColours = { none: '#1a73e8', ok: '#1a73e8', warning: '#fb8c00', over: '#f44335' };
 
 // Draws an event's area (grey outline) and its zones (blue, with the name) and zooms the map to
-// the area. Called again after a zone is created, so the layer is cleared first. Both are
-// non-interactive, so a click on them reaches the map, where polygonDrawing listens while a
-// zone is being drawn. area and zones are GeoPointDto lists and ZoneDtos (camelCase).
-window.showEvent = function (area, zones) {
+// the area. Called again after a zone is created, so the layer is cleared first. By default both
+// are non-interactive, so a click on them reaches the map, where polygonDrawing listens while a
+// zone is being drawn. With clickableZones (Active Event, where nothing is drawn) a click on a
+// zone or its name flies the map to the zone (zoomToZone) and scrolls the page's zone list to it
+// (focusZoneInList).
+// area and zones are GeoPointDto lists and ZoneDtos (camelCase).
+window.showEvent = function (area, zones, clickableZones) {
     if (!map || !eventLayer) return;
     eventLayer.clearLayers();
     zoneLayers = new Map();
@@ -86,17 +89,67 @@ window.showEvent = function (area, zones) {
 
     for (const zone of zones) {
         const zonePolygon = L.polygon(toLatLngs(zone.area), {
-            interactive: false,
+            interactive: !!clickableZones,
             color: zoneColours.none,
             weight: 2,
             fillColor: zoneColours.none,
             fillOpacity: 0.15
-        }).bindTooltip(zone.name, { permanent: true, direction: 'center' })
+        }).bindTooltip(zone.name, { permanent: true, direction: 'center', interactive: !!clickableZones })
           .addTo(eventLayer);
+        if (clickableZones) {
+            // Flies the map to the zone and scrolls the list to it
+            const focusZone = () => {
+                window.zoomToZone(zone.zoneId);
+                window.focusZoneInList(zone.zoneId);
+            };
+            zonePolygon.on('click', focusZone);
+            zonePolygon.getTooltip().on('click', focusZone);
+        }
         zoneLayers.set(zone.zoneId, zonePolygon);
     }
 
     map.fitBounds(areaPolygon.getBounds(), { padding: [20, 20] });
+};
+
+// Scrolls the zone list (.cc-zone-list) to the zone with id "zone-{zoneId}" and highlights it for
+// a moment. Only the list scrolls, not the page, so the map stays where it is.
+window.focusZoneInList = function (zoneId) {
+    const item = document.getElementById(`zone-${zoneId}`);
+    if (!item) return;
+
+    const list = item.closest('.cc-zone-list');
+    if (list) {
+        const listTop = list.getBoundingClientRect().top;
+        const itemTop = item.getBoundingClientRect().top;
+        const padding = parseFloat(getComputedStyle(list).paddingTop) || 0;
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        list.scrollTo({
+            top: list.scrollTop + itemTop - listTop - padding,
+            behavior: reduceMotion ? 'auto' : 'smooth'
+        });
+    }
+
+    // Restarted if the same zone is clicked again while it is still highlighted
+    item.classList.remove('cc-zone--focused');
+    void item.offsetWidth;
+    item.classList.add('cc-zone--focused');
+    clearTimeout(item.focusTimer);
+    item.focusTimer = setTimeout(() => item.classList.remove('cc-zone--focused'), 2000);
+};
+
+// Zooms the map to one zone when it is clicked in the zone list or on the map. flyToBounds pans
+// and zooms smoothly, so the organizer sees where in the area the zone is; fitBounds would jump
+// when the zoom changes by more than 4 levels. With reduced motion it jumps, like the list.
+window.zoomToZone = function (zoneId) {
+    const zonePolygon = zoneLayers.get(zoneId);
+    if (!map || !zonePolygon) return;
+
+    const options = { padding: [40, 40], maxZoom: 19 };
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        map.fitBounds(zonePolygon.getBounds(), options);
+    } else {
+        map.flyToBounds(zonePolygon.getBounds(), { ...options, duration: 0.8 });
+    }
 };
 
 // Changes the zones' labels and colours, e.g. "Hall A 452/500" in amber (Active Event page).

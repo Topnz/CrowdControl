@@ -173,10 +173,28 @@ else
     @if (IsEdit)
     {
         <section class="cc-card cc-zones-card" aria-label="Zones">
-            <div class="cc-card__header">
-                <h2 class="cc-card__title">Zones (@zones.Count)</h2>
+            @* Add zone sits next to the title, and the new zone's row is the table's first row, so a
+               long list never has to be scrolled to add a zone *@
+            <div class="cc-card__header cc-card__header--center">
+                <div class="cc-zones-card__heading">
+                    <h2 class="cc-card__title">Zones (@zones.Count)</h2>
+                    <span class="cc-zones-card__dot" aria-hidden="true">·</span>
+                    <span class="cc-hint">Zones must be drawn inside the event area. New zones show in the live overview straight away.</span>
+                </div>
+                <button type="button" class="cc-btn cc-btn--primary cc-btn--sm" disabled="@savingZone" @onclick="AddZoneAsync">
+                    <span class="material-symbols-rounded" aria-hidden="true">add</span> Add zone
+                </button>
             </div>
             <div class="cc-card__body">
+                @if (zoneError is not null)
+                {
+                    <div class="cc-alert cc-alert--danger cc-form-alert" role="alert">@zoneError</div>
+                }
+                @if (zoneNotice is not null)
+                {
+                    <div class="cc-alert cc-alert--success cc-form-alert" role="status">@zoneNotice</div>
+                }
+
                 <table class="cc-table">
                     <thead>
                         <tr>
@@ -187,21 +205,6 @@ else
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (ZoneDto zone in zones)
-                        {
-                            <tr>
-                                <td>@zone.Name</td>
-                                @* Zones have no capacity until ID-27 *@
-                                <td class="cc-muted">–</td>
-                                <td class="cc-muted">–</td>
-                                <td class="cc-zones-card__actions">
-                                    @* Not implemented yet: redrawing and editing a zone are ID-34, deleting ID-36 *@
-                                    <button type="button" class="cc-btn cc-btn--ghost cc-btn--sm">Redraw</button>
-                                    <button type="button" class="cc-btn cc-btn--ghost cc-btn--sm">Edit</button>
-                                    <button type="button" class="cc-btn cc-btn--ghost cc-btn--sm cc-text-danger">Delete</button>
-                                </td>
-                            </tr>
-                        }
                         <tr>
                             <td>
                                 <input class="cc-input @Invalid(zoneNameError)" placeholder="e.g. Sektion A" aria-label="New zone's name"
@@ -223,24 +226,24 @@ else
                                 </button>
                             </td>
                         </tr>
+                        @* Newly added zones are put first (AddZoneAsync), right under the new zone's row *@
+                        @foreach (ZoneDto zone in zones)
+                        {
+                            <tr>
+                                <td>@zone.Name</td>
+                                @* Zones have no capacity until ID-27 *@
+                                <td class="cc-muted">–</td>
+                                <td class="cc-muted">–</td>
+                                <td class="cc-zones-card__actions">
+                                    @* Not implemented yet: redrawing and editing a zone are ID-34, deleting ID-36 *@
+                                    <button type="button" class="cc-btn cc-btn--ghost cc-btn--sm">Redraw</button>
+                                    <button type="button" class="cc-btn cc-btn--ghost cc-btn--sm">Edit</button>
+                                    <button type="button" class="cc-btn cc-btn--ghost cc-btn--sm cc-text-danger">Delete</button>
+                                </td>
+                            </tr>
+                        }
                     </tbody>
                 </table>
-
-                @if (zoneError is not null)
-                {
-                    <div class="cc-alert cc-alert--danger cc-form-alert" role="alert">@zoneError</div>
-                }
-                @if (zoneNotice is not null)
-                {
-                    <div class="cc-alert cc-alert--success cc-form-alert" role="status">@zoneNotice</div>
-                }
-
-                <div class="cc-map-footer">
-                    <span class="cc-hint">Zones must be drawn inside the event area. New zones show in the live overview straight away.</span>
-                    <button type="button" class="cc-btn cc-btn--primary cc-btn--sm" disabled="@savingZone" @onclick="AddZoneAsync">
-                        <span class="material-symbols-rounded" aria-hidden="true">add</span> Add zone
-                    </button>
-                </div>
             </div>
         </section>
     }
@@ -697,8 +700,9 @@ else
             ZoneDto created = await EventsApi.CreateZoneAsync(eventId,
                 new CreateZoneRequestDto { Name = zoneName.Trim(), Area = drawnZone });
 
-            // The returned zone is the server's version, so the event is not fetched again
-            zones.Add(created);
+            // The returned zone is the server's version, so the event is not fetched again. It goes
+            // first in the list, right under the new zone's row, where the organizer is looking
+            zones.Insert(0, created);
             zoneNotice = $"Zone \"{created.Name}\" is saved.";
             zoneName = null;
             drawnZone = null;

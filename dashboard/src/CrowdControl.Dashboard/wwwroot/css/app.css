@@ -106,23 +106,28 @@ h1:focus {
     margin: var(--cc-space-3) 0 0;
 }
 
-/* Settings (Settings.razor): the "Change password" heading inside Profile, and Save settings below the cards */
-.cc-settings-subheading {
-    margin: var(--cc-space-4) 0 var(--cc-space-3);
-    font-size: var(--cc-font-size-sm);
-    font-weight: 600;
-}
-
-.cc-settings-footer {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: var(--cc-space-3);
-    margin-top: var(--cc-space-5);
+/* Settings (Settings.razor): Change password at the bottom right of Profile */
+.cc-settings-actions {
+    justify-content: flex-end;
+    margin-top: var(--cc-space-4);
 }
 
 /* Edit Event's Zones card under the form and the map (Balsamiq "Create / Edit Event") */
 .cc-zones-card { margin-top: var(--cc-space-4); }
+
+/* "Zones (3) · Zones must be drawn inside …" on one line; the hint wraps under it when narrow */
+.cc-zones-card__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--cc-space-2);
+    min-width: 0;
+}
+
+.cc-zones-card__dot {
+    color: var(--cc-text-subtle);
+    font-weight: 700;
+}
 
 .cc-zones-card__actions {
     white-space: nowrap;

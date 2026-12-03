@@ -199,6 +199,9 @@
 
 .cc-sidebar {
     position: sticky;
+    /* Sticky makes the sidebar its own stacking context, so the Sign Out dialog inside it can only
+       cover the page if the sidebar itself is above the page (cards, Leaflet's controls at 1000) */
+    z-index: 1050;
     top: var(--cc-sidebar-gap);
     flex: 0 0 var(--cc-sidebar-width);
     width: var(--cc-sidebar-width);
@@ -221,7 +224,7 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    padding: var(--cc-space-5) var(--cc-space-5) var(--cc-space-4);
+    padding: var(--cc-space-5) var(--cc-space-3) var(--cc-space-4);
 }
 
 .cc-sidebar__logo {
@@ -233,14 +236,8 @@
 /* The logo image (img/crowdcontrol-logo.svg) inside .cc-sidebar__logo; it links to Home */
 .cc-sidebar__logo-img {
     display: block;
-    width: 100%;
-    max-width: 13.5rem;                /* fits the sidebar's width minus its padding */
+    width: 100%;                       /* the sidebar's full width minus the brand's padding */
     height: auto;
-}
-
-.cc-sidebar__version {
-    font-size: var(--cc-font-size-xs);
-    color: var(--cc-text-subtle);
 }
 
 .cc-sidebar__section {
@@ -370,7 +367,8 @@
 }
 
 /* Active Events and Past Events: each list shows 10 events and scrolls on its own after that
-   (mouse wheel, touch, keyboard), without a visible scrollbar, like the sidebar itself */
+   (mouse wheel, touch, keyboard), without a visible scrollbar, like the sidebar itself. At the
+   list's top or bottom the scroll carries on to the sidebar and then the page (no overscroll-behavior) */
 .cc-nav__sublist {
     --cc-nav-sub-height: 2.125rem;     /* one event, see .cc-nav__link--sub */
     display: flex;
@@ -381,7 +379,6 @@
     padding: 0;
     list-style: none;
     overflow-y: auto;
-    overscroll-behavior: contain;
     scrollbar-width: none;
 }
 
@@ -402,12 +399,13 @@
     background: var(--cc-hover);
 }
 
-/* Blazor's NavLink adds "active" to the current link */
+/* Blazor's NavLink adds "active" to the current link. Every active link (Settings and the events)
+   looks the same: light grey with bold text */
 .cc-nav__link.active,
 .cc-nav__link[aria-current="page"] {
-    background: var(--cc-dark-gradient);
-    color: var(--cc-on-dark);
-    box-shadow: var(--cc-shadow-dark);
+    background: var(--cc-surface-muted);
+    color: var(--cc-text);
+    font-weight: 600;
 }
 
 /* Event entries under Active Events / Past Events */
@@ -418,13 +416,6 @@
     font-weight: 400;
     font-size: var(--cc-font-size-sm);
     color: var(--cc-text-muted);
-}
-
-.cc-nav__link--sub.active {
-    background: var(--cc-surface-muted);
-    color: var(--cc-text);
-    box-shadow: none;
-    font-weight: 600;
 }
 
 .cc-nav__icon {
@@ -838,6 +829,13 @@
 }
 .cc-setting:last-child { border-bottom: 0; }
 
+/* A settings row's right column when it holds a field and its error message */
+.cc-setting__value {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cc-space-1);
+}
+
 /* ------------------------------------------------------------------ */
 /* 8. Tables                                                          */
 /* ------------------------------------------------------------------ */
@@ -940,11 +938,11 @@
 
 .cc-zone + .cc-zone { margin-top: var(--cc-space-3); }
 
-/* The zone list next to the live map: 4 zones of a fixed height, then it scrolls (mouse wheel,
+/* The zone list next to the live map: 3 zones of a fixed height, then it scrolls (mouse wheel,
    touch, keyboard; no visible scrollbar, like the sidebar), so the map keeps its size */
 .cc-zone-list {
     --cc-zone-height: 8.25rem;
-    max-height: calc(4 * var(--cc-zone-height) + 3 * var(--cc-space-3) + 2 * var(--cc-space-4));
+    max-height: calc(3 * var(--cc-zone-height) + 2 * var(--cc-space-3) + 2 * var(--cc-space-4));
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
@@ -955,6 +953,29 @@
 .cc-zone-list .cc-zone {
     height: var(--cc-zone-height);
     justify-content: space-between;
+}
+
+/* positioned, so map.js can measure where a zone sits in the list when it scrolls to it */
+.cc-zone-list { position: relative; }
+
+/* The zone's name: a button that zooms the map to the zone, looking like plain bold text */
+.cc-zone__name {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.cc-zone__name:hover { text-decoration: underline; }
+.cc-zone__name:focus-visible { outline: none; box-shadow: var(--cc-focus-ring); border-radius: 2px; }
+
+/* A zone clicked on the map: a dark outline for two seconds (focusZoneInList in map.js) */
+.cc-zone--focused {
+    box-shadow: 0 0 0 2px var(--cc-dark);
+    transition: box-shadow 200ms ease;
 }
 
 /* A long zone name is cut with "…" instead of making its zone taller */
@@ -1033,6 +1054,9 @@
     gap: var(--cc-space-2);
     margin-top: var(--cc-space-3);
 }
+
+/* A card header whose title and button(s) are centred on one line, e.g. Zones (3) + Add zone */
+.cc-card__header--center { align-items: center; }
 
 /* A map card's toolbar: the drawing tools and the town search wrap onto two rows when narrow */
 .cc-card__header--toolbar {
@@ -1157,7 +1181,7 @@
     place-items: center;
     padding: var(--cc-space-4);
     background: rgba(20, 22, 26, 0.4);
-    backdrop-filter: blur(2px);
+    backdrop-filter: blur(6px);         /* the page behind the dialog is clearly blurred */
 }
 
 .cc-dialog {
