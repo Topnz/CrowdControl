@@ -100,7 +100,7 @@ else
                     <div class="@ZoneClass(zone)" id="@($"zone-{zone.Zone.ZoneId}")">
                         <div class="cc-zone__head">
                             <button type="button" class="cc-zone__name" title="Show on the map"
-                                    @onclick="() => MapService.ZoomToZoneAsync(zone.Zone.ZoneId)">@zone.Zone.Name</button>
+                                    @onclick="() => MapService.SelectZoneAsync(zone.Zone.ZoneId)">@zone.Zone.Name</button>
                             <span class="cc-zone__state">@StateText(zone)</span>
                         </div>
                         <span class="cc-zone__count">@CountText(zone)</span>

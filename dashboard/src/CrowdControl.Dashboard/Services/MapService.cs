@@ -75,11 +75,11 @@ public class MapService : IAsyncDisposable
     }
 
     /// <summary>Zooms the map to one of the shown zones (zoomToZone in map.js).</summary>
-    public async Task ZoomToZoneAsync(Guid zoneId)
+    public async Task SelectZoneAsync(Guid zoneId)
     {
         if (_mapInitialized)
         {
-            await _js.InvokeVoidAsync("zoomToZone", zoneId);
+            await _js.InvokeVoidAsync("selectZone", zoneId.ToString());
         }
     }
 

@@ -177,6 +177,11 @@ window.zoomToZone = function (zoneId) {
     }
 };
 
+window.selectZone = function (zoneId) {
+    window.toggleHeatmapZone(zoneId);
+    window.zoomToZone(zoneId);
+}
+
 // Changes the zones' labels and colours, e.g. "Hall A 452/500" in amber (Active Event page).
 // labels is a list of { zoneId, text, level } with level "none", "ok", "warning" or "over";
 // zones not in the list keep their label.
@@ -660,6 +665,7 @@ window.startPolygonDrawing = function () {
         mapDotNetReference
     );
 };
+
 
 window.changePolygonDrawing = function (polygonPoints) {
     window.polygonDrawing.changePolygonDrawing(
