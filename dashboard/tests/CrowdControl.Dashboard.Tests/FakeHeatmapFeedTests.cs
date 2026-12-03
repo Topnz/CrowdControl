@@ -64,6 +64,52 @@ public class FakeHeatmapFeedTests
         Assert.Equal(demo.Area.Min(point => point.Longitude), snapshot.MinLon);
     }
 
+    // ID-26: a zone created with the fake gets a count in the next snapshot, like with the Api
+    [Fact]
+    public async Task NextSnapshotAsync_ZoneCreatedWithTheFake_CountsThePeopleInsideIt()
+    {
+        FakeEventsApi events = new FakeEventsApi();
+        FakeHeatmapFeed feed = new FakeHeatmapFeed(TimeSpan.FromSeconds(3), new Random(3), events);
+        EventDto demo = await events.GetEventAsync(FakeEventsApi.DemoEventId);
+        await events.CreateZoneAsync(FakeEventsApi.DemoEventId,
+            new CreateZoneRequestDto { Name = "Whole site", Area = demo.Area });
+
+        HeatmapSnapshotDto? snapshot = await feed.NextSnapshotAsync();
+
+        Assert.NotNull(snapshot);
+        HeatmapSnapshotContractTests.AssertMatchesContract(snapshot);
+        ZoneCountDto wholeSite = snapshot.Zones.Single(zone => zone.Name == "Whole site");
+        Assert.Equal(snapshot.Cells.Sum(cell => cell.Count), wholeSite.Count);
+        Assert.Null(wholeSite.Capacity);
+        Assert.Equal(demo.Zones.Count + 1, snapshot.Zones.Count);
+    }
+
+    [Fact]
+    public async Task NextSnapshotAsync_StageZoneDeleted_IsLeftOut()
+    {
+        FakeEventsApi events = new FakeEventsApi();
+        FakeHeatmapFeed feed = new FakeHeatmapFeed(TimeSpan.FromSeconds(3), new Random(3), events);
+        EventDto demo = await events.GetEventAsync(FakeEventsApi.DemoEventId);
+        ZoneDto deleted = demo.Zones[0];
+        await events.DeleteZoneAsync(FakeEventsApi.DemoEventId, deleted.ZoneId);
+
+        HeatmapSnapshotDto? snapshot = await feed.NextSnapshotAsync();
+
+        Assert.NotNull(snapshot);
+        Assert.DoesNotContain(snapshot.Zones, zone => zone.Name == deleted.Name);
+        Assert.Equal(demo.Zones.Count - 1, snapshot.Zones.Count);
+    }
+
+    [Fact]
+    public async Task NextSnapshotAsync_DemoEventDeleted_GivesNoSnapshot()
+    {
+        FakeEventsApi events = new FakeEventsApi();
+        FakeHeatmapFeed feed = new FakeHeatmapFeed(TimeSpan.FromSeconds(3), new Random(3), events);
+        await events.DeleteEventAsync(FakeEventsApi.DemoEventId);
+
+        Assert.Null(await feed.NextSnapshotAsync());
+    }
+
     [Fact]
     public async Task SendsSnapshotsUntilDisposed()
     {

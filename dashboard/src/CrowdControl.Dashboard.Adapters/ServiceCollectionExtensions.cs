@@ -7,12 +7,15 @@ public static class ServiceCollectionExtensions
 {
     /// <summary>
     /// Registers the heatmap feed. <paramref name="useFake"/> is asked when the feed is first
-    /// resolved: true gives random data without the Api, false the real feed via SignalR.
+    /// resolved: true gives random data without the Api, false the real feed via SignalR. The fake
+    /// follows the fake events' demo event, so it needs <see cref="AddEventsApi"/> (ID-26).
     /// </summary>
     public static IServiceCollection AddHeatmapFeed(this IServiceCollection services, ApiAddress api, Func<IServiceProvider, bool> useFake)
     {
         services.AddSingleton(api);
-        services.AddScoped<IHeatmapFeed>(serviceProvider => useFake(serviceProvider) ? new FakeHeatmapFeed() : new SignalRHeatmapFeed(api));
+        services.AddScoped<IHeatmapFeed>(serviceProvider => useFake(serviceProvider)
+            ? new FakeHeatmapFeed(serviceProvider.GetRequiredService<IEventsApi>())
+            : new SignalRHeatmapFeed(api));
         return services;
     }
 

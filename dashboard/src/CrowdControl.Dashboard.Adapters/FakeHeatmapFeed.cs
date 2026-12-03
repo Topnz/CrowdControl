@@ -10,6 +10,12 @@ namespace CrowdControl.Dashboard.Adapters;
 /// and the rest walk around between the stages. The cells inside a zone add up to the zone's
 /// count, so the map and the zone list agree. The zones cover the cases the UI must handle:
 /// no capacity, close to 90 % of capacity, and over capacity.
+/// <para>
+/// Given the fake events, it follows the demo event as it is now, like the Api (ID-26): the
+/// snapshot has the event's name and its zones, so a zone created with the fake gets a count in
+/// the next snapshot (the people whose cell lies inside it), a deleted stage is left out, and
+/// nothing is sent once the demo event is deleted.
+/// </para>
 /// </summary>
 public class FakeHeatmapFeed : IHeatmapFeed
 {
@@ -24,6 +30,7 @@ public class FakeHeatmapFeed : IHeatmapFeed
 
     private readonly TimeSpan _interval;
     private readonly Random _random;
+    private readonly IEventsApi? _events;
     private CancellationTokenSource? _cancellationSource;
     private Task? _loop;
 
@@ -33,11 +40,17 @@ public class FakeHeatmapFeed : IHeatmapFeed
     {
     }
 
+    /// <param name="events">The fake events, whose demo event the snapshots follow.</param>
+    public FakeHeatmapFeed(IEventsApi events) : this(TimeSpan.FromSeconds(3), new Random(), events)
+    {
+    }
+
     // Tests pass a short interval and a seeded Random
-    public FakeHeatmapFeed(TimeSpan interval, Random random)
+    public FakeHeatmapFeed(TimeSpan interval, Random random, IEventsApi? events = null)
     {
         _interval = interval;
         _random = random;
+        _events = events;
     }
 
     public Task StartAsync(CancellationToken cancellationToken = default)
@@ -57,7 +70,11 @@ public class FakeHeatmapFeed : IHeatmapFeed
                 Func<HeatmapSnapshotDto, Task>? handler = SnapshotReceived;
                 if (handler != null)
                 {
-                    await handler(NextSnapshot());
+                    HeatmapSnapshotDto? snapshot = await NextSnapshotAsync(cancellationToken);
+                    if (snapshot != null)
+                    {
+                        await handler(snapshot);
+                    }
                 }
             }
             while (await timer.WaitForNextTickAsync(cancellationToken));
@@ -68,11 +85,36 @@ public class FakeHeatmapFeed : IHeatmapFeed
         }
     }
 
-    public HeatmapSnapshotDto NextSnapshot()
+    /// <summary>
+    /// The next snapshot of the demo event as the fake events have it now, or null when it has
+    /// been deleted. Without the fake events, the demo event as it starts.
+    /// </summary>
+    public async Task<HeatmapSnapshotDto?> NextSnapshotAsync(CancellationToken cancellationToken = default)
+    {
+        if (_events == null)
+        {
+            return NextSnapshot();
+        }
+
+        try
+        {
+            return NextSnapshot(await _events.GetEventAsync(FakeEventsApi.DemoEventId, cancellationToken));
+        }
+        catch (EventNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The next snapshot. With <paramref name="demoEvent"/>, its name and zones are used; without
+    /// it, the five stages of <see cref="FakeSmukfest"/>.
+    /// </summary>
+    public HeatmapSnapshotDto NextSnapshot(EventDto? demoEvent = null)
     {
         HeatmapSnapshotDto snapshot = new HeatmapSnapshotDto
         {
-            EventName = FakeSmukfest.Name,
+            EventName = demoEvent?.Name ?? FakeSmukfest.Name,
             Timestamp = DateTime.UtcNow,
             MinLat = MinLat,
             MinLon = MinLon,
@@ -82,13 +124,15 @@ public class FakeHeatmapFeed : IHeatmapFeed
 
         int[,] counts = new int[Columns, Rows];
 
+        // The crowd stays at the stages, also when a stage's zone has been deleted
+        Dictionary<string, ZoneCountDto> stageCounts = new Dictionary<string, ZoneCountDto>(StringComparer.OrdinalIgnoreCase);
         foreach (FakeSmukfest.Stage stage in FakeSmukfest.Stages)
         {
             int count = _random.Next(stage.MinCount, stage.MaxCount + 1);
             List<(int Column, int Row)> cells = CellsWhere((latitude, longitude) => StageAt(latitude, longitude) == stage);
             // Most people stand in front of the stage (its southern edge), fewer at the back
             Spread(counts, cells, count, cell => 1.0 - 0.6 * RowFraction(cell.Row, cells));
-            snapshot.Zones.Add(new ZoneCountDto { Name = stage.Name, Capacity = stage.Capacity, Count = count });
+            stageCounts[stage.Name] = new ZoneCountDto { Name = stage.Name, Capacity = stage.Capacity, Count = count };
         }
 
         // The rest walk between the stages: in about a third of the cells outside every zone
@@ -109,7 +153,49 @@ public class FakeHeatmapFeed : IHeatmapFeed
             }
         }
 
+        if (demoEvent == null)
+        {
+            snapshot.Zones.AddRange(stageCounts.Values);
+            return snapshot;
+        }
+
+        // The event's zones as they are now: a stage keeps its count and capacity, any other zone
+        // counts the people in the cells whose centre lies inside it (no capacity until ID-27)
+        foreach (ZoneDto zone in demoEvent.Zones)
+        {
+            snapshot.Zones.Add(stageCounts.TryGetValue(zone.Name, out ZoneCountDto? stageCount)
+                ? stageCount
+                : new ZoneCountDto { Name = zone.Name, Capacity = null, Count = CountInside(snapshot, zone.Area) });
+        }
+
         return snapshot;
+    }
+
+    // The people in the snapshot's cells whose centre lies inside the area
+    private static int CountInside(HeatmapSnapshotDto snapshot, List<GeoPointDto> area)
+    {
+        return snapshot.Cells
+            .Where(cell => Contains(area,
+                snapshot.MinLat + (cell.Y + 0.5) * snapshot.CellSizeLat,
+                snapshot.MinLon + (cell.X + 0.5) * snapshot.CellSizeLon))
+            .Sum(cell => cell.Count);
+    }
+
+    // Ray casting, only for the fake: the real rule is Boundary.Contains in processing-server
+    private static bool Contains(List<GeoPointDto> area, double latitude, double longitude)
+    {
+        bool inside = false;
+        for (int i = 0, j = area.Count - 1; i < area.Count; j = i++)
+        {
+            GeoPointDto a = area[i];
+            GeoPointDto b = area[j];
+            if ((a.Latitude > latitude) != (b.Latitude > latitude) &&
+                longitude < (b.Longitude - a.Longitude) * (latitude - a.Latitude) / (b.Latitude - a.Latitude) + a.Longitude)
+            {
+                inside = !inside;
+            }
+        }
+        return inside;
     }
 
     // The cells whose centre satisfies the condition
