@@ -34,6 +34,8 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 >
 > **Dashboard UI:** the Balsamiq mockup of the finished dashboard is the target design for every dashboard page (§1.5, `docs/architecture/design/balsamiq/`). The visual style (clean, minimal, like `material-dashboard.png`) is in §1.6, with a ready but unused stylesheet `wwwroot/css/theme.css`. Check both before building or changing a page.
 >
+> **Participant simulator (mode 4 of the test modes, PR #60, 2026-12-03).** `tools/participant-simulator/` is a dev tool, not tied to a story: simulated phones send through ingestion's `POST /positions` like the mobile app, so the whole pipeline (rate limit, area/time check, RabbitMQ, processing-server, history) is tested without real phones, also from a teammate's PC against the host in `LAN` (§4.1). Tried against docker in `lokal` and over the LAN IP on one PC; not yet from a second PC or through VS Code's compound. Left: merge PR #60. Then Part B (modes 1–3 in the dashboard: `?feed=real|sim|fake` remembered across navigation, which also fixes that `?feed=fake` is lost after the first click) after talking to the teammate working in `dashboard/`, and Part C (docs). The plan is in the session's plan file; ask the user for it if needed.
+>
 > **To-dos, can be done whenever:**
 > - **HeatmapSnapshot v2:** agree on what the snapshot sent to the dashboard over SignalR should contain, and use the fields Java already sends. Seven decisions, with the background, are in §9 ("HeatmapSnapshot v2").
 > - Dashboard (9.1): `map.fitBounds` on the first snapshot, so the map zooms to the data.
@@ -349,18 +351,26 @@ CrowdControl/
 │       ├── CrowdControl.Application.Tests/
 │       └── CrowdControl.Api.IntegrationTests/
 │
-└── dashboard/                       # C#, .NET solution (opened in Rider), standalone static site
-    ├── CrowdControl.Dashboard.sln
-    ├── .run/                        # Rider: Dashboard – offline/lokal/LAN
-    ├── src/
-    │   ├── CrowdControl.Dashboard.Core/     # no packages: Contracts/ (DTOs per contracts/),
-    │   │                                    # Ports/ (IHeatmapFeed)
-    │   ├── CrowdControl.Dashboard.Adapters/ # SignalRHeatmapFeed, FakeHeatmapFeed, ApiAddress,
-    │   │                                    # AddHeatmapFeed()
-    │   └── CrowdControl.Dashboard/          # Blazor WASM: Pages, Layout, Services/MapService,
-    │                                        # wwwroot (map.js, lib/material-dashboard, css/theme.css); Program.cs = composition root
-    └── tests/
-        └── CrowdControl.Dashboard.Tests/    # contract tests + FakeHeatmapFeedTests
+├── dashboard/                       # C#, .NET solution (opened in Rider), standalone static site
+│   ├── CrowdControl.Dashboard.sln
+│   ├── .run/                        # Rider: Dashboard – offline/lokal/LAN
+│   ├── src/
+│   │   ├── CrowdControl.Dashboard.Core/     # no packages: Contracts/ (DTOs per contracts/),
+│   │   │                                    # Ports/ (IHeatmapFeed)
+│   │   ├── CrowdControl.Dashboard.Adapters/ # SignalRHeatmapFeed, FakeHeatmapFeed, ApiAddress,
+│   │   │                                    # AddHeatmapFeed()
+│   │   └── CrowdControl.Dashboard/          # Blazor WASM: Pages, Layout, Services/MapService,
+│   │                                        # wwwroot (map.js, lib/material-dashboard, css/theme.css); Program.cs = composition root
+│   └── tests/
+│       └── CrowdControl.Dashboard.Tests/    # contract tests + FakeHeatmapFeedTests
+│
+└── tools/
+    └── participant-simulator/           # dev tool: simulated phones through the whole pipeline (§4.1)
+        ├── CrowdControl.Simulator.sln   # own solution, no references to the others
+        ├── src/CrowdControl.Simulator/  # console app, no packages: Contracts/ (DTOs after contracts/),
+        │                                # Simulation/ (Festival, Participant, InvalidPositions, FestivalRun, …)
+        └── tests/CrowdControl.Simulator.Tests/   # contract tests (JSON schemas + ingestion-api.yaml fields),
+                                                  # movement, invalid kinds, send schedule, options
 ```
 
 The dashboard follows the dependency rule `Core ← Adapters ← Dashboard`, enforced by project references. It has no domain layer: business rules stay in processing-server. There are no project references between `dashboard/` and `processing-server/`; the DTOs exist on both sides, and `contracts/` keeps them in sync (contract tests on both sides).
@@ -395,7 +405,8 @@ Alle har de samme konfigurationer ved den grønne startknap. De ligger i git og 
 - **Dashboard** (`Dashboard – …`, port 5111) is a standalone static site and the only way to open the dashboard; the Api serves REST + SignalR only. It calls the Api via `ApiBaseUrl` in `wwwroot/appsettings.json` (`http://{host}:5262`, `{host}` = the host name the dashboard was opened on). The Api allows the dashboard's origin via CORS (`Dashboard:Origins`; all origins in Development/Offline).
 - **Fake data:** the dashboard uses `FakeHeatmapFeed` when it is opened with `?feed=fake` (http://localhost:5111/?feed=fake), and the real Api otherwise. `Dashboard – offline` opens that address (`launchUrl`), so it runs without the Api and docker. The launch profile's environment cannot make this choice: .NET 10 fixes a standalone WebAssembly app's environment at build time (`WasmApplicationEnvironmentName`, written into `dotnet.js`), so `ASPNETCORE_ENVIRONMENT` never reaches the browser and `IsEnvironment(...)` in the dashboard's `Program.cs` is always `Development` during development.
 - **Storage in the Api:** `Persistence:Mode` in the Api's `appsettings.json` chooses the repositories. `Database` (the default since 2026-12-01, in all three modes) uses the EF Core repositories (`EfEventRepository`, `EfHistoryRepository`) against main-db (§9.4), so docker's main-db must be running. `InMemory` keeps events and history in memory, so they are lost when the Api restarts. A hosted PostgreSQL such as **Neon** is used when `ConnectionStrings:MainDb` is set in user secrets (the Api has a `UserSecretsId`; loaded in Development and Offline) or as the environment variable `ConnectionStrings__MainDb`; never in `appsettings.json`. `MainDbConnectionString.Normalize` accepts both Npgsql's format and Neon's `postgresql://` URL, and the Api logs `main-db: host:port/database` at startup. Use Neon's direct connection (recommended for migrations), not the pooler. Steps in `README.md` ("Hosted main-db (Neon)"). Added for ID-39 (2026-12-01); the team's Neon project exists since 2026-12-01. The environment variable only wins in `Development`: in `Offline`, `Program.cs` adds user secrets after the environment variables, so a Neon user secret cannot be overridden there, and `Api – offline` writes to Neon (a test event was created there by mistake on 2026-12-02 and deleted). To test against docker's main-db with a Neon secret set, start the Api in `lokal` with `ConnectionStrings__MainDb` set and check the logged host. `MainDbContext` and `Database.Migrate()` are registered in both modes, so the tables are created in main-db either way. Manual requests for the event endpoints are in `processing-server/src/CrowdControl.Api/Events.http`.
-- Links are printed at startup by `bootstrap/…/startup/` (Java) and `Api/StartupLinks.cs` (C#: the Api's address and the dashboard's, each also per LAN IP, plus the fake-data link). The dashboard's dev server (`WebAssembly.DevServer`) cannot be extended and only prints `Now listening on`, which is why the Api prints the dashboard's links. New applications must print their link too.
+- **Participant simulator (`tools/participant-simulator/`, added 2026-12-03):** a dev tool for testing the whole pipeline without real phones. `dotnet run --project tools/participant-simulator/src/CrowdControl.Simulator` (options after `--`, `--help` lists them) needs ingestion and the Api in `lokal` or `LAN` and docker. It waits up to 3 minutes for both, creates "Simuleret festival <time>" (the dashboard's made-up Smukfest area with its five stages as zones), waits up to 30 s until ingestion knows it (ID-23), lets `--participants` phones (default 200) send at the event's interval, and stops at the end time (ID-21) or on Ctrl+C, then deletes the festival (ID-35) unless `--keep` or `--event <id>` (an existing event) is given. `--bad-share` (default 0.05 per valid send) adds invalid positions that each hit one check: outside the area (422), the same position again at once (429, ID-28), 80 m accuracy (202, dropped in C#, ID-40), a timestamp before the start (422, ID-41). The status line counts expected answers per kind; exit code 3 means a check answered differently, 1 that a server was not reachable. In VS Code: `Simulator – festival` and the compound `Alt – simuleret festival` (everything in `lokal` plus the simulator). **From a teammate's PC:** the host runs ingestion and the Api in `LAN` (both listen on all interfaces), and the Api prints `Simulator (LAN):` with `--api`/`--ingestion` for each LAN IP; the other PC needs only the .NET 10 SDK. Same network only (the Cloudflare tunnel covers ingestion but not the Api). In the dashboard only heatmap cells show (zones say "No data yet" until HeatmapSnapshot v2); zone counts and history are in main-db (README has the query). Times from ingestion have up to nine decimals, so the simulator reads them with `IngestionTime.Parse`.
+- Links are printed at startup by `bootstrap/…/startup/` (Java) and `Api/StartupLinks.cs` (C#: the Api's address and the dashboard's, each also per LAN IP, plus the fake-data link and the simulator command). The dashboard's dev server (`WebAssembly.DevServer`) cannot be extended and only prints `Now listening on`, which is why the Api prints the dashboard's links. New applications must print their link too.
 
 ---
 
@@ -685,7 +696,7 @@ Note: `dist/` must **not** be ignored, so a vendored library that keeps its file
 
 Git-repoet skal ligge i `CrowdControl/` (roden), ikke inde i `ingestion-server/`. Den `.gitignore`, Initializr lavede i `ingestion-server/`, må gerne blive liggende.
 
-CI uses path filters: `processing-server/**` only builds the Api solution, `dashboard/**` only the dashboard solution, and `ingestion-server/**` only the Java part. `contracts/**` builds all three.
+CI uses path filters: `processing-server/**` only builds the Api solution, `dashboard/**` only the dashboard solution, `ingestion-server/**` only the Java part, and `tools/participant-simulator/**` only the simulator (`simulator.yml`). `contracts/**` builds all four.
 
 ---
 
@@ -981,7 +992,7 @@ Branch `feat/id-36-delete-zone`. The dashboard part waits, as for ID-35 (next-se
 
 ## 10. Regler for Claude Code i dette repo
 
-- **Stay within the sprint (Scrum / Unified Process).** Before starting a feature, refactor or contract change, Claude must check, and ask if it is not clear, which user story in the current sprint the work belongs to (story IDs such as ID-17 are in `docs/architecture/analyse/krav/user-stories.md`; the sprint itself is in Jira project `ID`, which Claude cannot see, so ask). If the work does not fit a story in the sprint, say so before writing code, and suggest putting it on the backlog or agreeing on it with the team instead. This also applies to to-dos in this file and to "while we're at it" changes: they are done only when they belong to the sprint or the user explicitly says to do them anyway. When it fits, name the story in the commit or PR.
+- **Stay within the sprint (Scrum / Unified Process).** Before starting a feature, refactor or contract change, Claude must check, and ask if it is not clear, which user story in the current sprint the work belongs to (story IDs such as ID-17 are in `docs/architecture/analyse/krav/user-stories.md`; the sprint itself is in Jira project `ID`, which Claude cannot see, so ask). If the work does not fit a story in the sprint, say so before writing code, and suggest putting it on the backlog or agreeing on it with the team instead. This also applies to to-dos in this file and to "while we're at it" changes: they are done only when they belong to the sprint or the user explicitly says to do them anyway. When it fits, name the story in the commit or PR. **Exception: dev tools for testing the system** (such as `tools/participant-simulator/`) are not tied to a story (decided 2026-12-03); say in the PR that it is a dev tool.
 
 - Tilføj **aldrig** Spring-, JDBC-, RabbitMQ- eller andre framework-afhængigheder til `domain` eller `application` (Java) / `Domain` eller `Application` (C#).
 - Nye integrationer bliver en ny port i `application` og en adapter i sit eget modul – ikke kode direkte i en service.

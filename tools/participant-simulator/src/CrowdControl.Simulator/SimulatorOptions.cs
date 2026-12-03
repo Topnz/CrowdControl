@@ -1,0 +1,238 @@
+using System.Globalization;
+
+namespace CrowdControl.Simulator;
+
+/// <summary>
+/// The simulator's settings, from the command line. Every option has a default, so
+/// <c>dotnet run</c> without options simulates 200 participants at a new festival on this machine.
+/// </summary>
+public record SimulatorOptions
+{
+    public Uri Api { get; init; } = new Uri("http://localhost:5262");
+    public Uri Ingestion { get; init; } = new Uri("http://localhost:8080");
+    public int Participants { get; init; } = 200;
+    // How long the festival the simulator creates lasts; the simulator stops at its end (ID-21)
+    public TimeSpan Duration { get; init; } = TimeSpan.FromHours(2);
+    // The festival's send interval. With --event the event's own interval is used.
+    public int SendIntervalSeconds { get; init; } = 10;
+    // The chance that a valid send is followed by a deliberately invalid position, so ingestion's
+    // and the Api's checks are hit (outside the area, repeated at once, inaccurate, before the start)
+    public double BadShare { get; init; } = 0.05;
+    // An existing event to send to instead of creating a festival; it is never deleted
+    public Guid? EventId { get; init; }
+    // Keep the created festival when the simulator stops
+    public bool Keep { get; init; }
+
+    public const int MaxParticipants = 10_000;
+
+    public const string Usage = """
+        CrowdControl participant simulator: simulated phones that send positions through
+        ingestion-server (POST /positions) like the mobile app, so the whole pipeline is tested.
+        By default it creates a festival with stages as zones, and deletes it again when it stops.
+
+        Usage: dotnet run --project tools/participant-simulator/src/CrowdControl.Simulator -- [options]
+
+        Options:
+          --api <url>              processing-server (default http://localhost:5262)
+          --ingestion <url>        ingestion-server (default http://localhost:8080)
+                                   From another PC: the addresses the host's Api prints in LAN mode.
+          --participants <n>       simulated phones, 1-10000 (default 200)
+          --duration <time>        the festival's length, e.g. 30m or 2h (default 2h)
+          --send-interval <time>   the festival's send interval, e.g. 10s or 1m (default 10s)
+          --bad-share <share>      invalid positions per valid one, 0-1 or a percentage (default 0.05):
+                                   outside the area, repeated at once, 80 m accuracy, before the start
+          --event <id>             send to an existing event instead; it is not deleted
+          --keep                   keep the created festival when the simulator stops
+          --help                   show this text
+        """;
+
+    /// <summary>
+    /// Reads the command line. Accepts "--name value" and "--name=value".
+    /// </summary>
+    public static ParseResult Parse(IReadOnlyList<string> args)
+    {
+        SimulatorOptions options = new SimulatorOptions();
+        HashSet<string> given = [];
+
+        for (int i = 0; i < args.Count; i++)
+        {
+            string arg = args[i];
+            if (arg is "--help" or "-h" or "-?")
+            {
+                return ParseResult.Help();
+            }
+            if (!arg.StartsWith("--", StringComparison.Ordinal))
+            {
+                return ParseResult.Fail($"Unexpected argument \"{arg}\".");
+            }
+
+            string name = arg;
+            string? value = null;
+            int equals = arg.IndexOf('=');
+            if (equals > 0)
+            {
+                name = arg[..equals];
+                value = arg[(equals + 1)..];
+            }
+            if (!given.Add(name))
+            {
+                return ParseResult.Fail($"{name} is given twice.");
+            }
+
+            if (name == "--keep")
+            {
+                if (value is not null)
+                {
+                    return ParseResult.Fail("--keep takes no value.");
+                }
+                options = options with { Keep = true };
+                continue;
+            }
+
+            if (value is null)
+            {
+                if (i + 1 >= args.Count || args[i + 1].StartsWith("--", StringComparison.Ordinal))
+                {
+                    return ParseResult.Fail($"{name} needs a value.");
+                }
+                value = args[++i];
+            }
+
+            string? error;
+            (options, error) = name switch
+            {
+                "--api" => ParseUrl(value, name, options, (current, url) => current with { Api = url }),
+                "--ingestion" => ParseUrl(value, name, options, (current, url) => current with { Ingestion = url }),
+                "--participants" => ParseParticipants(value, options),
+                "--duration" => ParseDuration(value, options),
+                "--send-interval" => ParseSendInterval(value, options),
+                "--bad-share" => ParseBadShare(value, options),
+                "--event" => Guid.TryParse(value, out Guid eventId)
+                    ? (options with { EventId = eventId }, null)
+                    : (options, $"--event must be an event ID (a UUID), not \"{value}\"."),
+                _ => (options, $"Unknown option {name}."),
+            };
+            if (error is not null)
+            {
+                return ParseResult.Fail(error);
+            }
+        }
+
+        // An existing event has its own length and interval, and the simulator never deletes it
+        if (options.EventId is not null)
+        {
+            string[] onlyForFestival = ["--duration", "--send-interval", "--keep"];
+            string? conflict = onlyForFestival.FirstOrDefault(given.Contains);
+            if (conflict is not null)
+            {
+                return ParseResult.Fail($"{conflict} only applies to a festival the simulator creates, not with --event.");
+            }
+        }
+
+        return ParseResult.Ok(options);
+    }
+
+    private static (SimulatorOptions, string?) ParseUrl(string value, string name, SimulatorOptions options,
+        Func<SimulatorOptions, Uri, SimulatorOptions> apply)
+    {
+        if (Uri.TryCreate(value, UriKind.Absolute, out Uri? url) && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps))
+        {
+            return (apply(options, url), null);
+        }
+        return (options, $"{name} must be an http:// or https:// address, not \"{value}\".");
+    }
+
+    private static (SimulatorOptions, string?) ParseParticipants(string value, SimulatorOptions options)
+    {
+        if (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int participants)
+            && participants >= 1 && participants <= MaxParticipants)
+        {
+            return (options with { Participants = participants }, null);
+        }
+        return (options, $"--participants must be a whole number from 1 to {MaxParticipants}, not \"{value}\".");
+    }
+
+    private static (SimulatorOptions, string?) ParseDuration(string value, SimulatorOptions options)
+    {
+        TimeSpan? duration = ParseTime(value);
+        if (duration is null || duration < TimeSpan.FromMinutes(1))
+        {
+            return (options, $"--duration must be at least 1 minute, e.g. 30m or 2h, not \"{value}\".");
+        }
+        return (options with { Duration = duration.Value }, null);
+    }
+
+    private static (SimulatorOptions, string?) ParseSendInterval(string value, SimulatorOptions options)
+    {
+        TimeSpan? interval = ParseTime(value);
+        // Whole seconds of at least 1, like sendIntervalSeconds in the contract
+        if (interval is null || interval < TimeSpan.FromSeconds(1) || interval.Value.Ticks % TimeSpan.TicksPerSecond != 0)
+        {
+            return (options, $"--send-interval must be whole seconds of at least 1, e.g. 10s or 1m, not \"{value}\".");
+        }
+        return (options with { SendIntervalSeconds = (int)interval.Value.TotalSeconds }, null);
+    }
+
+    private static (SimulatorOptions, string?) ParseBadShare(string value, SimulatorOptions options)
+    {
+        // Danish machines write 0,05; a percentage such as 5% is accepted too
+        string text = value.Trim().Replace(',', '.');
+        bool percent = text.EndsWith('%');
+        if (percent)
+        {
+            text = text[..^1];
+        }
+        if (double.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double share))
+        {
+            if (percent)
+            {
+                share /= 100;
+            }
+            if (share >= 0 && share <= 1)
+            {
+                return (options with { BadShare = share }, null);
+            }
+        }
+        return (options, $"--bad-share must be from 0 to 1 (e.g. 0.05) or a percentage (e.g. 5%), not \"{value}\".");
+    }
+
+    /// <summary>
+    /// A time as a number with s, m or h, e.g. 90s, 30m or 2h. A bare number means seconds.
+    /// </summary>
+    public static TimeSpan? ParseTime(string value)
+    {
+        string text = value.Trim().ToLowerInvariant();
+        Func<double, TimeSpan> unit = TimeSpan.FromSeconds;
+        if (text.EndsWith('h'))
+        {
+            unit = TimeSpan.FromHours;
+            text = text[..^1];
+        }
+        else if (text.EndsWith('m'))
+        {
+            unit = TimeSpan.FromMinutes;
+            text = text[..^1];
+        }
+        else if (text.EndsWith('s'))
+        {
+            text = text[..^1];
+        }
+
+        if (double.TryParse(text.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double amount)
+            && amount > 0 && amount <= 24 * 365)
+        {
+            return unit(amount);
+        }
+        return null;
+    }
+}
+
+/// <summary>
+/// What <see cref="SimulatorOptions.Parse"/> found: the options, a request for help, or an error.
+/// </summary>
+public record ParseResult(SimulatorOptions? Options, bool ShowHelp, string? Error)
+{
+    public static ParseResult Ok(SimulatorOptions options) => new ParseResult(options, false, null);
+    public static ParseResult Help() => new ParseResult(null, true, null);
+    public static ParseResult Fail(string error) => new ParseResult(null, false, error);
+}
