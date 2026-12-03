@@ -73,6 +73,10 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
 //
 // builder.Services.AddSingleton(new GridAggregator(demoEvent));
 builder.Services.AddSingleton(new GridAggregator("Positioner fra køen"));
+// The live overview per event (ID-26). HeatmapBroadcaster still sends the global aggregator's
+// snapshot until it is switched to the monitor.
+builder.Services.AddSingleton<LiveEventMonitor>();
+builder.Services.AddSingleton<ILiveEventMonitor>(sp => sp.GetRequiredService<LiveEventMonitor>());
 builder.Services.AddSingleton<LatestHeatmap>();
 builder.Services.AddHostedService<HeatmapBroadcaster>();
 builder.Services.AddSingleton<ParticipantCounter>();

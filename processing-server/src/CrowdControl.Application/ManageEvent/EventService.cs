@@ -1,10 +1,13 @@
-﻿using CrowdControl.Domain;
+using CrowdControl.Application.MonitorEvent;
+using CrowdControl.Domain;
 
 namespace CrowdControl.Application.ManageEvent;
 
 // Rule: ID is only valid after the event is saved.
-// Every change is published to ingestion-server after it is saved (ID-23).
-public class EventService(IEventRepository eventRepository, IEventChangePublisher eventChangePublisher)
+// Every change is published to ingestion-server after it is saved (ID-23), and given to the live
+// overview, so a new zone is counted at once (ID-26).
+public class EventService(IEventRepository eventRepository, IEventChangePublisher eventChangePublisher,
+    ILiveEventMonitor liveMonitor)
 {
     public async Task<Event> CreateAsync(string name, DateTime startTime, DateTime endTime, int sendInterval, IEnumerable<GeoPoint> geoPoints, CancellationToken ct)
     {
@@ -22,6 +25,7 @@ public class EventService(IEventRepository eventRepository, IEventChangePublishe
         Event newEvent = new Event(name, startTime, endTime, sendInterval, boundary);
         await eventRepository.SaveAsync(newEvent, ct);
         await eventChangePublisher.PublishCreatedAsync(newEvent, ct);
+        liveMonitor.EventChanged(newEvent);
 
         return newEvent;
     }
@@ -46,6 +50,7 @@ public class EventService(IEventRepository eventRepository, IEventChangePublishe
         existingEvent.Update(name, startTime, endTime, sendInterval, boundary);
         await eventRepository.UpdateAsync(existingEvent, ct);
         await eventChangePublisher.PublishUpdatedAsync(existingEvent, ct);
+        liveMonitor.EventChanged(existingEvent);
 
         return existingEvent;
     }
@@ -77,6 +82,7 @@ public class EventService(IEventRepository eventRepository, IEventChangePublishe
 
         // A new zone is sent as EventUpdated with the whole zone list (contract)
         await eventChangePublisher.PublishUpdatedAsync(existingEvent, ct);
+        liveMonitor.EventChanged(existingEvent);
 
         return zone;
     }
@@ -102,6 +108,7 @@ public class EventService(IEventRepository eventRepository, IEventChangePublishe
 
         await eventRepository.UpdateAsync(existingEvent, ct);
         await eventChangePublisher.PublishUpdatedAsync(existingEvent, ct);
+        liveMonitor.EventChanged(existingEvent);
     }
 
     /// <summary>
@@ -121,6 +128,7 @@ public class EventService(IEventRepository eventRepository, IEventChangePublishe
         }
 
         await eventChangePublisher.PublishDeletedAsync(eventId, ct);
+        liveMonitor.EventDeleted(eventId);
     }
 
     private async Task<Event> GetExistingAsync(Guid eventId)
