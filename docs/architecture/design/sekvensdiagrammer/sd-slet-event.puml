@@ -1,0 +1,74 @@
+@startuml sd-slet-event
+!include ../../styles/astah-style.iuml
+title SD: Slet event (ID-35)
+
+actor "Arrangør" as A
+participant "Dashboard" as Dash
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "EventsController" as Ctrl
+    participant "EventService" as Svc
+    participant "EfEventRepository\n(IEventRepository)" as Repo
+    participant "RabbitMqEventChangePublisher\n(IEventChangePublisher)" as Pub
+end box
+participant "RabbitMQ" as MQ
+box "Ingestion-server (Spring Boot)" #FFFFFF
+    participant "EventChangeListener" as Lis
+    participant "ApplyEventChangeService" as Apply
+    participant "JdbcActiveEventRepository\n(ActiveEventRepository)" as JRepo
+    participant "SyncActiveEventsService" as SyncSvc
+    participant "ActiveEventSync" as Sync
+end box
+
+note over A, Dash
+  Dashboardets dialog ("Delete event?") er ikke lavet endnu;
+  den kommer, når dashboardet er ledigt (ingen merge-konflikter).
+end note
+
+== Slet event ==
+A -> Dash : klikker "Delete event" og bekræfter
+Dash -> Ctrl : DELETE /events/{eventId}
+Ctrl -> Svc : DeleteAsync(eventId)
+Svc -> Repo : DeleteAsync(eventId)
+Repo -> Repo : DELETE FROM events WHERE id = eventId\n(ON DELETE CASCADE: område, zoner,\nzonernes hjørner og al historik)
+alt eventet fandtes
+    Repo --> Svc : true
+    Svc -> Pub : PublishDeletedAsync(eventId)
+    Pub ->> MQ : basic.publish("event-changes", "event.deleted")\nEventDeleted(eventId)
+    note right of Pub
+      Er RabbitMQ nede, logges fejlen,
+      og der kastes ikke (eventet er slettet).
+    end note
+    Svc --> Ctrl
+    Ctrl --> Dash : 204 No Content
+    Dash --> A : eventet er fjernet fra listen
+else eventet fandtes ikke
+    Repo --> Svc : false
+    Svc -->x Ctrl : EventNotFoundException
+    Ctrl --> Dash : 404 ProblemDetails ("Event not found")
+    Dash --> A : "Eventet findes ikke"
+end
+
+== Ingestion-serveren glemmer eventet ==
+MQ ->> Lis : basic.deliver EventDeleted(eventId)\n(kø ingestion.event-changes, routing key event.deleted)
+Lis -> Apply : eventDeleted(eventId)
+Apply -> JRepo : delete(eventId)
+JRepo -> JRepo : DELETE FROM events WHERE id = eventId\n(ON DELETE CASCADE: hjørner og zoner)
+note right of JRepo
+  Herefter afvises POST /positions til eventet
+  med 422, da ReceivePositionService ikke finder det.
+end note
+
+== Fallback: EventDeleted gik tabt (RabbitMQ var nede) ==
+Sync -> SyncSvc : sync() (ved opstart)
+SyncSvc -> JRepo : findAllIds()
+JRepo --> SyncSvc : gemte eventIds
+SyncSvc -> Ctrl : GET /events/active (ProcessingActiveEventSource)
+Ctrl --> SyncSvc : 200 List<Event>
+loop for hvert aktivt event
+    SyncSvc -> JRepo : createOrReplace(event)
+end
+loop for hvert gemt eventId, som ikke er i listen og ikke er demo-eventet
+    SyncSvc -> JRepo : delete(eventId)
+end
+
+@enduml

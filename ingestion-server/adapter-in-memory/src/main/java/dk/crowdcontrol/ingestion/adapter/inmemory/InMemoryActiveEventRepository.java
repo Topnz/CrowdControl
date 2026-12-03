@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -25,6 +26,11 @@ public class InMemoryActiveEventRepository implements ActiveEventRepository
   @Override public Optional<Event> findById(UUID eventId)
   {
     return Optional.ofNullable(activeEvents.get(eventId));
+  }
+
+  @Override public Set<UUID> findAllIds()
+  {
+    return Set.copyOf(activeEvents.keySet());
   }
 
   @Override public void createOrReplace(Event event)

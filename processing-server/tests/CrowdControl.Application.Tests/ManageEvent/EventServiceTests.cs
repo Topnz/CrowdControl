@@ -373,6 +373,59 @@ public class EventServiceTests
         Assert.Single(_publisher.Updated);
     }
 
+    // --- Deleting an event (ID-35) ---
+
+    [Fact]
+    public async Task DeleteAsync_ExistingEvent_DeletesItAndPublishesDeleted()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+        Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Triangle(), CancellationToken.None);
+        Event other = await _service.CreateAsync("Smukfest", start, start.AddHours(12), 10, Triangle(), CancellationToken.None);
+
+        await _service.DeleteAsync(created.Id, CancellationToken.None);
+
+        Assert.Same(other, Assert.Single(_repository.Saved));
+        Assert.Equal(created.Id, Assert.Single(_publisher.Deleted));
+        await Assert.ThrowsAsync<EventNotFoundException>(() => _service.GetEventAsync(created.Id, CancellationToken.None));
+    }
+
+    // Decided 2026-12-03: ended events can be deleted too, with their history
+    [Fact]
+    public async Task DeleteAsync_EndedEvent_IsDeleted()
+    {
+        Event ended = new Event("Roskilde 2025", DateTime.UtcNow.AddDays(-10), DateTime.UtcNow.AddDays(-9), 10, new Boundary(Triangle()));
+        await _repository.SaveAsync(ended, CancellationToken.None);
+
+        await _service.DeleteAsync(ended.Id, CancellationToken.None);
+
+        Assert.Empty(_repository.Saved);
+        Assert.Equal(ended.Id, Assert.Single(_publisher.Deleted));
+    }
+
+    [Fact]
+    public async Task DeleteAsync_UnknownId_ThrowsEventNotFoundAndPublishesNothing()
+    {
+        Guid unknownId = Guid.NewGuid();
+
+        EventNotFoundException exception = await Assert.ThrowsAsync<EventNotFoundException>(
+            () => _service.DeleteAsync(unknownId, CancellationToken.None));
+
+        Assert.Contains(unknownId.ToString(), exception.Message);
+        Assert.Empty(_publisher.Deleted);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_DeletedTwice_SecondTimeThrowsEventNotFound()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+        Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Triangle(), CancellationToken.None);
+        await _service.DeleteAsync(created.Id, CancellationToken.None);
+
+        await Assert.ThrowsAsync<EventNotFoundException>(() => _service.DeleteAsync(created.Id, CancellationToken.None));
+
+        Assert.Single(_publisher.Deleted);
+    }
+
     private static List<GeoPoint> BowTie(List<GeoPoint> square)
     {
         return [square[0], square[1], square[3], square[2]];

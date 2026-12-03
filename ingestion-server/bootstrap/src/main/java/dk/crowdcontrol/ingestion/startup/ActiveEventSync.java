@@ -10,7 +10,8 @@ import org.springframework.web.client.RestClientException;
 
 /**
  * Fetches the active events from processing-server once at startup (GET /events/active), so
- * ingestion-server knows events that were created while it was not running (ID-13).
+ * ingestion-server knows events that were created while it was not running (ID-13), and forgets
+ * events that were deleted while EventDeleted could not reach it (ID-35). The demo event is kept.
  * <p>
  * If processing-server cannot be reached, a warning is logged and ingestion-server starts without
  * its events (the demo event still works). This is deliberate, so ingestion-server does not depend

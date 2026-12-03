@@ -56,6 +56,7 @@ package "ingestion-server (Java)" {
     class ReceivePositionService
     interface ActiveEventRepository {
       + findById(eventId : UUID) : Optional<Event>
+      + findAllIds() : Set<UUID>
       + createOrReplace(event : Event) : void
       + delete(eventId : UUID) : void
     }
@@ -74,7 +75,9 @@ package "ingestion-server (Java)" {
     interface SyncActiveEventsUseCase {
       + sync() : int
     }
-    class SyncActiveEventsService
+    class SyncActiveEventsService {
+      - localEventIds : Set<UUID>
+    }
     interface ActiveEventSource {
       + fetchActiveEvents() : List<Event>
     }
@@ -239,13 +242,20 @@ package "processing-server (C#)" {
       + EditAsync(id, name, startTime, endTime, sendInterval, geoPoints, ct) : Task<Event>
       + GetEventAsync(eventId : Guid, ct : CancellationToken) : Task<Event>
       + AddZoneAsync(eventId : Guid, name : string, geoPoints, ct) : Task<Zone>
+      + DeleteAsync(eventId : Guid, ct : CancellationToken) : Task
       + GetActiveAsync(ct : CancellationToken) : Task<IReadOnlyList<Event>>
+    }
+    interface IEventChangePublisher {
+      + PublishCreatedAsync(createdEvent : Event, ct : CancellationToken) : Task
+      + PublishUpdatedAsync(updatedEvent : Event, ct : CancellationToken) : Task
+      + PublishDeletedAsync(eventId : Guid, ct : CancellationToken) : Task
     }
     interface IEventRepository {
       + SaveAsync(eventToSave : Event, ct : CancellationToken) : Task
       + UpdateAsync(eventToUpdate : Event, ct : CancellationToken) : Task
       + GetEventAsync(id : Guid) : Task<Event?>
       + GetActiveAsync(now : DateTime, ct : CancellationToken) : Task<IReadOnlyList<Event>>
+      + DeleteAsync(id : Guid, ct : CancellationToken) : Task<bool>
     }
     class "EventNotFoundException" as CEventNotFound <<exception>> {
       + EventId : Guid
@@ -317,6 +327,7 @@ package "processing-server (C#)" {
       + UpdateAsync(eventToUpdate : Event, ct) : Task
       + GetEventAsync(id : Guid) : Task<Event?>
       + GetActiveAsync(now : DateTime, ct) : Task<IReadOnlyList<Event>>
+      + DeleteAsync(id : Guid, ct) : Task<bool>
     }
     class InMemoryEventRepository {
       - _events : ConcurrentDictionary<Guid, Event>
@@ -324,6 +335,7 @@ package "processing-server (C#)" {
       + UpdateAsync(eventToUpdate : Event, ct) : Task
       + GetEventAsync(id : Guid) : Task<Event?>
       + GetActiveAsync(now : DateTime, ct) : Task<IReadOnlyList<Event>>
+      + DeleteAsync(id : Guid, ct) : Task<bool>
     }
     class PersistenceServiceCollectionExtensions <<static>> {
       + {static} AddPersistence(...) : IServiceCollection
@@ -338,6 +350,7 @@ package "processing-server (C#)" {
       + CreateEvent(request : CreateEventRequestDto, ct) : Task<ActionResult<EventDto>>
       + EditEvent(id : Guid, request : EditEventRequestDto, ct) : Task<ActionResult<EventDto>>
       + GetEvent(eventId : Guid, ct) : Task<ActionResult<EventDto>>
+      + DeleteEvent(eventId : Guid, ct) : Task<IActionResult>
       + CreateZone(eventId : Guid, request : CreateZoneRequestDto, ct) : Task<ActionResult<ZoneDto>>
       + GetActiveEvents(ct : CancellationToken) : Task<ActionResult<List<EventDto>>>
       - EventNotFound(exception : EventNotFoundException) : ObjectResult
@@ -628,6 +641,7 @@ ApiSnapshotDto *-- "0..*" ApiZoneCountDto : Zones
 LatestHeatmap --> "0..1" ApiSnapshotDto : Snapshot
 HeatmapController --> LatestHeatmap
 EventService --> IEventRepository
+EventService --> IEventChangePublisher
 EventService ..> CEvent : <<create>>
 EventService ..> CZone : <<create>>
 EventService ..> CEventNotFound : <<throws>>

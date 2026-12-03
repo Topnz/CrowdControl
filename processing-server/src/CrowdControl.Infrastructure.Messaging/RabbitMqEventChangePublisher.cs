@@ -7,8 +7,8 @@ using RabbitMQ.Client;
 namespace CrowdControl.Infrastructure.Messaging;
 
 /// <summary>
-/// Publishes EventCreated/EventUpdated on the event-changes exchange (topic, durable), which
-/// ingestion-server listens to (ID-23, contracts/asyncapi/messaging.yaml).
+/// Publishes EventCreated/EventUpdated/EventDeleted on the event-changes exchange (topic, durable), which
+/// ingestion-server listens to (ID-23, ID-35, contracts/asyncapi/messaging.yaml).
 /// <para>
 /// The connection is opened at the first publish and kept; the client restores it by itself if it
 /// is lost (AutomaticRecoveryEnabled). A channel is not thread safe, so publishes take turns.
@@ -29,17 +29,24 @@ public sealed class RabbitMqEventChangePublisher(
 
     public Task PublishCreatedAsync(Event createdEvent, CancellationToken ct)
     {
-        return PublishAsync(createdEvent, EventChangeMessage.CreatedRoutingKey, ct);
+        return PublishAsync(createdEvent.Id, EventChangeMessage.Serialize(createdEvent),
+            EventChangeMessage.CreatedRoutingKey, ct);
     }
 
     public Task PublishUpdatedAsync(Event updatedEvent, CancellationToken ct)
     {
-        return PublishAsync(updatedEvent, EventChangeMessage.UpdatedRoutingKey, ct);
+        return PublishAsync(updatedEvent.Id, EventChangeMessage.Serialize(updatedEvent),
+            EventChangeMessage.UpdatedRoutingKey, ct);
     }
 
-    private async Task PublishAsync(Event changedEvent, string routingKey, CancellationToken ct)
+    public Task PublishDeletedAsync(Guid eventId, CancellationToken ct)
     {
-        byte[] body = EventChangeMessage.Serialize(changedEvent);
+        return PublishAsync(eventId, EventChangeMessage.SerializeDeleted(eventId),
+            EventChangeMessage.DeletedRoutingKey, ct);
+    }
+
+    private async Task PublishAsync(Guid eventId, byte[] body, string routingKey, CancellationToken ct)
+    {
         BasicProperties properties = new BasicProperties
         {
             ContentType = "application/json",
@@ -53,7 +60,7 @@ public sealed class RabbitMqEventChangePublisher(
             await channel.BasicPublishAsync(_options.EventChangesExchange, routingKey,
                 mandatory: false, properties, body, ct);
             logger.LogInformation("Published {RoutingKey} for event {EventId} to {Exchange}",
-                routingKey, changedEvent.Id, _options.EventChangesExchange);
+                routingKey, eventId, _options.EventChangesExchange);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -65,7 +72,7 @@ public sealed class RabbitMqEventChangePublisher(
             await CloseAsync();
             logger.LogError(e,
                 "Could not publish {RoutingKey} for event {EventId}; ingestion-server gets it at its next start",
-                routingKey, changedEvent.Id);
+                routingKey, eventId);
         }
         finally
         {

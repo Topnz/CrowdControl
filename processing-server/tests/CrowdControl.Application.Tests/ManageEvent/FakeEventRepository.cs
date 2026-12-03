@@ -52,6 +52,11 @@ internal sealed class FakeEventRepository : IEventRepository
         return Task.FromResult(Saved.FirstOrDefault(storedEvent => storedEvent.Id == id));
     }
 
+    public Task<bool> DeleteAsync(Guid id, CancellationToken ct)
+    {
+        return Task.FromResult(Saved.RemoveAll(storedEvent => storedEvent.Id == id) > 0);
+    }
+
     public Task<int> DeleteEndedBeforeAsync(DateTime cutoff, CancellationToken ct)
     {
         return Task.FromResult(Saved.RemoveAll(storedEvent => storedEvent.EndTime < cutoff));

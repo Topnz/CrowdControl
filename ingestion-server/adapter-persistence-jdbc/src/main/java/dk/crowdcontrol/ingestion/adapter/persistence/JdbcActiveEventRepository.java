@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -61,6 +62,12 @@ public class JdbcActiveEventRepository implements ActiveEventRepository
         .list();
 
     return Optional.of(toEvent(row.get(), perimeter, findZones(eventId)));
+  }
+
+  @Override
+  public Set<UUID> findAllIds()
+  {
+    return Set.copyOf(jdbc.sql("SELECT id FROM events").query(UUID.class).list());
   }
 
   @Override

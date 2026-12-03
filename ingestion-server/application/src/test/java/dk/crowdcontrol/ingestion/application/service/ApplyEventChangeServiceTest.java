@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -83,6 +84,11 @@ class ApplyEventChangeServiceTest
     @Override public Optional<Event> findById(UUID eventId)
     {
       return Optional.ofNullable(events.get(eventId));
+    }
+
+    @Override public Set<UUID> findAllIds()
+    {
+      return Set.copyOf(events.keySet());
     }
 
     @Override public void createOrReplace(Event event)

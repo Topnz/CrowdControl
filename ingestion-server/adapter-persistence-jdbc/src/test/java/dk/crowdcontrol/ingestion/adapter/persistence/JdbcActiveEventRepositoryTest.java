@@ -19,6 +19,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -83,6 +84,19 @@ class JdbcActiveEventRepositoryTest
     assertZones(List.of(onlyZone), found.getZones());
     assertEquals(1, count("zones"));
     assertEquals(4, count("zone_boundaries"));
+  }
+
+  @Test
+  void findAllIds_returnsTheIdOfEveryStoredEvent()
+  {
+    // @JdbcTest rolls every test back, so the table starts empty
+    assertTrue(repository.findAllIds().isEmpty());
+    UUID first = UUID.randomUUID();
+    UUID second = UUID.randomUUID();
+    repository.createOrReplace(event(first, "Roskilde", END, List.of(zone("A", 55.01))));
+    repository.createOrReplace(event(second, "Smukfest", END, List.of()));
+
+    assertEquals(Set.of(first, second), repository.findAllIds());
   }
 
   @Test

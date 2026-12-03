@@ -23,6 +23,22 @@ public sealed class InMemoryHistoryRepository : IHistoryRepository
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// Deletes every history entry of a deleted event and of its zones (ID-35). Called by
+    /// InMemoryEventRepository; in main-db ON DELETE CASCADE does the same.
+    /// </summary>
+    /// <returns>The number of deleted entries.</returns>
+    public int DeleteForEvent(Guid eventId, IEnumerable<Guid> zoneIds)
+    {
+        HashSet<Guid> zones = zoneIds.ToHashSet();
+
+        lock (_lock)
+        {
+            return _eventEntries.RemoveAll(entry => entry.EventId == eventId)
+                   + _zoneEntries.RemoveAll(entry => zones.Contains(entry.ZoneId));
+        }
+    }
+
     public Task<int> DeleteOlderThanAsync(DateTime cutoff, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

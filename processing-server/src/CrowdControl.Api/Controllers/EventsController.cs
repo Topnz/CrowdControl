@@ -7,10 +7,9 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 namespace CrowdControl.Api.Controllers;
 
 /// <summary>
-/// Creates events (ID-13), gets one event, creates zones in an event (ID-25), lists every event
-/// for the dashboard (ID-24) and lists the events that have not ended yet, which
-/// ingestion-server fetches at startup. Follows
-/// contracts/openapi/processing-api.yaml. ArgumentException (invalid input) becomes a 400 and
+/// Creates events (ID-13), gets, edits (ID-33) and deletes (ID-35) one event, creates zones in an
+/// event (ID-25), lists every event for the dashboard (ID-24) and lists the events that have not
+/// ended yet, which ingestion-server fetches at startup. Follows contracts/openapi/processing-api.yaml. ArgumentException (invalid input) becomes a 400 and
 /// EventNotFoundException a 404.
 /// </summary>
 [ApiController]
@@ -96,6 +95,25 @@ public class EventsController(EventService eventService) : ControllerBase
         {
             Event existingEvent = await eventService.GetEventAsync(eventId, ct);
             return Ok(existingEvent.ToDto());
+        }
+        catch (EventNotFoundException exception)
+        {
+            return EventNotFound(exception);
+        }
+    }
+
+    /// <summary>
+    /// Deletes an event with its area, zones and history (ID-35), whether it has ended or not.
+    /// 204 without a body; 404 when the event does not exist. Ingestion-server is told through
+    /// EventDeleted on RabbitMQ, so it stops accepting positions for the event.
+    /// </summary>
+    [HttpDelete("{eventId:guid}")]
+    public async Task<IActionResult> DeleteEvent(Guid eventId, CancellationToken ct)
+    {
+        try
+        {
+            await eventService.DeleteAsync(eventId, ct);
+            return NoContent();
         }
         catch (EventNotFoundException exception)
         {

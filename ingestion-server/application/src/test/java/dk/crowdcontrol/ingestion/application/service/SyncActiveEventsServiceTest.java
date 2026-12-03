@@ -13,13 +13,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Tests {@link SyncActiveEventsService}: that the events fetched from processing-server are
- * stored in the repository, that existing events are replaced, and that the count is returned.
+ * stored in the repository, that existing events are replaced, that the count is returned, and
+ * that stored events processing-server no longer has are removed (ID-35), except local ones.
  */
 class SyncActiveEventsServiceTest
 {
@@ -69,6 +71,71 @@ class SyncActiveEventsServiceTest
     assertEquals("New name", repository.findById(id).orElseThrow().getName());
   }
 
+  // --- Removing events that processing-server no longer has (fallback for EventDeleted, ID-35) ---
+
+  @Test
+  void storedEventNotReturnedAnyMoreIsRemoved()
+  {
+    Event deleted = event(UUID.randomUUID(), "Deleted while RabbitMQ was down");
+    Event kept = event(UUID.randomUUID(), "Roskilde");
+    repository.createOrReplace(deleted);
+    repository.createOrReplace(kept);
+    source.events = List.of(kept);
+
+    service.sync();
+
+    assertEquals(Set.of(kept.getId()), repository.events.keySet());
+  }
+
+  @Test
+  void noEventsReturnedRemovesEveryStoredEvent()
+  {
+    repository.createOrReplace(event(UUID.randomUUID(), "Roskilde"));
+    source.events = List.of();
+
+    service.sync();
+
+    assertTrue(repository.events.isEmpty());
+  }
+
+  @Test
+  void localEventIsKeptAlthoughNotReturned()
+  {
+    UUID demoId = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    repository.createOrReplace(event(demoId, "Demo-event"));
+    source.events = List.of();
+    SyncActiveEventsService withDemo = new SyncActiveEventsService(source, repository, Set.of(demoId));
+
+    withDemo.sync();
+
+    assertEquals(Set.of(demoId), repository.events.keySet());
+  }
+
+  @Test
+  void eventStoredDuringTheFetchIsKept()
+  {
+    // Simulates EventCreated arriving through RabbitMQ after the stored IDs were read
+    Event arrivedDuringSync = event(UUID.randomUUID(), "Created during the sync");
+    source.onFetch = () -> repository.createOrReplace(arrivedDuringSync);
+    source.events = List.of();
+
+    service.sync();
+
+    assertEquals(Set.of(arrivedDuringSync.getId()), repository.events.keySet());
+  }
+
+  @Test
+  void failedFetchRemovesNothing()
+  {
+    Event stored = event(UUID.randomUUID(), "Roskilde");
+    repository.createOrReplace(stored);
+    source.onFetch = () -> { throw new IllegalStateException("processing-server is down"); };
+
+    assertThrows(IllegalStateException.class, service::sync);
+
+    assertEquals(Set.of(stored.getId()), repository.events.keySet());
+  }
+
   /** Valid event with the given ID and name, a 1 x 1 degree area and no zones. */
   private static Event event(UUID id, String name)
   {
@@ -91,9 +158,11 @@ class SyncActiveEventsServiceTest
   private static class FakeActiveEventSource implements ActiveEventSource
   {
     List<Event> events = List.of();
+    Runnable onFetch = () -> { };
 
     @Override public List<Event> fetchActiveEvents()
     {
+      onFetch.run();
       return events;
     }
   }
@@ -106,6 +175,11 @@ class SyncActiveEventsServiceTest
     @Override public Optional<Event> findById(UUID eventId)
     {
       return Optional.ofNullable(events.get(eventId));
+    }
+
+    @Override public Set<UUID> findAllIds()
+    {
+      return Set.copyOf(events.keySet());
     }
 
     @Override public void createOrReplace(Event event)

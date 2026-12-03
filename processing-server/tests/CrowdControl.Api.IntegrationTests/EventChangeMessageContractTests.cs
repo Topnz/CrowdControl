@@ -6,14 +6,15 @@ using Json.Schema;
 namespace CrowdControl.Api.IntegrationTests;
 
 /// <summary>
-/// Checks the body of EventCreated/EventUpdated on the event-changes exchange (ID-23) against
-/// contracts/schemas/rabbitMQ/EventCreated.v1.json and EventUpdated.v1.json, which ingestion-server
-/// reads. Fails if a field is renamed or changes type without the contract being updated.
+/// Checks the body of EventCreated/EventUpdated (ID-23) and EventDeleted (ID-35) on the
+/// event-changes exchange against contracts/schemas/rabbitMQ/EventCreated.v1.json,
+/// EventUpdated.v1.json and EventDeleted.v1.json, which ingestion-server reads. Fails if a field is renamed or changes type without the contract being updated.
 /// </summary>
 public class EventChangeMessageContractTests
 {
     private static readonly JsonSchema CreatedSchema;
     private static readonly JsonSchema UpdatedSchema;
+    private static readonly JsonSchema DeletedSchema;
 
     static EventChangeMessageContractTests()
     {
@@ -21,6 +22,7 @@ public class EventChangeMessageContractTests
         ContractSchemas.EnsureCommonRegistered();
         CreatedSchema = JsonSchema.FromText(File.ReadAllText(Path.Combine(ContractSchemas.Folder, "EventCreated.v1.json")));
         UpdatedSchema = JsonSchema.FromText(File.ReadAllText(Path.Combine(ContractSchemas.Folder, "EventUpdated.v1.json")));
+        DeletedSchema = JsonSchema.FromText(File.ReadAllText(Path.Combine(ContractSchemas.Folder, "EventDeleted.v1.json")));
     }
 
     [Fact]
@@ -39,6 +41,29 @@ public class EventChangeMessageContractTests
     public void EventWithoutZones_MatchesEventCreated()
     {
         AssertValid(CreatedSchema, NewEvent(), "EventCreated.v1.json");
+    }
+
+    // ID-35: only the event's ID, in camelCase, which Java's EventDeletedMessage reads
+    [Fact]
+    public void DeletedEvent_MatchesEventDeleted()
+    {
+        Guid eventId = Guid.CreateVersion7();
+
+        JsonElement json = JsonDocument.Parse(EventChangeMessage.SerializeDeleted(eventId)).RootElement;
+
+        AssertValid(DeletedSchema, json, "EventDeleted.v1.json");
+        Assert.Equal(eventId, json.GetProperty("eventId").GetGuid());
+    }
+
+    // Guards against a schema that accepts anything; EventDeleted has additionalProperties: false
+    [Fact]
+    public void DeletedMessageWithExtraField_IsRejectedByContract()
+    {
+        JsonElement json = JsonDocument.Parse("""
+            { "eventId": "0193b1e2-7c1a-7000-8000-000000000001", "name": "x" }
+            """).RootElement;
+
+        Assert.False(DeletedSchema.Evaluate(json).IsValid, "The contract should only allow eventId");
     }
 
     // Java reads the times as Instant, which needs an offset ("Z")
@@ -93,7 +118,11 @@ public class EventChangeMessageContractTests
 
     private static void AssertValid(JsonSchema schema, Event source, string contractName)
     {
-        JsonElement json = JsonDocument.Parse(EventChangeMessage.Serialize(source)).RootElement;
+        AssertValid(schema, JsonDocument.Parse(EventChangeMessage.Serialize(source)).RootElement, contractName);
+    }
+
+    private static void AssertValid(JsonSchema schema, JsonElement json, string contractName)
+    {
         EvaluationResults result = schema.Evaluate(json, new EvaluationOptions
         {
             OutputFormat = OutputFormat.List,

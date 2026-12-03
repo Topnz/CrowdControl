@@ -21,4 +21,10 @@ public class LoggingEventChangePublisher(ILogger<LoggingEventChangePublisher> lo
         logger.LogInformation("No RabbitMQ: would publish event.updated for event {EventId}", updatedEvent.Id);
         return Task.CompletedTask;
     }
+
+    public Task PublishDeletedAsync(Guid eventId, CancellationToken ct)
+    {
+        logger.LogInformation("No RabbitMQ: would publish event.deleted for event {EventId}", eventId);
+        return Task.CompletedTask;
+    }
 }

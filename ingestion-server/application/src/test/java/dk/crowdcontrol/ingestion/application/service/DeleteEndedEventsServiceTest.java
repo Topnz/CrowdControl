@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -47,6 +48,11 @@ class DeleteEndedEventsServiceTest
     int deletedCount;
 
     @Override public Optional<Event> findById(UUID eventId)
+    {
+      throw new UnsupportedOperationException("not used by this test");
+    }
+
+    @Override public Set<UUID> findAllIds()
     {
       throw new UnsupportedOperationException("not used by this test");
     }
