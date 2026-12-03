@@ -37,4 +37,16 @@ public interface IEventsApi
     /// <exception cref="ApiValidationException">The Api answered 400, e.g. the end time is not
     /// after the start time, or the new area leaves a zone outside.</exception>
     Task<EventDto> EditEventAsync(Guid eventId, EditEventRequestDto request, CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes an event with its area, zones and history (DELETE /events/{eventId}, ID-35).
+    /// Any event can be deleted, also an ended one. It cannot be undone, so the page asks first.</summary>
+    /// <exception cref="EventNotFoundException">The Api answered 404 (the event is already gone).</exception>
+    Task DeleteEventAsync(Guid eventId, CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes a zone with its history; the event and its own history are kept
+    /// (DELETE /events/{eventId}/zones/{zoneId}, ID-36). It cannot be undone, so the page asks first.</summary>
+    /// <exception cref="EventNotFoundException">The Api answered 404 with the title "Event not found".</exception>
+    /// <exception cref="ZoneNotFoundException">The Api answered 404 with the title "Zone not found"
+    /// (the zone is already gone, or belongs to another event).</exception>
+    Task DeleteZoneAsync(Guid eventId, Guid zoneId, CancellationToken cancellationToken = default);
 }

@@ -20,8 +20,9 @@
    place); Save changes takes the edited area and sends PUT /events/{eventId}.
    Zones (ID-25, edit only for now): Draw zone, a name, and Add zone sends
    POST /events/{eventId}/zones at once. "?zone=new" (Active Event's Add zone) starts drawing a zone.
-   Not implemented yet: zones on Create Event, capacity (ID-27), Redraw/Edit/Delete zone (ID-34,
-   ID-36), Delete event (ID-35) and the Move points tool. *@
+   Delete event (ID-35) and a zone's Delete (ID-36) ask first (ConfirmDialog).
+   Not implemented yet: zones on Create Event, capacity (ID-27), Redraw/Edit zone (ID-34) and the
+   Move points tool. *@
 
 <PageTitle>@(IsEdit ? "Edit event" : "Create event") · CrowdControl</PageTitle>
 
@@ -121,12 +122,9 @@ else
                     <button type="submit" class="cc-btn cc-btn--primary" disabled="@savingEvent">
                         @(IsEdit ? "Save changes" : "Create event")
                     </button>
-                    @if (IsEdit)
+                    @if (IsEdit && currentEvent is not null)
                     {
-                        @* Not implemented yet: deleting an event is ID-35 (with the "Delete event?" dialog) *@
-                        <button type="button" class="cc-btn cc-btn--danger cc-actions__full">
-                            <span class="material-symbols-rounded" aria-hidden="true">delete</span> Delete event
-                        </button>
+                        <DeleteEventButton Event="currentEvent" ButtonClass="cc-btn cc-btn--danger cc-actions__full" />
                     }
                 </div>
                 </div>
@@ -229,16 +227,17 @@ else
                         @* Newly added zones are put first (AddZoneAsync), right under the new zone's row *@
                         @foreach (ZoneDto zone in zones)
                         {
-                            <tr>
+                            <tr @key="zone.ZoneId">
                                 <td>@zone.Name</td>
                                 @* Zones have no capacity until ID-27 *@
                                 <td class="cc-muted">–</td>
                                 <td class="cc-muted">–</td>
                                 <td class="cc-zones-card__actions">
-                                    @* Not implemented yet: redrawing and editing a zone are ID-34, deleting ID-36 *@
+                                    @* Not implemented yet: redrawing and editing a zone are ID-34 *@
                                     <button type="button" class="cc-btn cc-btn--ghost cc-btn--sm">Redraw</button>
                                     <button type="button" class="cc-btn cc-btn--ghost cc-btn--sm">Edit</button>
-                                    <button type="button" class="cc-btn cc-btn--ghost cc-btn--sm cc-text-danger">Delete</button>
+                                    <DeleteZoneButton EventId="currentEvent!.EventId" Zone="zone" OnDeleted="OnZoneDeletedAsync"
+                                                      ButtonClass="cc-btn cc-btn--ghost cc-btn--sm cc-text-danger" ShowIcon="false" />
                                 </td>
                             </tr>
                         }
@@ -756,6 +755,20 @@ else
         finally
         {
             savingZone = false;
+        }
+    }
+
+    // The zone is removed from the list and the map without fetching the event again (ID-36);
+    // a drawing in progress is kept, since showEvent only redraws the area and the zones
+    private async Task OnZoneDeletedAsync(Guid zoneId)
+    {
+        ZoneDto? deleted = zones.FirstOrDefault(zone => zone.ZoneId == zoneId);
+        zones.RemoveAll(zone => zone.ZoneId == zoneId);
+        zoneError = null;
+        zoneNotice = deleted is null ? null : $"Zone \"{deleted.Name}\" is deleted.";
+        if (currentEvent is not null && mapReady)
+        {
+            await MapService.ShowEventAsync(WithArea(currentEvent, area ?? currentEvent.Area));
         }
     }
 

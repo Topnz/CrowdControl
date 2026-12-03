@@ -6,7 +6,8 @@ namespace CrowdControl.Dashboard.Adapters;
 /// <summary>
 /// <see cref="IEventsApi"/> without the Api (?feed=fake): a running demo event, the fake Smukfest
 /// (<see cref="FakeSmukfest"/>) with its five stages as zones, which zones can be added to and which
-/// can be edited; new events can be created next to it. More events in every state fill the sidebar's
+/// can be edited; new events can be created next to it. Events and zones can be deleted (ID-35/36),
+/// until the page is reloaded. More events in every state fill the sidebar's
 /// lists (ID-24): another running one that ends two minutes after the page was opened (to see it move
 /// to Past Events), upcoming ones and ended ones. The names are the Balsamiq mockup's. It answers like the Api, with the same keys and messages:
 /// an empty name or fewer than 3 points ("name"/"area", like the DTO's attributes), a zone
@@ -234,6 +235,31 @@ public class FakeEventsApi : IEventsApi
             _events[_events.IndexOf(existingEvent)] = editedEvent;
 
             return Task.FromResult(Copy(editedEvent));
+        }
+    }
+
+    public Task DeleteEventAsync(Guid eventId, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            // Like EventService.DeleteAsync: any event, also an ended one
+            _events.Remove(Find(eventId));
+            return Task.CompletedTask;
+        }
+    }
+
+    public Task DeleteZoneAsync(Guid eventId, Guid zoneId, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            // Like Event.RemoveZone: only the event's own zones are found
+            EventDto existingEvent = Find(eventId);
+            int removed = existingEvent.Zones.RemoveAll(zone => zone.ZoneId == zoneId);
+            if (removed == 0)
+            {
+                throw new ZoneNotFoundException(eventId, zoneId);
+            }
+            return Task.CompletedTask;
         }
     }
 

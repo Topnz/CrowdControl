@@ -1,0 +1,76 @@
+@using CrowdControl.Dashboard.Core.Contracts
+@using CrowdControl.Dashboard.Core.Ports
+@inject IEventsApi EventsApi
+@inject NavigationManager Navigation
+
+@* The "Delete event" button with Balsamiq's "Delete event?" dialog (ID-35), shared by Active Event,
+   Edit Event and History. Any event can be deleted, also an ended one (CLAUDE.md §9.9). After
+   DELETE /events/{eventId} it opens Home, and EventListService reloads the sidebar's lists on
+   the navigation. An event that is already gone (404) counts as deleted. *@
+
+<button type="button" class="@ButtonClass" @onclick="Open">
+    <span class="material-symbols-rounded" aria-hidden="true">delete</span> Delete event
+</button>
+
+<ConfirmDialog Open="open" Title="Delete event?" Body="@BodyText" ConfirmText="Delete event"
+               Busy="deleting" Error="@error" OnConfirm="DeleteAsync" OnCancel="Close" />
+
+@code {
+    [Parameter, EditorRequired] public EventDto Event { get; set; } = null!;
+
+    /// <summary>The button's classes, e.g. "cc-btn cc-btn--danger-outline".</summary>
+    [Parameter] public string ButtonClass { get; set; } = "cc-btn cc-btn--danger-outline";
+
+    private bool open;
+    private bool deleting;
+    private string? error;
+
+    private string BodyText =>
+        $"Delete \"{Event.Name}\"? The event and its zones are removed from the list, and no more positions are received for it. This cannot be undone.";
+
+    private void Open()
+    {
+        error = null;
+        open = true;
+    }
+
+    private void Close()
+    {
+        open = false;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (deleting)
+        {
+            return;
+        }
+        deleting = true;
+        error = null;
+
+        try
+        {
+            await EventsApi.DeleteEventAsync(Event.EventId);
+            open = false;
+            Navigation.NavigateTo("");
+        }
+        catch (EventNotFoundException)
+        {
+            // Already deleted, e.g. in another tab: the result is the same
+            open = false;
+            Navigation.NavigateTo("");
+        }
+        catch (HttpRequestException)
+        {
+            error = "The event could not be deleted. Is the Api running?";
+        }
+        catch (Exception)
+        {
+            error = "The event could not be deleted. Try again.";
+        }
+        finally
+        {
+            deleting = false;
+        }
+    }
+}

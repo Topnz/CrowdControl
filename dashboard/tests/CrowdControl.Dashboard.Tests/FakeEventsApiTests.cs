@@ -211,6 +211,60 @@ public class FakeEventsApiTests
             () => _api.EditEventAsync(Guid.NewGuid(), EditRequest(demo, demo.Name, demo.Area)));
     }
 
+    [Fact]
+    public async Task DeleteEventAsync_EndedEvent_IsGoneAfterwards()
+    {
+        await _api.DeleteEventAsync(FakeEventsApi.PastSmukfestId);
+
+        await Assert.ThrowsAsync<EventNotFoundException>(() => _api.GetEventAsync(FakeEventsApi.PastSmukfestId));
+        Assert.DoesNotContain(await _api.GetEventsAsync(), e => e.EventId == FakeEventsApi.PastSmukfestId);
+    }
+
+    [Fact]
+    public async Task DeleteEventAsync_UnknownId_ThrowsEventNotFound()
+    {
+        await Assert.ThrowsAsync<EventNotFoundException>(() => _api.DeleteEventAsync(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public async Task DeleteZoneAsync_RemovesOnlyThatZone()
+    {
+        EventDto before = await _api.GetEventAsync(FakeEventsApi.DemoEventId);
+        ZoneDto deleted = before.Zones[0];
+
+        await _api.DeleteZoneAsync(FakeEventsApi.DemoEventId, deleted.ZoneId);
+
+        EventDto after = await _api.GetEventAsync(FakeEventsApi.DemoEventId);
+        Assert.Equal(before.Zones.Count - 1, after.Zones.Count);
+        Assert.DoesNotContain(after.Zones, zone => zone.ZoneId == deleted.ZoneId);
+    }
+
+    [Fact]
+    public async Task DeleteZoneAsync_ZoneAlreadyDeleted_ThrowsZoneNotFound()
+    {
+        EventDto demo = await _api.GetEventAsync(FakeEventsApi.DemoEventId);
+        Guid zoneId = demo.Zones[0].ZoneId;
+        await _api.DeleteZoneAsync(FakeEventsApi.DemoEventId, zoneId);
+
+        await Assert.ThrowsAsync<ZoneNotFoundException>(() => _api.DeleteZoneAsync(FakeEventsApi.DemoEventId, zoneId));
+    }
+
+    [Fact]
+    public async Task DeleteZoneAsync_ZoneOfAnotherEvent_ThrowsZoneNotFound()
+    {
+        // Like Event.RemoveZone: a zone is only looked for in its own event
+        EventDto demo = await _api.GetEventAsync(FakeEventsApi.DemoEventId);
+        EventDto other = (await _api.GetEventsAsync()).First(e => e.EventId != FakeEventsApi.DemoEventId && e.Zones.Count == 0);
+
+        await Assert.ThrowsAsync<ZoneNotFoundException>(() => _api.DeleteZoneAsync(other.EventId, demo.Zones[0].ZoneId));
+    }
+
+    [Fact]
+    public async Task DeleteZoneAsync_UnknownEvent_ThrowsEventNotFound()
+    {
+        await Assert.ThrowsAsync<EventNotFoundException>(() => _api.DeleteZoneAsync(Guid.NewGuid(), Guid.NewGuid()));
+    }
+
     private static EditEventRequestDto EditRequest(EventDto source, string name, List<GeoPointDto> area)
     {
         return new EditEventRequestDto
