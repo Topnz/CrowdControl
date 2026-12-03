@@ -1,0 +1,10 @@
+# Byggede rapporter (laves af GitHub Actions / typst watch)
+/pdf/
+/procesrapport/main.pdf
+/projektrapport/main.pdf
+
+# System
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">
+  <rect x="1" y="1" width="398" height="298" fill="#f3f4f6" stroke="#9ca3af" stroke-width="2" stroke-dasharray="8 6"/>
+  <path d="M150 200 l40 -50 l30 30 l25 -35 l45 55 z" fill="#d1d5db"/>
+  <circle cx="165" cy="115" r="16" fill="#d1d5db"/>
+  <text x="200" y="250" font-family="Arial, sans-serif" font-size="18" fill="#6b7280" text-anchor="middle">Indsæt jeres figur her</text>
+</svg>
