@@ -278,27 +278,24 @@ window.renderHeatmap = function (snapshot) {
         }
     }
 
-    const maxZoneCount = Math.max(
-        1,
-        ...(snapshot.zones ?? []).map(zone => zone.count ?? 0)
-    );
+    // Every cell is scaled against the busiest cell in the snapshot, so a cell's size and colour
+    // mean the same inside and outside zones. A zone's count is not a cell's maximum (and the
+    // Api's v1 snapshot has no counts for the event's zones), so it cannot be used here.
+    const maxCellCount = Math.max(1, ...cells.map(cell => cell.count ?? 0));
 
     renderHeatmapCells(
         outsideHeatLayer,
         outsideCells,
         snapshot,
-        maxZoneCount
+        maxCellCount
     );
 
     for (const zone of heatmapZones) {
-        const zoneCount = (snapshot.zones ?? [])
-            .find(z => z.name === zone.name)?.count ?? 1;
-
         renderHeatmapCells(
             zoneHeatLayers.get(zone.zoneId),
             groupedCells.get(zone.zoneId),
             snapshot,
-            Math.max(1, zoneCount)
+            maxCellCount
         );
     }
 
@@ -317,7 +314,8 @@ function renderHeatmapCells(layer, cells, snapshot, maxCount) {
         const lon = snapshot.minLon +
             (cell.x + 0.5) * snapshot.cellSizeLon;
 
-        const intensity = cell.count / maxCount;
+        // 0..1, clamped so a dot never grows past 10 px or leaves the green-to-red scale
+        const intensity = Math.min(1, Math.max(0, (cell.count ?? 0) / maxCount));
         const color = `hsl(${Math.round(120 * (1 - intensity))}, 90%, 45%)`;
 
         L.circleMarker([lat, lon], {
