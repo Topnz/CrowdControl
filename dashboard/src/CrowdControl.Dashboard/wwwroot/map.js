@@ -1,6 +1,11 @@
 let map;
 let mapDotNetReference
 let heatLayer;
+let outsideHeatLayer;
+let zoneHeatLayers = new Map();
+let selectedHeatZones = new Set();
+let heatmapSnapshot = null;
+let heatmapZones = [];
 let eventLayer;
 // The zones drawn by showEvent, by zoneId, so updateZoneLabels can change their text and colour
 let zoneLayers = new Map();
@@ -35,8 +40,10 @@ window.initMap = function (dotnetReference) {
     }).addTo(map);
 
     // Added before the heatmap, so the event's area and zones lie under the heatmap's dots
-    eventLayer = L.layerGroup().addTo(map);
-    heatLayer = L.layerGroup().addTo(map);
+    eventLayer = L.layerGroup().addTo(map); // might need to be deleted
+    outsideHeatLayer = L.layerGroup().addTo(map);
+    zoneHeatLayers = new Map();
+    selectedHeatZones = new Set();
 };
 
 // Centres the map on a point at a zoom level, e.g. a town picked in the search field
@@ -52,11 +59,17 @@ window.disposeMap = function () {
         mapResizeObserver = null;
     }
     if (map) {
-        map.remove();
-        map = null;
-        heatLayer = null;
+        if (map) {
+            map.remove();
+            map = null;
+        }
+
         eventLayer = null;
-        zoneLayers = new Map();
+        outsideHeatLayer = null;
+        zoneHeatLayers = new Map();
+        selectedHeatZones = new Set();
+        heatmapSnapshot = null;
+        heatmapZones = [];
     }
 };
 
@@ -75,6 +88,9 @@ window.showEvent = function (area, zones, clickableZones) {
     if (!map || !eventLayer) return;
     eventLayer.clearLayers();
     zoneLayers = new Map();
+
+    heatmapZones = zones;
+    selectedHeatZones.clear();
 
     const toLatLngs = points => points.map(point => [point.latitude, point.longitude]);
 
@@ -102,13 +118,23 @@ window.showEvent = function (area, zones, clickableZones) {
                 window.zoomToZone(zone.zoneId);
                 window.focusZoneInList(zone.zoneId);
             };
-            zonePolygon.on('click', focusZone);
-            zonePolygon.getTooltip().on('click', focusZone);
+            
+            const selectZone = () => {
+                window.toggleHeatmapZone(zone.zoneId);
+                focusZone();
+            };
+
+            zonePolygon.on('click', selectZone);
+            zonePolygon.getTooltip().on('click', selectZone);
         }
         zoneLayers.set(zone.zoneId, zonePolygon);
     }
 
     map.fitBounds(areaPolygon.getBounds(), { padding: [20, 20] });
+
+    if (heatmapSnapshot) {
+        window.renderHeatmap(heatmapSnapshot);
+    }
 };
 
 // Scrolls the zone list (.cc-zone-list) to the zone with id "zone-{zoneId}" and highlights it for
@@ -165,27 +191,166 @@ window.updateZoneLabels = function (labels) {
     }
 };
 
+function isPointInsideZone(lat, lon, polygon) {
+    let inside = false;
+
+    for (
+        let i = 0, j = polygon.length - 1;
+        i < polygon.length;
+        j = i++
+    ) {
+        const xi = polygon[i].longitude;
+        const yi = polygon[i].latitude;
+        const xj = polygon[j].longitude;
+        const yj = polygon[j].latitude;
+
+        const intersects =
+            ((yi > lat) !== (yj > lat)) &&
+            (lon < (xj - xi) * (lat - yi) / (yj - yi) + xi);
+
+        if (intersects) {
+            inside = !inside;
+        }
+    }
+
+    return inside;
+}
+
 // Draws a HeatmapSnapshotDto: one dot per grid cell in the middle of the cell, coloured by count
 window.renderHeatmap = function (snapshot) {
-    if (!map || !heatLayer) return;
-    heatLayer.clearLayers();
+    if (!map || !outsideHeatLayer) 
+        return;
 
-    const maxCount = Math.max(1, ...snapshot.cells.map(cell => cell.count));
+    heatmapSnapshot = snapshot;
+
+    outsideHeatLayer.clearLayers();
+
+    for (const layer of zoneHeatLayers.values()){
+        map.removeLayer(layer)
+    }
+
+    zoneHeatLayers.clear();
+
+    for (const zone of heatmapZones) {
+        zoneHeatLayers.set(
+            zone.zoneId,
+            L.layerGroup()
+        );
+    }
+
+    const groupedCells = new Map();
+
+    for (const zone of heatmapZones) {
+        groupedCells.set(zone.zoneId, [])
+    }
+
+    const outsideCells = [];
+
     for (const cell of snapshot.cells) {
-        const lat = snapshot.minLat + (cell.y + 0.5) * snapshot.cellSizeLat;
-        const lon = snapshot.minLon + (cell.x + 0.5) * snapshot.cellSizeLon;
+        const lat = snapshot.minLat +
+            (cell.y + 0.5) * snapshot.cellSizeLat;
+
+        const lon = snapshot.minLon +
+            (cell.x + 0.5) * snapshot.cellSizeLon;
+
+        const matchingZone = heatmapZones.find(zone =>
+            isPointInsideZone(lat, lon, zone.area)
+        );
+
+        if (matchingZone) {
+            groupedCells.get(matchingZone.zoneId).push(cell);
+        } else {
+            outsideCells.push(cell);
+        }
+    }
+
+    renderHeatmapCells(
+        outsideHeatLayer,
+        outsideCells,
+        snapshot
+    );
+
+    for (const zone of heatmapZones) {
+        renderHeatmapCells(
+            zoneHeatLayers.get(zone.zoneId),
+            groupedCells.get(zone.zoneId),
+            snapshot
+        );
+    }
+
+    window.updateHeatmapVisibility();
+};
+
+function renderHeatmapCells(layer, cells, snapshot) {
+    if (!layer) return;
+
+    const maxCount = Math.max(
+        1,
+        ...cells.map(cell => cell.count)
+    );
+
+    for (const cell of cells) {
+        const lat = snapshot.minLat +
+            (cell.y + 0.5) * snapshot.cellSizeLat;
+
+        const lon = snapshot.minLon +
+            (cell.x + 0.5) * snapshot.cellSizeLon;
+
         const intensity = cell.count / maxCount;
-        // green (low) → red (high)
         const color = `hsl(${Math.round(120 * (1 - intensity))}, 90%, 45%)`;
+
         L.circleMarker([lat, lon], {
             radius: 4 + 6 * intensity,
-            color: color,
+            color,
             fillColor: color,
             fillOpacity: 0.7,
             weight: 1
-        }).bindTooltip(`${cell.count}`).addTo(heatLayer);
+        })
+        .bindTooltip(`${cell.count}`)
+        .addTo(layer);
     }
-};
+}
+
+
+window.toggleHeatmapZone = function (zoneId) {
+    if (selectedHeatZones.has(zoneId)){
+        selectedHeatZones.delete(zoneId)
+    }
+    else {
+        selectedHeatZones.add(zoneId)
+    }
+
+    window.updateHeatmapVisibility();
+}
+
+window.updateHeatmapVisibility = function () {
+    if(!map || !outsideHeatLayer)
+        return;
+
+    const showAll = selectedHeatZones.size === 0;
+
+    if(showAll) {
+        outsideHeatLayer.addTo(map);
+    }
+    else {
+        map.removeLayer(outsideHeatLayer);
+    }
+
+    for (const [zoneId, layer] of zoneHeatLayers) {
+        if (showAll || selectedHeatZones.has(zoneId)) {
+            layer.addTo(map);
+        }
+        else{
+            map.removeLayer(layer);
+        }
+    }
+}
+
+
+window.clearHeatmapSelected = function () {
+    selectedHeatZones.clear();
+    window.updateHeatmapVisibility();
+}
 
 // Draws a polygon on the map
 window.polygonDrawing = (function () {
