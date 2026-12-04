@@ -12,8 +12,9 @@
 @inject NavigationManager Navigation
 
 @* An upcoming or running event, after the Balsamiq screen "Active Event – Overview" (CLAUDE.md
-   §1.5): the event's details, a live status line, the map with the area, zones and heatmap, and
-   the zones with their counts against capacity. The sidebar's Active Events link here (ID-24).
+   §1.5): the event's details, a live status line, the map with the area and zones labelled with
+   their participant counts (zones coloured against capacity, ID-20), and the zones with their
+   counts against capacity. The sidebar's Active Events link here (ID-24).
    Counts and capacities come from the heatmap snapshot, matched by zone name (ZoneStatus); with
    ?feed=fake they are the fake Smukfest's. Edit event and + Add zone go to the existing pages.
    Delete event (ID-35) and a zone's Delete (ID-36) ask first (ConfirmDialog); a zone's Edit does
@@ -228,16 +229,13 @@ else
     {
         if (firstRender)
         {
-            // The page listens to the feed itself, so it can stop drawing when the event ends
+            // The page listens to the feed itself, so it can ignore other events' snapshots
             HeatmapFeed.SnapshotReceived += OnSnapshotAsync;
             _ = TickAsync(disposed.Token);
         }
 
         if(currentEvent is null)
             return;
-
-        bool mapInitializedNow = false;
-        bool eventDrawnNow = false;
 
         // The map's element exists from the first render after the event is loaded
         if (!mapReady)
@@ -280,7 +278,6 @@ else
             }
 
             mapReady = true;
-            mapInitializedNow = true;
         }
 
         if (mapReady && shownEventId != currentEvent.EventId)
@@ -290,7 +287,8 @@ else
             EventDto drawn = currentEvent;
             int loadsBefore = eventLoads;
 
-            // Clicking a zone on the map jumps to it in the zone list
+            // Clicking a zone on the map jumps to it in the zone list. The labels show the counts
+            // of a snapshot that arrived before the map was ready.
             await MapService.ShowEventAsync(drawn, clickableZones: true);
             await UpdateMapLabelsAsync();
 
@@ -300,15 +298,6 @@ else
             }
 
             shownEventId = drawn.EventId;
-            eventDrawnNow = true;
-        }
-
-        // Restore the latest snapshot if one arrived before map initialization
-        if (snapshot is not null && 
-            State == EventState.Running &&
-            (mapInitializedNow || eventDrawnNow))
-        {
-            await MapService.RenderHeatmapAsync(snapshot);
         }
     }
 
@@ -352,7 +341,6 @@ else
             snapshot = received;
             zones = ZoneStatus.For(currentEvent, snapshot);
             StateHasChanged();
-            await MapService.RenderHeatmapAsync(received);
             await UpdateMapLabelsAsync();
         });
     }
@@ -406,7 +394,7 @@ else
     }
 
     // Renders once a second, so "updated 3 s ago" counts up and the page notices when the event
-    // starts or ends; the heatmap is cleared when it has ended
+    // starts or ends; the event area's count leaves the map when it has ended, like the status line
     private async Task TickAsync(CancellationToken cancellationToken)
     {
         using PeriodicTimer timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
@@ -419,7 +407,7 @@ else
                     if (State == EventState.Ended && snapshot is not null)
                     {
                         snapshot = null;
-                        await MapService.ClearHeatmapAsync();
+                        await MapService.UpdateAreaLabelAsync(null);
                     }
                     StateHasChanged();
                 });
@@ -430,7 +418,10 @@ else
         }
     }
 
-    private Task UpdateMapLabelsAsync()
+    // The map shows counts, not positions (ID-20): each zone's label is "Name count/capacity",
+    // coloured by its level, and the event area's label its total, without a colour (it has no
+    // capacity). Before the first snapshot of a running event the area has no label.
+    private async Task UpdateMapLabelsAsync()
     {
         IEnumerable<ZoneLabel> labels = zones.Select(zone => new ZoneLabel(
             zone.Zone.ZoneId,
@@ -438,7 +429,12 @@ else
                 ? $"{zone.Zone.Name} {count}{(zone.Capacity is int capacity ? $"/{capacity}" : "")}"
                 : zone.Zone.Name,
             zone.Level.ToString().ToLowerInvariant()));
-        return MapService.UpdateZoneLabelsAsync(labels);
+        await MapService.UpdateZoneLabelsAsync(labels);
+
+        string? areaText = snapshot is not null && State == EventState.Running
+            ? $"Event area {ParticipantsInArea.ToString("N0", CultureInfo.InvariantCulture)}"
+            : null;
+        await MapService.UpdateAreaLabelAsync(areaText);
     }
 
     // "30 Nov 2026, 10:00 – 16:00 · Send interval: 30 s · 3 zones", in the browser's time zone
