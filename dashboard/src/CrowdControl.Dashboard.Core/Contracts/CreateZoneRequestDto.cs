@@ -9,4 +9,7 @@ public class CreateZoneRequestDto
 {
     public required string Name { get; set; }
     public required List<GeoPointDto> Area { get; set; }
+
+    /// <summary>Optional maximum number of participants, at least 1 (ID-27); null for none.</summary>
+    public int? Capacity { get; set; }
 }

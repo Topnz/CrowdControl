@@ -137,6 +137,10 @@ public class FakeEventsApi : IEventsApi
             {
                 errors["area"] = ["The zone must have at least 3 points."];
             }
+            if (request.Capacity < 1)
+            {
+                errors["capacity"] = ["The field Capacity must be between 1 and 2147483647."];
+            }
             if (errors.Count > 0)
             {
                 throw new ApiValidationException(errors);
@@ -162,7 +166,8 @@ public class FakeEventsApi : IEventsApi
             {
                 ZoneId = Guid.CreateVersion7(),
                 Name = request.Name,
-                Area = area.Select(CopyPoint).ToList()
+                Area = area.Select(CopyPoint).ToList(),
+                Capacity = request.Capacity
             };
             existingEvent.Zones.Add(zone);
 
@@ -346,7 +351,13 @@ public class FakeEventsApi : IEventsApi
 
     private static ZoneDto Copy(ZoneDto source)
     {
-        return new ZoneDto { ZoneId = source.ZoneId, Name = source.Name, Area = source.Area.Select(CopyPoint).ToList() };
+        return new ZoneDto
+        {
+            ZoneId = source.ZoneId,
+            Name = source.Name,
+            Area = source.Area.Select(CopyPoint).ToList(),
+            Capacity = source.Capacity
+        };
     }
 
     private static GeoPointDto CopyPoint(GeoPointDto point)

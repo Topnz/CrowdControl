@@ -55,7 +55,8 @@ public static class FakeSmukfest
         {
             ZoneId = Guid.CreateVersion7(),
             Name = stage.Name,
-            Area = Rectangle(stage.South, stage.North, stage.West, stage.East)
+            Area = Rectangle(stage.South, stage.North, stage.West, stage.East),
+            Capacity = stage.Capacity
         })
         .ToList();
 

@@ -18,10 +18,10 @@
    sends POST /events, then opens the new event's page.
    Edit (ID-33): Draw event area makes the saved corners movable (click a corner, then its new
    place); Save changes takes the edited area and sends PUT /events/{eventId}.
-   Zones (ID-25, edit only for now): Draw zone, a name, and Add zone sends
-   POST /events/{eventId}/zones at once. "?zone=new" (Active Event's Add zone) starts drawing a zone.
+   Zones (ID-25, edit only for now): Draw zone, a name, an optional max capacity (ID-27), and Add
+   zone sends POST /events/{eventId}/zones at once. "?zone=new" (Active Event's Add zone) starts drawing a zone.
    Delete event (ID-35) and a zone's Delete (ID-36) ask first (ConfirmDialog).
-   Not implemented yet: zones on Create Event, capacity (ID-27), Redraw/Edit zone (ID-34) and the
+   Not implemented yet: zones on Create Event, Redraw/Edit zone (ID-34, also a zone's capacity) and the
    Move points tool. *@
 
 <PageTitle>@(IsEdit ? "Edit event" : "Create event") · CrowdControl</PageTitle>
@@ -213,11 +213,15 @@ else
                                 }
                             </td>
                             <td>
-                                @* Shown as on the board; nothing to send it with until ID-27 *@
-                                <input class="cc-input" type="number" placeholder="optional" aria-label="New zone's max capacity"
-                                       disabled title="Zone capacity is not saved yet" />
+                                @* Optional (ID-27): empty means the zone has no capacity *@
+                                <input class="cc-input @Invalid(zoneCapacityError)" type="number" min="1" step="1" placeholder="optional"
+                                       aria-label="New zone's max capacity" @bind="zoneCapacity" />
+                                @if (zoneCapacityError is not null)
+                                {
+                                    <span class="cc-field-error">@zoneCapacityError</span>
+                                }
                             </td>
-                            <td class="cc-muted">–</td>
+                            <td class="cc-muted">@NotifyAtText(zoneCapacity)</td>
                             <td class="cc-zones-card__actions">
                                 <button type="button" class="cc-btn cc-btn--secondary cc-btn--sm" @onclick="DrawZoneAsync">
                                     <span class="material-symbols-rounded" aria-hidden="true">draw</span> Draw on map
@@ -229,9 +233,8 @@ else
                         {
                             <tr @key="zone.ZoneId">
                                 <td>@zone.Name</td>
-                                @* Zones have no capacity until ID-27 *@
-                                <td class="cc-muted">–</td>
-                                <td class="cc-muted">–</td>
+                                <td class="@(zone.Capacity is null ? "cc-muted" : "")">@CapacityText(zone.Capacity)</td>
+                                <td class="cc-muted">@NotifyAtText(zone.Capacity)</td>
                                 <td class="cc-zones-card__actions">
                                     @* Not implemented yet: redrawing and editing a zone are ID-34 *@
                                     <button type="button" class="cc-btn cc-btn--ghost cc-btn--sm">Redraw</button>
@@ -288,6 +291,8 @@ else
     private List<string> errors = [];
 
     private string? zoneName;
+    private int? zoneCapacity;
+    private string? zoneCapacityError;
     private ElementReference zoneNameInput;
     // A zone drawn to the end but not saved yet (e.g. its name was taken), so it is not lost
     private List<GeoPointDto>? drawnZone;
@@ -415,6 +420,8 @@ else
         areaError = null;
         errors = [];
         zoneName = null;
+        zoneCapacity = null;
+        zoneCapacityError = null;
         drawnZone = null;
         zoneNameError = null;
         zoneError = null;
@@ -654,7 +661,7 @@ else
     private Task RemoveLastPointAsync() => MapService.RemoveLastPointAsync();
 
     // Saves the drawn zone at once (POST /events/{eventId}/zones, ID-25); the event's other changes
-    // wait for Save changes. Capacity is not sent: CreateZoneRequest has none until ID-27.
+    // wait for Save changes. The capacity is optional (ID-27).
     private async Task AddZoneAsync()
     {
         if (savingZone || EventId is not Guid eventId || currentEvent is null)
@@ -663,6 +670,7 @@ else
         }
         savingZone = true;
         zoneNameError = null;
+        zoneCapacityError = null;
         zoneError = null;
         zoneNotice = null;
 
@@ -677,6 +685,11 @@ else
             if (string.IsNullOrWhiteSpace(zoneName))
             {
                 zoneNameError = "Enter the zone's name";
+                return;
+            }
+            if (zoneCapacity < 1)
+            {
+                zoneCapacityError = "Capacity must be at least 1, or empty for none";
                 return;
             }
 
@@ -697,13 +710,14 @@ else
             }
 
             ZoneDto created = await EventsApi.CreateZoneAsync(eventId,
-                new CreateZoneRequestDto { Name = zoneName.Trim(), Area = drawnZone });
+                new CreateZoneRequestDto { Name = zoneName.Trim(), Area = drawnZone, Capacity = zoneCapacity });
 
             // The returned zone is the server's version, so the event is not fetched again. It goes
             // first in the list, right under the new zone's row, where the organizer is looking
             zones.Insert(0, created);
             zoneNotice = $"Zone \"{created.Name}\" is saved.";
             zoneName = null;
+            zoneCapacity = null;
             drawnZone = null;
             mode = DrawingMode.None;
             await MapService.CancelPolygonDrawingAsync();
@@ -717,6 +731,9 @@ else
                 {
                     case "name":
                         zoneNameError = "The name is missing, or the event already has a zone with that name";
+                        break;
+                    case "capacity":
+                        zoneCapacityError = "Capacity must be at least 1, or empty for none";
                         break;
                     case "area" or "points":
                         zoneError = "The zone must lie inside the event's saved area, and its edges must not cross. Draw it again.";
@@ -808,6 +825,17 @@ else
     }
 
     private static string? Invalid(string? error) => error is null ? null : "cc-input--invalid";
+
+    // "500" or "–" for a zone without capacity (ID-27)
+    private static string CapacityText(int? capacity) =>
+        capacity is int value ? value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) : "–";
+
+    // "450 participants" for a capacity of 500, the count at which the zone turns amber and the
+    // organizer is notified (ZoneStatus.NotifyAt); "–" without a valid capacity
+    private static string NotifyAtText(int? capacity) =>
+        capacity is int value && value >= 1
+            ? $"{ZoneStatus.NotifyAt(value).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} participants"
+            : "–";
 
     public async ValueTask DisposeAsync()
     {

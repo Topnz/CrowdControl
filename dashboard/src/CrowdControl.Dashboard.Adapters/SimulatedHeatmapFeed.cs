@@ -179,13 +179,13 @@ public sealed class SimulatedHeatmapFeed : IHeatmapFeed
             .OrderBy(pair => pair.Key.X).ThenBy(pair => pair.Key.Y)
             .Select(pair => new CellDto { X = pair.Key.X, Y = pair.Key.Y, Count = pair.Value }));
 
-        // Capacity is not in the Api's zones yet (ID-27)
+        // The zone's own capacity from the Api (ID-27)
         foreach (ZoneDto zone in e.Zones)
         {
             snapshot.Zones.Add(new ZoneCountDto
             {
                 Name = zone.Name,
-                Capacity = null,
+                Capacity = zone.Capacity,
                 Count = _participants.Count(participant => Polygons.Contains(zone.Area, participant.Latitude, participant.Longitude))
             });
         }

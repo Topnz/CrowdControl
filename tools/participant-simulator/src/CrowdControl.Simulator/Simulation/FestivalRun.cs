@@ -97,9 +97,10 @@ public class FestivalRun(SimulatorOptions options, TextWriter output)
         EventDto festival = await client.CreateEventAsync(request, stop);
 
         List<ZoneDto> zones = [];
-        foreach ((string name, IReadOnlyList<GeoPointDto> area) in Festival.Stages)
+        foreach ((string name, IReadOnlyList<GeoPointDto> area, double? capacityShare) in Festival.Stages)
         {
-            zones.Add(await client.CreateZoneAsync(festival.EventId, new CreateZoneRequestDto(name, area), stop));
+            int? capacity = Festival.CapacityFor(capacityShare, options.Participants);
+            zones.Add(await client.CreateZoneAsync(festival.EventId, new CreateZoneRequestDto(name, area, capacity), stop));
         }
         output.WriteLine($"Created \"{festival.Name}\" ({festival.EventId}) with {zones.Count} stages as zones.");
         return festival with { Zones = zones };
