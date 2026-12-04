@@ -1,7 +1,10 @@
 @startuml klassediagram-system
-' Class diagram for the whole system, drawn from the code as it is now.
-' One package per Maven module / .NET project. Planned classes are not shown;
-' see the C3 diagrams for those.
+' Class diagram for the whole system, drawn from the code as it is now (checked 2026-12-04).
+' One package per Maven module / .NET project. Only finished stories and sprint 4 are shown;
+' code for backlog stories (history playback ID-37/38: IHistoryApi, FakeHistoryApi,
+' UnavailableHistoryApi, HistorySummary, EventHistoryDto; sign-in ID-19: SignIn, AuthLayout)
+' and the demo data behind MainDbSeeder (DemoCatalogue etc.) are left out.
+' class-diagram.asta holds the same model in Astah.
 !include ../../styles/class-style.iuml
 left to right direction
 
@@ -14,11 +17,11 @@ package "ingestion-server (Java)" {
       - longitude : double
     }
     class "Boundary" as JBoundary {
-      - geoPoints : List<GeoPoint>
       - polygon : Path2D.Double
       + contains(point : GeoPoint) : boolean
     }
     class "Event" as JEvent {
+      ~ {static} MIN_TIME_BETWEEN_POSITIONS_PERCENT : int = 80
       - id : UUID
       - name : String
       - startTime : Instant
@@ -54,18 +57,6 @@ package "ingestion-server (Java)" {
       + receivePosition(position : Position, eventId : UUID) : void
     }
     class ReceivePositionService
-    interface ActiveEventRepository {
-      + findById(eventId : UUID) : Optional<Event>
-      + findAllIds() : Set<UUID>
-      + createOrReplace(event : Event) : void
-      + delete(eventId : UUID) : void
-    }
-    interface PositionPublisher {
-      + publish(filteredPosition : FilteredPosition) : void
-    }
-    interface RateLimiter {
-      + allow(sessionId : SessionId, minTimeBetween : Duration) : boolean
-    }
     interface GetEventInfoUseCase {
       + getEventInfo(eventId : UUID) : Event
     }
@@ -78,12 +69,36 @@ package "ingestion-server (Java)" {
     class SyncActiveEventsService {
       - localEventIds : Set<UUID>
     }
+    interface ApplyEventChangeUseCase {
+      + eventCreatedOrUpdated(event : Event) : void
+      + eventDeleted(eventId : UUID) : void
+    }
+    class ApplyEventChangeService
+    interface DeleteEndedEventsUseCase {
+      + deleteEndedEvents() : int
+    }
+    class DeleteEndedEventsService {
+      - clock : Clock
+    }
+    interface ActiveEventRepository {
+      + findById(eventId : UUID) : Optional<Event>
+      + findAllIds() : Set<UUID>
+      + createOrReplace(event : Event) : void
+      + delete(eventId : UUID) : void
+      + deleteEndedBefore(time : Instant) : int
+    }
     interface ActiveEventSource {
       + fetchActiveEvents() : List<Event>
     }
-    class OutsideActiveEventException
-    class RateLimitExceededException
-    class EventNotFoundException
+    interface PositionPublisher {
+      + publish(filteredPosition : FilteredPosition) : void
+    }
+    interface RateLimiter {
+      + allow(sessionId : SessionId, minTimeBetween : Duration) : boolean
+    }
+    class OutsideActiveEventException <<exception>>
+    class RateLimitExceededException <<exception>>
+    class "EventNotFoundException" as JEventNotFound <<exception>>
   }
 
   package "adapter-rest-in" as jrest {
@@ -110,7 +125,46 @@ package "ingestion-server (Java)" {
       sendIntervalSeconds : long
       + {static} from(event : Event) : EventInfoResponse
     }
-    class RestExceptionHandler
+    class RestExceptionHandler {
+      + handleRateLimitExceeded(e) : ProblemDetail
+      + handleOutsideActiveEvent(e) : ProblemDetail
+      + handleEventNotFound(e) : ProblemDetail
+    }
+  }
+
+  package "adapter-rabbit-in" as jin {
+    class EventChangeListener {
+      ~ {static} CREATED : String = "event.created"
+      ~ {static} UPDATED : String = "event.updated"
+      ~ {static} DELETED : String = "event.deleted"
+      + onMessage(message : Message) : void
+    }
+    class EventMessageMapper <<static>> {
+      ~ {static} toDomain(message : EventMessage) : Event
+    }
+    class EventChangesConfig {
+      + eventChangesExchange(name : String) : TopicExchange
+      + eventChangesQueue(name : String) : Queue
+      + eventChangesBinding(queue, exchange) : Binding
+    }
+    class EventMessage <<record>> {
+      eventId : UUID
+      name : String
+      startTime : Instant
+      endTime : Instant
+      sendIntervalSeconds : Integer
+    }
+    class ZoneMessage <<record>> {
+      zoneId : UUID
+      name : String
+    }
+    class GeoPointMessage <<record>> {
+      latitude : Double
+      longitude : Double
+    }
+    class EventDeletedMessage <<record>> {
+      eventId : UUID
+    }
   }
 
   package "adapter-rabbit-out" as jout {
@@ -127,7 +181,22 @@ package "ingestion-server (Java)" {
       timestamp : Instant
       + {static} from(fp : FilteredPosition) : PosData
     }
-    class MessagingConfig
+    class MessagingConfig {
+      + positionsQueue(queueName : String) : Queue
+      + converter() : MessageConverter
+    }
+  }
+
+  package "adapter-persistence-jdbc" as jjdbc {
+    class JdbcActiveEventRepository {
+      - jdbc : JdbcClient
+    }
+    class EventRows <<static>> {
+      ~ {static} eventRow(rs, rowNum) : EventRow
+      ~ {static} cornerRow(rs, rowNum) : CornerRow
+      ~ {static} zoneRow(rs, rowNum) : ZoneRow
+      ~ {static} toBoundary(corners : List<CornerRow>) : Boundary
+    }
   }
 
   package "adapter-processing-client" as jproc {
@@ -136,7 +205,7 @@ package "ingestion-server (Java)" {
       + fetchActiveEvents() : List<Event>
     }
     class EventMapper <<static>> {
-      + {static} toDomain(dto : EventDto) : Event
+      ~ {static} toDomain(dto : EventDto) : Event
     }
     class "EventDto" as JEventDto <<record>> {
       eventId : UUID
@@ -166,16 +235,29 @@ package "ingestion-server (Java)" {
     }
     class LoggingPositionPublisher
     class EmptyActiveEventSource
-    class DemoEventSeeder
+    class DemoEventSeeder {
+      - eventId : UUID
+      - sendInterval : Duration
+      - duration : Duration
+    }
   }
 
   package "bootstrap" as jboot {
     class IngestionServerApplication
     class UseCaseConfig
+    class SchedulingConfig
     class ActiveEventSync {
       + run(args : ApplicationArguments) : void
     }
-    class MobileAppLinks
+    class EndedEventCleaner {
+      ~ deleteEndedEvents() : void
+    }
+    class EventDbLogger {
+      ~ {static} describe(jdbcUrl : String) : String
+    }
+    class MobileAppLinks {
+      + print(label : String, baseUrl : String) : void
+    }
     class LocalLinkPrinter
     class CloudflareTunnel
   }
@@ -218,13 +300,19 @@ package "processing-server (C#)" {
       + Accuracy : int
     }
     class HistoryEntry {
+      + EventId : Guid
+      + Timestamp : DateTime
+      + ParticipantCount : int
+    }
+    class ZoneHistoryEntry {
+      + ZoneId : Guid
       + Timestamp : DateTime
       + ParticipantCount : int
     }
     class Organizer {
       + Username : string
-      + Password : string
-      + HasChangedPassword : bool
+      + PasswordHash : string
+      + MustChangePassword : bool
     }
     class Participant {
       + HasConsented : bool
@@ -237,34 +325,7 @@ package "processing-server (C#)" {
     }
     class "ReceivePositionService" as CReceive {
       + {static} MaxAccuracyMeters : double = 50
-    }
-    class EventService {
-      + CreateAsync(name, startTime, endTime, sendInterval, geoPoints, ct) : Task<Event>
-      + EditAsync(id, name, startTime, endTime, sendInterval, geoPoints, ct) : Task<Event>
-      + GetEventAsync(eventId : Guid, ct : CancellationToken) : Task<Event>
-      + AddZoneAsync(eventId : Guid, name : string, geoPoints, ct) : Task<Zone>
-      + DeleteZoneAsync(eventId : Guid, zoneId : Guid, ct : CancellationToken) : Task
-      + DeleteAsync(eventId : Guid, ct : CancellationToken) : Task
-      + GetActiveAsync(ct : CancellationToken) : Task<IReadOnlyList<Event>>
-    }
-    interface IEventChangePublisher {
-      + PublishCreatedAsync(createdEvent : Event, ct : CancellationToken) : Task
-      + PublishUpdatedAsync(updatedEvent : Event, ct : CancellationToken) : Task
-      + PublishDeletedAsync(eventId : Guid, ct : CancellationToken) : Task
-    }
-    interface IEventRepository {
-      + SaveAsync(eventToSave : Event, ct : CancellationToken) : Task
-      + UpdateAsync(eventToUpdate : Event, ct : CancellationToken) : Task
-      + GetEventAsync(id : Guid) : Task<Event?>
-      + GetActiveAsync(now : DateTime, ct : CancellationToken) : Task<IReadOnlyList<Event>>
-      + DeleteAsync(id : Guid, ct : CancellationToken) : Task<bool>
-    }
-    class "ZoneNotFoundException" as CZoneNotFound <<exception>> {
-      + EventId : Guid
-      + ZoneId : Guid
-    }
-    class "EventNotFoundException" as CEventNotFound <<exception>> {
-      + EventId : Guid
+      - _time : TimeProvider
     }
     class PositionReceived <<record>> {
       SessionId : Guid
@@ -274,6 +335,38 @@ package "processing-server (C#)" {
       Longitude : double
       Accuracy : double
       Timestamp : DateTimeOffset
+    }
+    class EventService {
+      + CreateAsync(name, startTime, endTime, sendInterval, geoPoints, ct) : Task<Event>
+      + EditAsync(id, name, startTime, endTime, sendInterval, geoPoints, ct) : Task<Event>
+      + GetEventAsync(eventId : Guid, ct : CancellationToken) : Task<Event>
+      + GetAllAsync(ct : CancellationToken) : Task<IReadOnlyList<Event>>
+      + GetActiveAsync(ct : CancellationToken) : Task<IReadOnlyList<Event>>
+      + AddZoneAsync(eventId : Guid, name : string, geoPoints, ct) : Task<Zone>
+      + DeleteZoneAsync(eventId : Guid, zoneId : Guid, ct : CancellationToken) : Task
+      + DeleteAsync(eventId : Guid, ct : CancellationToken) : Task
+      - GetExistingAsync(eventId : Guid) : Task<Event>
+    }
+    interface IEventRepository {
+      + SaveAsync(eventToSave : Event, ct : CancellationToken) : Task
+      + UpdateAsync(eventToUpdate : Event, ct : CancellationToken) : Task
+      + GetEventAsync(id : Guid) : Task<Event?>
+      + GetAllAsync(ct : CancellationToken) : Task<IReadOnlyList<Event>>
+      + GetActiveAsync(now : DateTime, ct : CancellationToken) : Task<IReadOnlyList<Event>>
+      + DeleteAsync(id : Guid, ct : CancellationToken) : Task<bool>
+      + DeleteEndedBeforeAsync(cutoff : DateTime, ct : CancellationToken) : Task<int>
+    }
+    interface IEventChangePublisher {
+      + PublishCreatedAsync(createdEvent : Event, ct : CancellationToken) : Task
+      + PublishUpdatedAsync(updatedEvent : Event, ct : CancellationToken) : Task
+      + PublishDeletedAsync(eventId : Guid, ct : CancellationToken) : Task
+    }
+    class "EventNotFoundException" as CEventNotFound <<exception>> {
+      + EventId : Guid
+    }
+    class "ZoneNotFoundException" as CZoneNotFound <<exception>> {
+      + EventId : Guid
+      + ZoneId : Guid
     }
     interface ILiveEventMonitor {
       + EventChanged(changedEvent : Event) : void
@@ -293,7 +386,6 @@ package "processing-server (C#)" {
     }
     class GridAggregator {
       - _eventName : string
-      - _zones : IReadOnlyList<Zone>
       - _minLat : double
       - _minLon : double
       - _cellSizeLat : double
@@ -322,6 +414,29 @@ package "processing-server (C#)" {
       + Capacity : int?
       + Count : int
     }
+    class ParticipantCounter {
+      + Add(eventId : Guid, sessionId : Guid, position : GeoPoint) : void
+      + TakeWindow() : IReadOnlyList<EventWindow>
+    }
+    class EventWindow {
+      + EventId : Guid
+      + CountInside(area : Boundary) : int
+    }
+    class RecordHistoryService {
+      + RecordAsync(timestamp : DateTime, ct : CancellationToken) : Task<int>
+    }
+    interface IHistoryRepository {
+      + SaveAsync(eventEntries, zoneEntries, ct) : Task
+      + DeleteOlderThanAsync(cutoff : DateTime, ct : CancellationToken) : Task<int>
+    }
+    class DeleteExpiredHistoryService {
+      + DeleteExpiredAsync(now : DateTime, ct : CancellationToken) : Task<ExpiredDataDeleted>
+      + {static} CutoffFor(now : DateTime) : DateTime
+    }
+    class ExpiredDataDeleted <<record>> {
+      Events : int
+      HistoryEntries : int
+    }
   }
 
   package "CrowdControl.Infrastructure.Messaging" as cmsg {
@@ -329,15 +444,46 @@ package "processing-server (C#)" {
     class PositionMessage <<static>> {
       + {static} Deserialize(body : ReadOnlySpan<byte>) : PositionReceived
     }
+    class RabbitMqEventChangePublisher {
+      - _connection : IConnection?
+      - _channel : IChannel?
+      - PublishAsync(eventId, body, routingKey, ct) : Task
+    }
+    class LoggingEventChangePublisher
+    class EventChangeMessage <<static>> {
+      + {static} From(source : Event) : EventMessage
+      + {static} Serialize(source : Event) : byte[]
+      + {static} SerializeDeleted(eventId : Guid) : byte[]
+    }
+    class "EventMessage" as CEventMessage <<record>> {
+      EventId : Guid
+      Name : string
+      StartTime : DateTime
+      EndTime : DateTime
+      SendIntervalSeconds : int
+    }
+    class "ZoneMessage" as CZoneMessage <<record>> {
+      ZoneId : Guid
+      Name : string
+    }
+    class "GeoPointMessage" as CGeoPointMessage <<record>> {
+      Latitude : double
+      Longitude : double
+    }
+    class "EventDeletedMessage" as CEventDeletedMessage <<record>> {
+      EventId : Guid
+    }
     class RabbitMqOptions {
       + Host : string
       + Port : int
       + Username : string
       + Password : string
       + PositionsQueue : string
+      + EventChangesExchange : string
     }
     class MessagingServiceCollectionExtensions <<static>> {
       + {static} AddRabbitMqMessaging(...) : IServiceCollection
+      + {static} AddFakeMessaging(...) : IServiceCollection
     }
   }
 
@@ -345,19 +491,54 @@ package "processing-server (C#)" {
     class MainDbContext
     class EfEventRepository {
       - db : MainDbContext
-      + SaveAsync(eventToSave : Event, ct) : Task
-      + UpdateAsync(eventToUpdate : Event, ct) : Task
-      + GetEventAsync(id : Guid) : Task<Event?>
-      + GetActiveAsync(now : DateTime, ct) : Task<IReadOnlyList<Event>>
-      + DeleteAsync(id : Guid, ct) : Task<bool>
     }
     class InMemoryEventRepository {
       - _events : ConcurrentDictionary<Guid, Event>
-      + SaveAsync(eventToSave : Event, ct) : Task
-      + UpdateAsync(eventToUpdate : Event, ct) : Task
-      + GetEventAsync(id : Guid) : Task<Event?>
-      + GetActiveAsync(now : DateTime, ct) : Task<IReadOnlyList<Event>>
-      + DeleteAsync(id : Guid, ct) : Task<bool>
+    }
+    class EfHistoryRepository {
+      - db : MainDbContext
+    }
+    class InMemoryHistoryRepository {
+      + DeleteForEvent(eventId : Guid, zoneIds) : int
+      + DeleteZonesNotIn(existingZoneIds) : int
+    }
+    class EventRecord {
+      + Id : Guid
+      + Name : string
+      + StartTime : DateTime
+      + EndTime : DateTime
+      + SendInterval : int
+    }
+    class EventPerimeterRecord {
+      + EventId : Guid
+      + CornerNo : int
+      + Latitude : double
+      + Longitude : double
+    }
+    class ZoneRecord {
+      + Id : Guid
+      + EventId : Guid
+      + Name : string
+      + Capacity : int?
+    }
+    class ZoneBoundaryRecord {
+      + ZoneId : Guid
+      + CornerNo : int
+      + Latitude : double
+      + Longitude : double
+    }
+    interface ICornerRecord
+    class EventRecordMapping <<static>> {
+      + {static} ToRecord(source : Event) : EventRecord
+      + {static} CopyFrom(record : EventRecord, source : Event) : void
+      + {static} ToDomain(record : EventRecord) : Event
+    }
+    class MainDbSeeder <<static>> {
+      + {static} SeedIfEmptyAsync(db, utcNow, ct) : Task<bool>
+    }
+    class MainDbConnectionString <<static>> {
+      + {static} Normalize(connectionString : string) : string
+      + {static} Describe(normalizedConnectionString : string) : string
     }
     class PersistenceServiceCollectionExtensions <<static>> {
       + {static} AddPersistence(...) : IServiceCollection
@@ -365,18 +546,20 @@ package "processing-server (C#)" {
   }
 
   package "CrowdControl.Api" as capi {
-    class HeatmapController {
-      + GetSnapshot() : ActionResult<HeatmapSnapshotDto>
-    }
     class EventsController {
+      + ListEvents(ct) : Task<ActionResult<List<EventDto>>>
+      + GetEvent(eventId : Guid, ct) : Task<ActionResult<EventDto>>
+      + GetActiveEvents(ct) : Task<ActionResult<List<EventDto>>>
       + CreateEvent(request : CreateEventRequestDto, ct) : Task<ActionResult<EventDto>>
       + EditEvent(id : Guid, request : EditEventRequestDto, ct) : Task<ActionResult<EventDto>>
-      + GetEvent(eventId : Guid, ct) : Task<ActionResult<EventDto>>
       + DeleteEvent(eventId : Guid, ct) : Task<IActionResult>
-      + DeleteZone(eventId : Guid, zoneId : Guid, ct) : Task<IActionResult>
       + CreateZone(eventId : Guid, request : CreateZoneRequestDto, ct) : Task<ActionResult<ZoneDto>>
-      + GetActiveEvents(ct : CancellationToken) : Task<ActionResult<List<EventDto>>>
+      + DeleteZone(eventId : Guid, zoneId : Guid, ct) : Task<IActionResult>
       - EventNotFound(exception : EventNotFoundException) : ObjectResult
+      - ZoneNotFound(exception : ZoneNotFoundException) : ObjectResult
+    }
+    class HeatmapController {
+      + GetSnapshot() : ActionResult<HeatmapSnapshotDto>
     }
     class "CreateEventRequestDto" as ApiCreateEventRequestDto {
       + Name : string
@@ -385,7 +568,6 @@ package "processing-server (C#)" {
       + SendIntervalSeconds : int
     }
     class "EditEventRequestDto" as ApiEditEventRequestDto {
-      + Id : Guid
       + Name : string
       + StartTime : DateTimeOffset
       + EndTime : DateTimeOffset
@@ -421,10 +603,14 @@ package "processing-server (C#)" {
     }
     class HeatmapHub
     class HeatmapBroadcaster
+    class HistoryRecorder
+    class ExpiredHistoryCleaner
     class LatestHeatmap {
       + Snapshot : HeatmapSnapshotDto?
     }
-    class StartupLinks <<static>>
+    class StartupLinks <<static>> {
+      + {static} PrintOnStarted(app : WebApplication) : void
+    }
     class HeatmapSnapshotMapping <<static>> {
       + {static} ToDto(snapshot : HeatmapSnapshot) : HeatmapSnapshotDto
     }
@@ -453,20 +639,26 @@ package "dashboard (C#)" {
   package "CrowdControl.Dashboard.Core" as dcore {
     interface IHeatmapFeed {
       + SnapshotReceived : event Func<HeatmapSnapshotDto, Task>
+      + IsConnected : bool
       + StartAsync(ct : CancellationToken) : Task
+      + Follow(eventId : Guid) : void
       + DisposeAsync() : ValueTask
     }
-    interface IEventFeed {
-      + CreateEvent(request : CreateEventRequestDto, ct : CancellationToken) : void
-      + EditEvent(request : EditEventRequestDto, ct : CancellationToken) : void
-      + GetEvent(id : Guid, ct : CancellationToken) : Task<EventDto?>
-    }
     interface IEventsApi {
-      + GetEventAsync(eventId : Guid, ct : CancellationToken) : Task<EventDto>
-      + CreateZoneAsync(eventId : Guid, request : CreateZoneRequestDto, ct : CancellationToken) : Task<ZoneDto>
+      + GetEventsAsync(ct) : Task<IReadOnlyList<EventDto>>
+      + GetEventAsync(eventId : Guid, ct) : Task<EventDto>
+      + CreateEventAsync(request : CreateEventRequestDto, ct) : Task<EventDto>
+      + EditEventAsync(eventId : Guid, request : EditEventRequestDto, ct) : Task<EventDto>
+      + DeleteEventAsync(eventId : Guid, ct) : Task
+      + CreateZoneAsync(eventId : Guid, request : CreateZoneRequestDto, ct) : Task<ZoneDto>
+      + DeleteZoneAsync(eventId : Guid, zoneId : Guid, ct) : Task
     }
     class "EventNotFoundException" as DashEventNotFound <<exception>> {
       + EventId : Guid
+    }
+    class "ZoneNotFoundException" as DashZoneNotFound <<exception>> {
+      + EventId : Guid
+      + ZoneId : Guid
     }
     class ApiValidationException <<exception>> {
       + Errors : IReadOnlyDictionary<string, string[]>
@@ -479,7 +671,6 @@ package "dashboard (C#)" {
       + SendIntervalSeconds : int
     }
     class "EditEventRequestDto" as DashEditEventRequestDto {
-      + Id : Guid
       + Name : string
       + StartTime : DateTimeOffset
       + EndTime : DateTimeOffset
@@ -526,29 +717,85 @@ package "dashboard (C#)" {
       + Capacity : int?
       + Count : int
     }
+    class EventLists {
+      + Active : IReadOnlyList<EventDto>
+      + Past : IReadOnlyList<EventDto>
+      + Now : DateTime
+      + {static} Split(events, now : DateTime) : EventLists
+      + IsRunning(e : EventDto) : bool
+      + NextChange() : DateTime?
+    }
+    class ZoneStatus {
+      + {static} WarningShare : double = 0.9
+      + Count : int?
+      + Capacity : int?
+      + {static} LevelFor(count : int?, capacity : int?) : ZoneLevel
+      + {static} For(e : EventDto, snapshot : HeatmapSnapshotDto?) : IReadOnlyList<ZoneStatus>
+      + {static} IsFor(e : EventDto, snapshot : HeatmapSnapshotDto) : bool
+      + {static} ZonesDiffer(e : EventDto, snapshot : HeatmapSnapshotDto) : bool
+      + {static} ZoneNamesKey(snapshot : HeatmapSnapshotDto) : string
+    }
+    enum ZoneLevel {
+      None
+      Ok
+      Warning
+      Over
+    }
+    enum DataMode {
+      Real
+      SimulatedPositions
+      AllFake
+    }
+    class DataModes <<static>> {
+      + {static} FromAddress(address : string) : DataMode?
+      + {static} Choose(fromAddress : DataMode?, remembered : DataMode?) : DataMode
+      + {static} AddressFor(address, relativePath, mode : DataMode) : string
+      + {static} UsesApi(mode : DataMode) : bool
+      + {static} SimulatesPositions(mode : DataMode) : bool
+    }
+    class CurrentDataMode {
+      + Mode : DataMode
+    }
+    class DataRetention <<static>> {
+      + {static} Next(events, now : DateTime) : PlannedDeletion?
+    }
+    class PlannedDeletion <<record>> {
+      Event : EventDto
+      DeletedAt : DateTime
+    }
+    class SendIntervals <<static>> {
+      + {static} MinimumSeconds : int = 10
+      + {static} DefaultSeconds : int = 30
+      + {static} Options : IReadOnlyList<SendIntervalOption>
+    }
+    class SendIntervalOption <<record>> {
+      Seconds : int
+      Text : string
+    }
+    class DanishPostcodes <<static>> {
+      + {static} Find(text : string?) : Postcode?
+    }
+    class Postcode <<record>> {
+      Code : string
+      Town : string
+      Latitude : double
+      Longitude : double
+    }
   }
 
   package "CrowdControl.Dashboard.Adapters" as dadapters {
     class SignalRHeatmapFeed {
       - _hub : HubConnection?
+      + {static} RetryInterval : TimeSpan = 5 s
     }
     class FakeHeatmapFeed {
       - _interval : TimeSpan
       - _random : Random
-      + NextSnapshot() : HeatmapSnapshotDto
+      + NextSnapshot(demoEvent : EventDto?) : HeatmapSnapshotDto
     }
-    class ApiAddress <<record>> {
-      BaseUrl : Uri
-      + {static} From(template : string?, dashboardAddress : Uri) : ApiAddress
-      + Resolve(path : string) : Uri
-    }
-    class ServiceCollectionExtensions <<static>> {
-      + {static} AddHeatmapFeed(api : ApiAddress, useFake : Func<IServiceProvider, bool>) : IServiceCollection
-      + {static} AddEventsApi(api : ApiAddress, useFake : Func<IServiceProvider, bool>) : IServiceCollection
-    }
-    class EventFeed {
-      - _api : ApiAddress
-      - _httpClient : HttpClient
+    class SimulatedHeatmapFeed {
+      + Follow(eventId : Guid) : void
+      + NextSnapshot(e : EventDto) : HeatmapSnapshotDto
     }
     class HttpEventsApi {
       - _api : ApiAddress
@@ -556,35 +803,96 @@ package "dashboard (C#)" {
       + {static} NormalizeKeys(errors) : IReadOnlyDictionary<string, string[]>
     }
     class FakeEventsApi {
-      + {static} DemoEventId : Guid
       - _events : List<EventDto>
+    }
+    class FakeSmukfest <<static>> {
+      + {static} Stages : IReadOnlyList<Stage>
+      + {static} Area() : List<GeoPointDto>
+      + {static} Zones() : List<ZoneDto>
+    }
+    class Polygons <<static>> {
+      + {static} Contains(area, latitude, longitude) : bool
+    }
+    class ApiAddress <<record>> {
+      BaseUrl : Uri
+      + {static} From(template : string?, dashboardAddress : Uri) : ApiAddress
+      + Resolve(path : string) : Uri
+    }
+    class ServiceCollectionExtensions <<static>> {
+      + {static} AddDataMode() : IServiceCollection
+      + {static} AddHeatmapFeed(api : ApiAddress) : IServiceCollection
+      + {static} AddEventsApi(api : ApiAddress) : IServiceCollection
     }
   }
 
   package "CrowdControl.Dashboard" as dui {
     class MapService {
-      - _mapInitialized : bool
       + PolygonCompleted : event Action<List<GeoPointDto>>
-      + InitializeAsync() : Task
-      + ShowEventAsync(eventToShow : EventDto) : Task
-      + DisposeAsync() : ValueTask
+      + InitializeAsync(startHeatmapFeed : bool) : Task
+      + ShowEventAsync(eventToShow : EventDto, clickableZones : bool) : Task
+      + SelectZoneAsync(zoneId : Guid) : Task
+      + RenderHeatmapAsync(snapshot : HeatmapSnapshotDto) : Task
+      + ClearHeatmapAsync() : Task
+      + UpdateZoneLabelsAsync(labels : IEnumerable<ZoneLabel>) : Task
+      + ZoomToAsync(latitude, longitude, zoom : int) : Task
       + StartPolygonDrawingAsync() : Task
       + FinishPolygonDrawingAsync() : Task
       + CancelPolygonDrawingAsync() : Task
+      + RemoveLastPointAsync() : Task
+      + ChangePolygonDrawing(polygon : List<GeoPointDto>) : Task
       + OnPolygonCompleted(coordinates : List<GeoPointDto>) : Task
     }
+    class ZoneLabel <<record>> {
+      ZoneId : Guid
+      Text : string
+      Level : string
+    }
+    class EventListService {
+      + Lists : EventLists?
+      + LoadFailed : bool
+      + Changed : event Action
+      + StartAsync() : Task
+    }
+    class DataModeAddress {
+      + StartAsync() : Task
+    }
+    class MainLayout <<razor>>
+    class NavMenu <<razor>>
     class Home <<razor>>
-    class CreateEvent <<razor>>
-    class EditEvent <<razor>>
-    class EventZones <<razor>> {
+    class ActiveEvent <<razor>> {
       + EventId : Guid
     }
+    class EventEditor <<razor>> {
+      + EventId : Guid?
+    }
+    class PastEvent <<razor>> {
+      + EventId : Guid
+    }
+    class Settings <<razor>>
     class EventNotFound <<razor>>
+    class NotFound <<razor>>
+    class ConfirmDialog <<razor>> {
+      + Open : bool
+      + Title : string
+      + Body : string
+      + ConfirmText : string
+      + OnConfirm : EventCallback
+      + OnCancel : EventCallback
+    }
+    class DeleteEventButton <<razor>> {
+      + Event : EventDto
+    }
+    class DeleteZoneButton <<razor>> {
+      + EventId : Guid
+      + Zone : ZoneDto
+      + OnDeleted : EventCallback<Guid>
+    }
+    class PlaceSearch <<razor>>
   }
 }
 
 ' --- Java: domain
-JBoundary "1" o-- "3..*" JGeoPoint
+JBoundary "1" o-- "3..*" JGeoPoint : geoPoints
 JEvent "1" *-- "1" JBoundary : perimeter
 JEvent "1" *-- "0..*" JZone : zones
 JZone "1" *-- "1" JBoundary : boundary
@@ -592,41 +900,62 @@ JPosition --> "1" JSessionId
 JPosition --> "1" JGeoPoint
 JFiltered --> "1" JPosition
 
-' --- Java: application and adapters
+' --- Java: application
 ReceivePositionService ..|> ReceivePositionUseCase
 ReceivePositionService --> RateLimiter
 ReceivePositionService --> ActiveEventRepository
 ReceivePositionService --> PositionPublisher
 ReceivePositionService ..> OutsideActiveEventException : <<throws>>
 ReceivePositionService ..> RateLimitExceededException : <<throws>>
-PositionController --> ReceivePositionUseCase
-PositionController ..> PositionRequest
 GetEventInfoService ..|> GetEventInfoUseCase
 GetEventInfoService --> ActiveEventRepository
-GetEventInfoService ..> EventNotFoundException : <<throws>>
-EventInfoController --> GetEventInfoUseCase
-EventInfoController ..> EventInfoResponse
-UseCaseConfig ..> GetEventInfoService : <<create>>
-RabbitPositionPublisher ..|> PositionPublisher
-RabbitPositionPublisher ..> PosData
-LoggingPositionPublisher ..|> PositionPublisher
-InMemoryActiveEventRepository ..|> ActiveEventRepository
-InMemoryRateLimiter ..|> RateLimiter
-DemoEventSeeder --> ActiveEventRepository
-UseCaseConfig ..> ReceivePositionService : <<create>>
+GetEventInfoService ..> JEventNotFound : <<throws>>
 SyncActiveEventsService ..|> SyncActiveEventsUseCase
 SyncActiveEventsService --> ActiveEventSource
 SyncActiveEventsService --> ActiveEventRepository
+ApplyEventChangeService ..|> ApplyEventChangeUseCase
+ApplyEventChangeService --> ActiveEventRepository
+DeleteEndedEventsService ..|> DeleteEndedEventsUseCase
+DeleteEndedEventsService --> ActiveEventRepository
+
+' --- Java: adapters
+PositionController --> ReceivePositionUseCase
+PositionController ..> PositionRequest
+EventInfoController --> GetEventInfoUseCase
+EventInfoController ..> EventInfoResponse
+EventChangeListener --> ApplyEventChangeUseCase
+EventChangeListener ..> EventMessageMapper
+EventChangeListener ..> EventDeletedMessage
+EventMessageMapper ..> EventMessage
+EventMessageMapper ..> JEvent : <<create>>
+EventMessage *-- "3..*" GeoPointMessage : area
+EventMessage *-- "0..*" ZoneMessage : zones
+ZoneMessage *-- "3..*" GeoPointMessage : area
+RabbitPositionPublisher ..|> PositionPublisher
+RabbitPositionPublisher ..> PosData
+JdbcActiveEventRepository ..|> ActiveEventRepository
+JdbcActiveEventRepository ..> EventRows
 ProcessingActiveEventSource ..|> ActiveEventSource
 ProcessingActiveEventSource ..> EventMapper
-EmptyActiveEventSource ..|> ActiveEventSource
 EventMapper ..> JEventDto
 EventMapper ..> JEvent : <<create>>
 JEventDto *-- "3..*" JGeoPointDto : area
 JEventDto *-- "0..*" JZoneDto : zones
 JZoneDto *-- "3..*" JGeoPointDto : area
+LoggingPositionPublisher ..|> PositionPublisher
+InMemoryActiveEventRepository ..|> ActiveEventRepository
+InMemoryRateLimiter ..|> RateLimiter
+EmptyActiveEventSource ..|> ActiveEventSource
+DemoEventSeeder --> ActiveEventRepository
+
+' --- Java: bootstrap
+UseCaseConfig ..> ReceivePositionService : <<create>>
+UseCaseConfig ..> GetEventInfoService : <<create>>
 UseCaseConfig ..> SyncActiveEventsService : <<create>>
+UseCaseConfig ..> ApplyEventChangeService : <<create>>
+UseCaseConfig ..> DeleteEndedEventsService : <<create>>
 ActiveEventSync --> SyncActiveEventsUseCase
+EndedEventCleaner --> DeleteEndedEventsUseCase
 LocalLinkPrinter --> MobileAppLinks
 CloudflareTunnel --> MobileAppLinks
 
@@ -636,48 +965,73 @@ CEvent "1" *-- "1" CBoundary : Perimeter
 CEvent "1" *-- "0..*" CZone : Zones
 CZone "1" *-- "1" CBoundary : Boundary
 CPosition --> "1" CGeoPoint
-HistoryEntry --> "1" CEvent
-CEvent ..> CBoundary : Contains(zonens område)
+HistoryEntry --> "1" CEvent : EventId
+ZoneHistoryEntry --> "1" CZone : ZoneId
 
-' --- C#: application, infrastructure and api
+' --- C#: application
 CReceive ..|> IReceivePositionUseCase
+CReceive ..> PositionReceived
 CReceive --> LiveEventMonitor : Add(...)
+CReceive --> ParticipantCounter : Add(...)
+EventService --> IEventRepository
+EventService --> IEventChangePublisher
+EventService --> ILiveEventMonitor
+EventService ..> CEvent : <<create>>
+EventService ..> CZone : <<create>>
+EventService ..> CEventNotFound : <<throws>>
+EventService ..> CZoneNotFound : <<throws>>
 LiveEventMonitor ..|> ILiveEventMonitor
 LiveEventMonitor --> "0..*" CEvent : kørende events
 LiveEventMonitor ..> GridAggregator : <<create>> pr. event og snapshot
 LiveOverviewService --> LiveEventMonitor
 LiveOverviewService --> IEventRepository
-EventService --> ILiveEventMonitor
 GridAggregator --> "0..*" CZone
 GridAggregator ..> CBoundary : Contains(punkt)
-GridAggregator *-- "0..*" GridCell
-GridAggregator *-- "0..*" ZoneCount
 GridAggregator ..> HeatmapSnapshot : <<create>>
 HeatmapSnapshot *-- "0..*" GridCell : Cells
 HeatmapSnapshot *-- "0..*" ZoneCount : Zones
+ParticipantCounter ..> EventWindow : <<create>>
+RecordHistoryService --> ParticipantCounter
+RecordHistoryService --> IHistoryRepository
+RecordHistoryService --> IEventRepository
+RecordHistoryService ..> HistoryEntry : <<create>>
+RecordHistoryService ..> ZoneHistoryEntry : <<create>>
+DeleteExpiredHistoryService --> IHistoryRepository
+DeleteExpiredHistoryService --> IEventRepository
+DeleteExpiredHistoryService ..> ExpiredDataDeleted : <<create>>
+
+' --- C#: infrastructure
 RabbitMqPositionConsumer --> RabbitMqOptions
 RabbitMqPositionConsumer ..> PositionMessage
 RabbitMqPositionConsumer ..> IReceivePositionUseCase
-PositionMessage ..> PositionReceived
-HeatmapBroadcaster ..> LiveOverviewService : scope pr. tick
-HeatmapBroadcaster ..> HeatmapSnapshotMapping : ToDto()
-HeatmapBroadcaster --> LatestHeatmap
-HeatmapBroadcaster ..> HeatmapHub : IHubContext
-HeatmapSnapshotMapping ..> HeatmapSnapshot
-HeatmapSnapshotMapping ..> ApiSnapshotDto : <<create>>
-ApiSnapshotDto *-- "0..*" ApiCellDto : Cells
-ApiSnapshotDto *-- "0..*" ApiZoneCountDto : Zones
-LatestHeatmap --> "0..1" ApiSnapshotDto : Snapshot
-HeatmapController --> LatestHeatmap
-EventService --> IEventRepository
-EventService --> IEventChangePublisher
-EventService ..> CEvent : <<create>>
-EventService ..> CZone : <<create>>
-EventService ..> CEventNotFound : <<throws>>
-EventService ..> CZoneNotFound : <<throws>>
-InMemoryEventRepository ..|> IEventRepository
+PositionMessage ..> PositionReceived : <<create>>
+RabbitMqEventChangePublisher ..|> IEventChangePublisher
+RabbitMqEventChangePublisher --> RabbitMqOptions
+RabbitMqEventChangePublisher ..> EventChangeMessage
+LoggingEventChangePublisher ..|> IEventChangePublisher
+EventChangeMessage ..> CEventMessage : <<create>>
+EventChangeMessage ..> CEventDeletedMessage : <<create>>
+CEventMessage *-- "3..*" CGeoPointMessage : Area
+CEventMessage *-- "0..*" CZoneMessage : Zones
+CZoneMessage *-- "3..*" CGeoPointMessage : Area
 EfEventRepository ..|> IEventRepository
 EfEventRepository --> MainDbContext : db
+EfEventRepository ..> EventRecordMapping
+InMemoryEventRepository ..|> IEventRepository
+InMemoryEventRepository --> InMemoryHistoryRepository : history
+EfHistoryRepository ..|> IHistoryRepository
+EfHistoryRepository --> MainDbContext : db
+InMemoryHistoryRepository ..|> IHistoryRepository
+EventRecordMapping ..> EventRecord
+EventRecordMapping ..> CEvent
+EventRecord *-- "3..*" EventPerimeterRecord : Perimeter
+EventRecord *-- "0..*" ZoneRecord : Zones
+ZoneRecord *-- "3..*" ZoneBoundaryRecord : Boundary
+EventPerimeterRecord ..|> ICornerRecord
+ZoneBoundaryRecord ..|> ICornerRecord
+MainDbSeeder ..> MainDbContext
+
+' --- C#: api
 EventsController --> EventService
 EventsController ..> ApiCreateEventRequestDto
 EventsController ..> ApiEditEventRequestDto
@@ -696,68 +1050,121 @@ ApiCreateZoneRequestDto *-- "3..*" ApiGeoPointDto : Area
 ApiEventDto *-- "3..*" ApiGeoPointDto : Area
 ApiEventDto *-- "0..*" ApiZoneDto : Zones
 ApiZoneDto *-- "3..*" ApiGeoPointDto : Area
+HeatmapBroadcaster ..> LiveOverviewService : scope pr. tick
+HeatmapBroadcaster ..> HeatmapSnapshotMapping : ToDto()
+HeatmapBroadcaster --> LatestHeatmap
+HeatmapBroadcaster ..> HeatmapHub : IHubContext
+HeatmapSnapshotMapping ..> HeatmapSnapshot
+HeatmapSnapshotMapping ..> ApiSnapshotDto : <<create>>
+ApiSnapshotDto *-- "0..*" ApiCellDto : Cells
+ApiSnapshotDto *-- "0..*" ApiZoneCountDto : Zones
+LatestHeatmap --> "0..1" ApiSnapshotDto : Snapshot
+HeatmapController --> LatestHeatmap
+HistoryRecorder ..> RecordHistoryService : scope pr. vindue
+ExpiredHistoryCleaner ..> DeleteExpiredHistoryService : scope pr. døgn
 
-' --- C#: dashboard (Core <- Adapters <- Dashboard)
+' --- Dashboard: Core
 DashSnapshotDto *-- "0..*" DashCellDto : Cells
 DashSnapshotDto *-- "0..*" DashZoneCountDto : Zones
-IHeatmapFeed ..> DashSnapshotDto
-SignalRHeatmapFeed ..|> IHeatmapFeed
-SignalRHeatmapFeed --> ApiAddress
-FakeHeatmapFeed ..|> IHeatmapFeed
-ServiceCollectionExtensions ..> SignalRHeatmapFeed : <<create>>
-ServiceCollectionExtensions ..> FakeHeatmapFeed : <<create>>
-Home --> MapService
-MapService --> IHeatmapFeed
 DashCreateEventRequestDto *-- "3..*" DashGeoPointDto : Area
 DashEditEventRequestDto *-- "3..*" DashGeoPointDto : Area
 DashEventDto *-- "3..*" DashGeoPointDto : Area
 DashEventDto *-- "0..*" DashZoneDto : Zones
 DashZoneDto *-- "3..*" DashGeoPointDto : Area
 DashCreateZoneRequestDto *-- "3..*" DashGeoPointDto : Area
-IEventFeed ..> DashCreateEventRequestDto
-IEventFeed ..> DashEditEventRequestDto
-EventFeed ..|> IEventFeed
-EventFeed --> ApiAddress
-CreateEvent --> MapService
-CreateEvent --> IEventFeed
-EditEvent --> MapService
-EditEvent --> IEventFeed
+IHeatmapFeed ..> DashSnapshotDto
 IEventsApi ..> DashEventDto
-IEventsApi ..> DashCreateZoneRequestDto
 IEventsApi ..> DashEventNotFound : <<throws>>
+IEventsApi ..> DashZoneNotFound : <<throws>>
 IEventsApi ..> ApiValidationException : <<throws>>
+EventLists --> "0..*" DashEventDto
+ZoneStatus --> "1" DashZoneDto : Zone
+ZoneStatus ..> ZoneLevel
+CurrentDataMode --> DataMode
+DataModes ..> DataMode
+DataRetention ..> PlannedDeletion : <<create>>
+SendIntervals *-- "0..*" SendIntervalOption
+DanishPostcodes *-- "0..*" Postcode
+
+' --- Dashboard: Adapters
+SignalRHeatmapFeed ..|> IHeatmapFeed
+SignalRHeatmapFeed --> ApiAddress
+FakeHeatmapFeed ..|> IHeatmapFeed
+FakeHeatmapFeed --> IEventsApi
+SimulatedHeatmapFeed ..|> IHeatmapFeed
+SimulatedHeatmapFeed --> IEventsApi
+SimulatedHeatmapFeed ..> Polygons
 HttpEventsApi ..|> IEventsApi
 HttpEventsApi --> ApiAddress
 HttpEventsApi ..> ValidationProblemDto : læser 400
 FakeEventsApi ..|> IEventsApi
-ServiceCollectionExtensions ..> HttpEventsApi : <<create>>
-ServiceCollectionExtensions ..> FakeEventsApi : <<create>>
-EventZones --> MapService
-EventZones --> IEventsApi
-EventZones ..> EventNotFound : navigerer ved 404
-MapService ..> DashEventDto
+FakeEventsApi ..> FakeSmukfest
+FakeHeatmapFeed ..> FakeSmukfest
+ServiceCollectionExtensions ..> CurrentDataMode : <<create>>
+ServiceCollectionExtensions ..> SignalRHeatmapFeed : vælger efter DataMode
+ServiceCollectionExtensions ..> SimulatedHeatmapFeed : vælger efter DataMode
+ServiceCollectionExtensions ..> FakeHeatmapFeed : vælger efter DataMode
+ServiceCollectionExtensions ..> HttpEventsApi : vælger efter DataMode
+ServiceCollectionExtensions ..> FakeEventsApi : vælger efter DataMode
 
-note "Java -> RabbitMQ -> C#: PosData serialiseres til JSON\nog læses som PositionReceived (samme felter).\nIngen kodeafhængighed - kontrakten er\ncontracts/schemas/rabbitMQ/PositionReceived.v1.json" as N1
+' --- Dashboard: UI
+MapService --> IHeatmapFeed
+MapService ..> ZoneLabel
+EventListService --> IEventsApi
+EventListService --> EventLists
+DataModeAddress --> CurrentDataMode
+MainLayout --> NavMenu
+NavMenu --> EventListService
+Home --> EventListService
+Settings --> EventListService
+Settings ..> DataRetention
+ActiveEvent --> IEventsApi
+ActiveEvent --> IHeatmapFeed
+ActiveEvent --> MapService
+ActiveEvent ..> ZoneStatus
+ActiveEvent ..> DeleteEventButton
+ActiveEvent ..> DeleteZoneButton
+EventEditor --> IEventsApi
+EventEditor --> MapService
+EventEditor ..> SendIntervals
+EventEditor ..> PlaceSearch
+EventEditor ..> DeleteEventButton
+EventEditor ..> DeleteZoneButton
+PastEvent --> IEventsApi
+PastEvent --> MapService
+PastEvent ..> DeleteEventButton
+PlaceSearch --> MapService
+PlaceSearch ..> DanishPostcodes
+DeleteEventButton --> IEventsApi
+DeleteEventButton ..> ConfirmDialog
+DeleteZoneButton --> IEventsApi
+DeleteZoneButton ..> ConfirmDialog
+ActiveEvent ..> EventNotFound : navigerer ved 404
+EventEditor ..> EventNotFound : navigerer ved 404
+PastEvent ..> EventNotFound : navigerer ved 404
+DeleteZoneButton ..> EventNotFound : navigerer ved 404
+
+note "Java -> RabbitMQ -> C#: PosData serialiseres til JSON\nog læses som PositionReceived (samme felter).\nIngen kodeafhængighed; kontrakten er\ncontracts/schemas/rabbitMQ/PositionReceived.v1.json" as N1
 PosData .. N1
 N1 .. PositionReceived
 
-note "Api -> SignalR/REST -> dashboard: the two sets of DTOs\nare separate copies with no code dependency.\nThe contract is\ncontracts/schemas/signalr/HeatmapSnapshot.v1.json" as N2
+note "C# -> RabbitMQ -> Java: event-ændringer på exchange event-changes.\nC#'s EventMessage læses som Javas EventMessage (samme felter).\nIngen kodeafhængighed; kontrakterne er EventCreated.v1.json,\nEventUpdated.v1.json og EventDeleted.v1.json" as N7
+CEventMessage .. N7
+N7 .. EventMessage
+
+note "Api -> SignalR/REST -> dashboard: de to sæt DTO'er\ner adskilte kopier uden kodeafhængighed.\nKontrakten er\ncontracts/schemas/signalr/HeatmapSnapshot.v1.json" as N2
 ApiSnapshotDto .. N2
 N2 .. DashSnapshotDto
 
-note "Dashboard -> POST /events -> Api: CreateEventRequestDto\nexists on both sides with no code dependency.\nThe contract is\ncontracts/schemas/rest/CreateEventRequest.v1.json" as N3
-DashCreateEventRequestDto .. N3
-N3 .. ApiCreateEventRequestDto
+note "Dashboard -> REST -> Api: EventDto, CreateEventRequestDto,\nEditEventRequestDto og CreateZoneRequestDto findes på begge sider\nuden kodeafhængighed. Kontrakterne er contracts/schemas/rest/\nog Event/Zone i contracts/schemas/shared/common.v1.json" as N3
+DashEventDto .. N3
+N3 .. ApiEventDto
 
-note "Dashboard -> POST /events/{eventId}/zones -> Api: CreateZoneRequestDto\nfindes på begge sider uden kodeafhængighed.\nKontrakten er contracts/schemas/rest/CreateZoneRequest.v1.json.\nSvaret (201) er Zone i contracts/schemas/shared/common.v1.json" as N5
-DashCreateZoneRequestDto .. N5
-N5 .. ApiCreateZoneRequestDto
+note "Api -> GET /events/active -> ingestion-server: Api'ens EventDto\nlæses som Javas EventDto-record. Ingen kodeafhængighed;\nkontrakten er Event i contracts/schemas/shared/common.v1.json" as N4
+ApiEventDto .. N4
+N4 .. JEventDto
 
 note "Boundary: mindst 3 hjørner, og kanterne må ikke krydse hinanden.\nContains(punkt): på kanten tæller som inde.\nContains(område): alle hjørner inde og ingen kant krydser ud.\nEvent.AddZone: zonen skal ligge i Perimeter, navnet er unikt\nuden forskel på store og små bogstaver, og zoner må overlappe." as N6
 CBoundary .. N6
-
-note "Api -> GET /events/active -> ingestion-server: the Api's EventDto\nis read as Java's EventDto record. No code dependency.\nThe contract is Event in contracts/schemas/shared/common.v1.json" as N4
-ApiEventDto .. N4
-N4 .. JEventDto
 
 @enduml
