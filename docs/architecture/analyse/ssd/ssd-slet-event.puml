@@ -8,18 +8,22 @@ participant ":CrowdControl" as S
 note over A, S
   Forudsætning: eventet er oprettet (ID-13).
   Kommende, igangværende og afsluttede events kan slettes.
-  Login (ID-30) er ikke lavet endnu.
+  Login (ID-19) er ikke lavet endnu.
 end note
 
 A -> S : vælgSletEvent(eventId)
-S --> A : "Slet "navn"? Eventet og dets zoner fjernes fra listen,\nog der modtages ikke flere positioner til det.\nDet kan ikke fortrydes."
+S --> A : "Delete event?"\n"Delete "navn"? The event and its zones are removed from the list,\nand no more positions are received for it. This cannot be undone."
 
 alt arrangøren bekræfter
     A -> S : bekræftSletning(eventId)
-    alt eventet findes
-        S --> A : eventet er fjernet fra listen
-    else eventet findes ikke (fx slettet i mellemtiden)
-        S --> A : "Eventet findes ikke"
+    alt systemet svarer
+        S --> A : Home; eventet er fjernet fra listen
+        note right of S
+          Også når eventet allerede var slettet
+          (fx i en anden fane): resultatet er det samme.
+        end note
+    else systemet kan ikke nås
+        S --> A : "The event could not be deleted. Is the Api running?"
     end
 else arrangøren fortryder
     A -> S : annullér()
