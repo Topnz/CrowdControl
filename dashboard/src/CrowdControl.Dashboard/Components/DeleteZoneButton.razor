@@ -7,7 +7,7 @@
    and Edit Event. After DELETE /events/{eventId}/zones/{zoneId} it calls OnDeleted, so the page
    removes the zone and redraws the map without fetching the event again. A zone that is already
    gone ("Zone not found") counts as deleted; a deleted event opens /events/not-found. The event
-   and its own history are kept, so positions in the zone's area still count in the heatmap. *@
+   and its own history are kept, so participants in the zone's area still count in the event area's total. *@
 
 <button type="button" class="@ButtonClass" @onclick="Open">
     @if (ShowIcon)
@@ -37,7 +37,7 @@
     private string? error;
 
     private string BodyText =>
-        $"Delete zone \"{Zone.Name}\"? The zone disappears from the live overview straight away. Positions in the area still count in the heatmap.";
+        $"Delete zone \"{Zone.Name}\"? The zone disappears from the live overview straight away. Participants in the area still count in the event area's total.";
 
     private void Open()
     {
