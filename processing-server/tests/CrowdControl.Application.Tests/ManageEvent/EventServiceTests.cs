@@ -209,7 +209,7 @@ public class EventServiceTests
         DateTime start = DateTime.UtcNow.AddDays(1);
         Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Square(), CancellationToken.None);
 
-        Zone zone = await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), CancellationToken.None);
+        Zone zone = await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), null, CancellationToken.None);
 
         Assert.NotEqual(Guid.Empty, zone.Id);
         Assert.Equal("Orange Scene", zone.Name);
@@ -221,13 +221,25 @@ public class EventServiceTests
     }
 
     [Fact]
+    public async Task AddZoneAsync_WithCapacity_SavesTheCapacity()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+        Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Square(), CancellationToken.None);
+
+        Zone zone = await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), 500, CancellationToken.None);
+
+        Assert.Equal(500, zone.Capacity);
+        Assert.Equal(500, Assert.Single(created.Zones).Capacity);
+    }
+
+    [Fact]
     public async Task AddZoneAsync_TwoZones_GetDifferentIds()
     {
         DateTime start = DateTime.UtcNow.AddDays(1);
         Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Square(), CancellationToken.None);
 
-        Zone first = await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), CancellationToken.None);
-        Zone second = await _service.AddZoneAsync(created.Id, "Arena", Triangle(), CancellationToken.None);
+        Zone first = await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), null, CancellationToken.None);
+        Zone second = await _service.AddZoneAsync(created.Id, "Arena", Triangle(), null, CancellationToken.None);
 
         Assert.NotEqual(first.Id, second.Id);
         Assert.Equal(2, created.Zones.Count);
@@ -237,7 +249,7 @@ public class EventServiceTests
     public async Task AddZoneAsync_UnknownEvent_ThrowsEventNotFoundAndSavesNothing()
     {
         await Assert.ThrowsAsync<EventNotFoundException>(
-            () => _service.AddZoneAsync(Guid.NewGuid(), "Orange Scene", Triangle(), CancellationToken.None));
+            () => _service.AddZoneAsync(Guid.NewGuid(), "Orange Scene", Triangle(), null, CancellationToken.None));
 
         Assert.Equal(0, _repository.UpdateCount);
     }
@@ -249,7 +261,7 @@ public class EventServiceTests
         Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Triangle(), CancellationToken.None);
 
         ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(
-            () => _service.AddZoneAsync(created.Id, "Parkering", Square(), CancellationToken.None));
+            () => _service.AddZoneAsync(created.Id, "Parkering", Square(), null, CancellationToken.None));
 
         Assert.Equal("area", exception.ParamName);
         Assert.Empty(created.Zones);
@@ -276,7 +288,7 @@ public class EventServiceTests
         Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Square(), CancellationToken.None);
 
         ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(
-            () => _service.AddZoneAsync(created.Id, "Sløjfe", BowTie(Square()), CancellationToken.None));
+            () => _service.AddZoneAsync(created.Id, "Sløjfe", BowTie(Square()), null, CancellationToken.None));
 
         Assert.Equal("area", exception.ParamName);
         Assert.Empty(created.Zones);
@@ -288,10 +300,10 @@ public class EventServiceTests
     {
         DateTime start = DateTime.UtcNow.AddDays(1);
         Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Square(), CancellationToken.None);
-        await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), CancellationToken.None);
+        await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), null, CancellationToken.None);
 
         ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(
-            () => _service.AddZoneAsync(created.Id, "orange scene", Triangle(), CancellationToken.None));
+            () => _service.AddZoneAsync(created.Id, "orange scene", Triangle(), null, CancellationToken.None));
 
         Assert.Equal("name", exception.ParamName);
         Assert.Single(created.Zones);
@@ -355,7 +367,7 @@ public class EventServiceTests
         DateTime start = DateTime.UtcNow.AddDays(1);
         Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Triangle(), CancellationToken.None);
 
-        Zone zone = await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), CancellationToken.None);
+        Zone zone = await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), null, CancellationToken.None);
 
         Event published = Assert.Single(_publisher.Updated);
         Assert.Equal(zone.Id, Assert.Single(published.Zones).Id);
@@ -366,10 +378,10 @@ public class EventServiceTests
     {
         DateTime start = DateTime.UtcNow.AddDays(1);
         Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Triangle(), CancellationToken.None);
-        await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), CancellationToken.None);
+        await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), null, CancellationToken.None);
 
         await Assert.ThrowsAsync<ArgumentException>(
-            () => _service.AddZoneAsync(created.Id, "orange scene", Triangle(), CancellationToken.None));
+            () => _service.AddZoneAsync(created.Id, "orange scene", Triangle(), null, CancellationToken.None));
 
         Assert.Single(_publisher.Updated);
     }
@@ -383,7 +395,7 @@ public class EventServiceTests
         Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Triangle(), CancellationToken.None);
         _liveMonitor.Changed.Clear();
 
-        Zone zone = await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), CancellationToken.None);
+        Zone zone = await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), null, CancellationToken.None);
 
         Event changed = Assert.Single(_liveMonitor.Changed);
         Assert.Equal(zone.Id, Assert.Single(changed.Zones).Id);
@@ -394,7 +406,7 @@ public class EventServiceTests
     {
         DateTime start = DateTime.UtcNow.AddDays(1);
         Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Triangle(), CancellationToken.None);
-        Zone zone = await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), CancellationToken.None);
+        Zone zone = await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), null, CancellationToken.None);
         await _service.EditAsync(created.Id, "Roskilde 2026", start, start.AddHours(24), 30, Triangle(), CancellationToken.None);
         await _service.DeleteZoneAsync(created.Id, zone.Id, CancellationToken.None);
 
@@ -408,11 +420,11 @@ public class EventServiceTests
     {
         DateTime start = DateTime.UtcNow.AddDays(1);
         Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Triangle(), CancellationToken.None);
-        await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), CancellationToken.None);
+        await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), null, CancellationToken.None);
         _liveMonitor.Changed.Clear();
 
         await Assert.ThrowsAsync<ArgumentException>(
-            () => _service.AddZoneAsync(created.Id, "orange scene", Triangle(), CancellationToken.None));
+            () => _service.AddZoneAsync(created.Id, "orange scene", Triangle(), null, CancellationToken.None));
 
         Assert.Empty(_liveMonitor.Changed);
     }
@@ -497,8 +509,8 @@ public class EventServiceTests
     {
         DateTime start = DateTime.UtcNow.AddDays(1);
         Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Square(), CancellationToken.None);
-        Zone removed = await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), CancellationToken.None);
-        Zone kept = await _service.AddZoneAsync(created.Id, "Hele pladsen", Square(), CancellationToken.None);
+        Zone removed = await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), null, CancellationToken.None);
+        Zone kept = await _service.AddZoneAsync(created.Id, "Hele pladsen", Square(), null, CancellationToken.None);
         int updatesBefore = _repository.UpdateCount;
         _publisher.Updated.Clear();
 
@@ -542,7 +554,7 @@ public class EventServiceTests
     {
         DateTime start = DateTime.UtcNow.AddDays(1);
         Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Square(), CancellationToken.None);
-        await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), CancellationToken.None);
+        await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), null, CancellationToken.None);
         int updatesBefore = _repository.UpdateCount;
         _publisher.Updated.Clear();
         Guid unknownZoneId = Guid.NewGuid();
@@ -563,7 +575,7 @@ public class EventServiceTests
         DateTime start = DateTime.UtcNow.AddDays(1);
         Event first = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Square(), CancellationToken.None);
         Event second = await _service.CreateAsync("Smukfest", start, start.AddHours(12), 10, Square(), CancellationToken.None);
-        Zone zoneOfSecond = await _service.AddZoneAsync(second.Id, "Orange Scene", Triangle(), CancellationToken.None);
+        Zone zoneOfSecond = await _service.AddZoneAsync(second.Id, "Orange Scene", Triangle(), null, CancellationToken.None);
 
         await Assert.ThrowsAsync<ZoneNotFoundException>(
             () => _service.DeleteZoneAsync(first.Id, zoneOfSecond.Id, CancellationToken.None));

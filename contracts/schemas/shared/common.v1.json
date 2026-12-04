@@ -22,11 +22,16 @@
     },
     "Zone": {
       "type": "object",
-      "description": "Et delområde i et event. Kapacitet sendes ikke, da den kun bruges i processing-server.",
+      "description": "Et delområde i et event. capacity is sent in REST responses (ID-27) and left out of the messages on the event-changes exchange, since ingestion-server does not use it.",
       "properties": {
         "zoneId": { "type": "string", "format": "uuid" },
         "name": { "type": "string" },
-        "area": { "$ref": "#/$defs/Polygon" }
+        "area": { "$ref": "#/$defs/Polygon" },
+        "capacity": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "description": "Maximum number of participants (ID-27), or null if the zone has no capacity. The dashboard warns at 90 % and marks the zone when the count is above it."
+        }
       },
       "required": ["zoneId", "name", "area"],
       "additionalProperties": false

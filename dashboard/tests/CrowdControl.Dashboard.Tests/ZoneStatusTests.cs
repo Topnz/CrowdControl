@@ -22,6 +22,34 @@ public class ZoneStatusTests
         Assert.Equal(expected, status.Level);
     }
 
+    // "Notify at 90 %" in the event form is the first count that turns the zone amber
+    [Theory]
+    [InlineData(500, 450)]
+    [InlineData(10, 9)]
+    [InlineData(7, 7)]
+    [InlineData(1, 1)]
+    [InlineData(3000, 2700)]
+    public void NotifyAt_IsTheFirstCountAtWarning(int capacity, int expected)
+    {
+        Assert.Equal(expected, ZoneStatus.NotifyAt(capacity));
+        Assert.Equal(ZoneLevel.Warning, ZoneStatus.LevelFor(expected, capacity));
+        Assert.NotEqual(ZoneLevel.Warning, ZoneStatus.LevelFor(expected - 1, capacity));
+    }
+
+    // Before the first snapshot the list already shows the zone's capacity (ID-27)
+    [Fact]
+    public void WithoutSnapshot_TheCapacityComesFromTheZone()
+    {
+        EventDto e = Event("Hall A");
+        e.Zones[0] = new ZoneDto { ZoneId = e.Zones[0].ZoneId, Name = "Hall A", Area = [], Capacity = 500 };
+
+        ZoneStatus status = Assert.Single(ZoneStatus.For(e, null));
+
+        Assert.Equal(500, status.Capacity);
+        Assert.Null(status.Count);
+        Assert.Equal(ZoneLevel.None, status.Level);
+    }
+
     [Fact]
     public void Percent_IsRoundedToAWholeNumber()
     {

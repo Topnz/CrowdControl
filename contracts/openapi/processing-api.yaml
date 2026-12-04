@@ -123,7 +123,7 @@ paths:
       - $ref: '#/components/parameters/EventId'
     post:
       summary: Create a zone in an event (ID-25)
-      description: Creates one zone per call. Zones may overlap each other. Capacity is not part of this version (ID-27).
+      description: Creates one zone per call. Zones may overlap each other. A capacity (maximum number of participants) is optional (ID-27).
       operationId: createZone
       requestBody:
         required: true
@@ -145,7 +145,7 @@ paths:
               schema:
                 $ref: '../schemas/shared/common.v1.json#/$defs/Zone'
         '400':
-          description: "Name empty, fewer than 3 points, the zone does not lie inside the event's area (every corner inside and no edge crossing the area's edges), or the event already has a zone with that name (ignoring case)."
+          description: "Name empty, fewer than 3 points, capacity below 1, the zone does not lie inside the event's area (every corner inside and no edge crossing the area's edges), or the event already has a zone with that name (ignoring case)."
           content:
             application/problem+json:
               schema:

@@ -1392,6 +1392,24 @@ body {
 
 .cc-toast--warning { border-left-color: var(--cc-warning); }
 .cc-toast--danger  { border-left-color: var(--cc-danger); }
+.cc-toast--warning > .material-symbols-rounded:first-child { color: var(--cc-warning); }
+.cc-toast--danger  > .material-symbols-rounded:first-child { color: var(--cc-danger); }
+
+.cc-toast__text {
+    flex: 1 1 auto;
+    font-variant-numeric: tabular-nums;
+}
+
+.cc-toast__close {
+    align-self: flex-start;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--cc-text-muted);
+    line-height: 1;
+    cursor: pointer;
+}
+.cc-toast__close:hover { color: var(--cc-text); }
 
 /* ------------------------------------------------------------------ */
 /* 12. Sign in                                                        */

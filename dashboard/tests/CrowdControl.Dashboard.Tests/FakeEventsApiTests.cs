@@ -100,6 +100,31 @@ public class FakeEventsApiTests
     }
 
     [Fact]
+    public async Task CreateZoneAsync_WithCapacity_KeepsTheCapacity()
+    {
+        CreateZoneRequestDto request = Request("Bar", InsideTheDemoEvent());
+        request.Capacity = 300;
+
+        ZoneDto zone = await _api.CreateZoneAsync(FakeEventsApi.DemoEventId, request);
+
+        Assert.Equal(300, zone.Capacity);
+        EventDto demo = await _api.GetEventAsync(FakeEventsApi.DemoEventId);
+        Assert.Equal(300, demo.Zones.Single(existing => existing.ZoneId == zone.ZoneId).Capacity);
+    }
+
+    [Fact]
+    public async Task CreateZoneAsync_CapacityZero_ThrowsWithCapacity()
+    {
+        CreateZoneRequestDto request = Request("Bar", InsideTheDemoEvent());
+        request.Capacity = 0;
+
+        ApiValidationException exception = await Assert.ThrowsAsync<ApiValidationException>(
+            () => _api.CreateZoneAsync(FakeEventsApi.DemoEventId, request));
+
+        Assert.Contains("capacity", exception.Errors.Keys);
+    }
+
+    [Fact]
     public async Task CreateZoneAsync_NameTakenIgnoringCase_ThrowsWithName()
     {
         ApiValidationException exception = await Assert.ThrowsAsync<ApiValidationException>(

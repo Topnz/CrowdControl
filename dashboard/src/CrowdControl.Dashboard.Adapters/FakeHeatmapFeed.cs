@@ -163,12 +163,12 @@ public class FakeHeatmapFeed : IHeatmapFeed
         }
 
         // The event's zones as they are now: a stage keeps its count and capacity, any other zone
-        // counts the people in the cells whose centre lies inside it (no capacity until ID-27)
+        // counts the people in the cells whose centre lies inside it, with its own capacity (ID-27)
         foreach (ZoneDto zone in demoEvent.Zones)
         {
             snapshot.Zones.Add(stageCounts.TryGetValue(zone.Name, out ZoneCountDto? stageCount)
                 ? stageCount
-                : new ZoneCountDto { Name = zone.Name, Capacity = null, Count = CountInside(snapshot, zone.Area) });
+                : new ZoneCountDto { Name = zone.Name, Capacity = zone.Capacity, Count = CountInside(snapshot, zone.Area) });
         }
 
         return snapshot;
