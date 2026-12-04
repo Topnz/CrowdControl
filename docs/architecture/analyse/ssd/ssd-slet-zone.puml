@@ -23,7 +23,7 @@ alt arrangøren bekræfter
           (fx i en anden fane): resultatet er det samme.
         end note
     else eventet findes ikke
-        S --> A : siden "Eventet findes ikke" (/events/not-found)
+        S --> A : siden "Event not found" (/events/not-found)
     else systemet kan ikke nås
         S --> A : "The zone could not be deleted. Is the Api running?"
     end

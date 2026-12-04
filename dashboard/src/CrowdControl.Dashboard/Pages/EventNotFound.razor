@@ -1,12 +1,20 @@
 @page "/events/not-found"
 
-@* Shown when the Api answers 404 for an event, e.g. an old link to a deleted event. A page that
-   fetches an event catches EventNotFoundException (Core/Ports) and navigates here. Not used yet:
-   the first such page comes in step 5 of ID-25. Unknown addresses in the dashboard still show
-   the general NotFound.razor. Kept plain until the team switches to theme.css (CLAUDE.md §1.5). *@
+@* Shown when the Api answers 404 for an event, e.g. an old link to a deleted event, or a zone
+   deleted in an event that is gone (DeleteZoneButton). Pages that fetch an event catch
+   EventNotFoundException (Core/Ports) and navigate here. Unknown addresses in the dashboard
+   show the general NotFound.razor. *@
 
-<PageTitle>Eventet findes ikke</PageTitle>
+<PageTitle>Event not found</PageTitle>
 
-<h3>Eventet findes ikke</h3>
-<p>Eventet er måske blevet slettet, eller linket er forkert.</p>
-<a href="">Tilbage til forsiden</a>
+<header class="cc-page-header">
+    <div>
+        <h1>Event not found</h1>
+        <p class="cc-page-header__subtitle">The event may have been deleted, or the link is wrong.</p>
+    </div>
+    <div class="cc-actions">
+        <a class="cc-btn cc-btn--secondary" href="">
+            <span class="material-symbols-rounded" aria-hidden="true">home</span> Back to Home
+        </a>
+    </div>
+</header>

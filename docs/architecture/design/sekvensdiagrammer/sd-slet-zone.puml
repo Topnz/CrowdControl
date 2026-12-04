@@ -42,7 +42,7 @@ alt Api'en svarer
         Svc -->x Ctrl : EventNotFoundException
         Ctrl --> Api : 404 ProblemDetails ("Event not found")
         Api -->x Btn : EventNotFoundException
-        Btn --> A : NavigateTo("events/not-found")\nsiden "Eventet findes ikke"
+        Btn --> A : NavigateTo("events/not-found")\nsiden "Event not found"
     else eventet findes
         Repo --> Svc : event (med alle zoner)
         Svc -> Ev : RemoveZone(zoneId)

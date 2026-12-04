@@ -15,7 +15,7 @@ A -> S : redigérEvent(eventId)
 alt eventet findes
     S --> A : eventets formular, område og zoner (kort og tabel)
 else eventet findes ikke
-    S --> A : siden "Eventet findes ikke"
+    S --> A : siden "Event not found"
 end
 
 loop for hver zone arrangøren vil oprette
@@ -36,7 +36,7 @@ loop for hver zone arrangøren vil oprette
     else zonen ligger ikke inden for eventets område,\neller dens kanter krydser hinanden
         S --> A : "The zone must lie inside the event's saved area,\nand its edges must not cross. Draw it again."
     else eventet er slettet i mellemtiden
-        S --> A : siden "Eventet findes ikke"
+        S --> A : siden "Event not found"
     end
 end
 
