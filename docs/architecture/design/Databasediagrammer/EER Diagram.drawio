@@ -70,7 +70,7 @@
         <mxCell id="c23" value="" style="text;strokeColor=none;fillColor=none;html=1;" vertex="1" parent="c17">
           <mxGeometry y="126" width="210" height="8" as="geometry"/>
         </mxCell>
-        <mxCell id="c24" value="HistoryEntry" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;fillColor=#FFFFCC;strokeColor=#000000;strokeWidth=2;fontColor=#000000;" vertex="1" parent="1">
+        <mxCell id="c24" value="EventHistoryEntry" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;fillColor=#FFFFCC;strokeColor=#000000;strokeWidth=2;fontColor=#000000;" vertex="1" parent="1">
           <mxGeometry x="40" y="583" width="220" height="74" as="geometry"/>
         </mxCell>
         <mxCell id="c25" value="timestamp {PPK}" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;html=1;fontColor=#000000;" vertex="1" parent="c24">
