@@ -829,6 +829,7 @@ package "dashboard (C#)" {
     class MapService {
       + PolygonCompleted : event Action<List<GeoPointDto>>
       + InitializeAsync(startHeatmapFeed : bool) : Task
+      + RemoveMapAsync() : Task
       + ShowEventAsync(eventToShow : EventDto, clickableZones : bool) : Task
       + SelectZoneAsync(zoneId : Guid) : Task
       + RenderHeatmapAsync(snapshot : HeatmapSnapshotDto) : Task
