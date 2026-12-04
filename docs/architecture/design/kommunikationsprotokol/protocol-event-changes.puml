@@ -1,52 +1,84 @@
 @startuml protocol-event-changes
 !include ../../styles/astah-style.iuml
-title Event-ændringer
+title Event-ændringer (ID-13, ID-23, ID-25, ID-33, ID-35, ID-36)
 
 participant "Ingestion-server" as Ing
 participant "RabbitMQ" as MQ
 participant "Processing-server" as Proc
 participant "Dashboard" as Dash
 
+== Ved opstart ==
 Ing -> Proc : 1: HTTP GET /events/active
 Proc --> Ing : 2: HTTP 200 JSON List<Event(eventId, name, startTime, endTime,\nsendIntervalSeconds, area, zones)>
-note left of Ing : At startup. "Active" means not ended yet.\nIf processing-server does not answer,\ningestion-server starts without the events.
+note left of Ing
+  "Aktiv" betyder ikke afsluttet endnu.
+  Gemte events, som ikke er i listen
+  (og ikke er demo-eventet), slettes (ID-35).
+end note
 
+== Opret event (ID-13) ==
 Dash -> Proc : 3: HTTP POST /events JSON CreateEventRequest(name, startTime,\nendTime, sendIntervalSeconds, area)
-alt the event is valid
+alt eventet er gyldigt
     Proc --> Dash : 4: HTTP 201 Created, Location: /events/{eventId}\nJSON Event(eventId, name, startTime, endTime, sendIntervalSeconds, area, zones)
-else invalid data (e.g. endTime not in the future, fewer than 3 points)
+    Proc ->> MQ : 4.1: AMQP basic.publish("event-changes", "event.created")\nJSON EventCreated(eventId, name, startTime, endTime, sendIntervalSeconds, area, zones)
+    MQ ->> Ing : 4.2: AMQP basic.deliver(deliveryTag) JSON EventCreated(...)
+    Ing ->> MQ : 4.3: AMQP basic.ack(deliveryTag)
+else ugyldige data (fx endTime ikke i fremtiden, færre end 3 punkter)
     Proc --> Dash : 4: HTTP 400 Bad Request JSON ValidationProblemDetails(title, status, errors)
 end
 
-group Planned: publish the new event (ID-23)
-    Proc ->> MQ : 5: AMQP basic.publish("event-changes", "event.created")\nJSON EventCreated(eventId, name, startTime, endTime, sendIntervalSeconds, area, zones)
-    MQ ->> Ing : 5.1: AMQP basic.deliver JSON EventCreated(...)
+== Redigér event (ID-33) ==
+Dash -> Proc : 5: HTTP PUT /events/{eventId} JSON EditEventRequest(name, startTime,\nendTime, sendIntervalSeconds, area)
+alt eventet er gyldigt
+    Proc --> Dash : 6: HTTP 200 OK JSON Event(...)
+    Proc ->> MQ : 6.1: AMQP basic.publish("event-changes", "event.updated")\nJSON EventUpdated(eventId, name, startTime, endTime, sendIntervalSeconds, area, zones)
+    MQ ->> Ing : 6.2: AMQP basic.deliver(deliveryTag) JSON EventUpdated(...)
+    Ing ->> MQ : 6.3: AMQP basic.ack(deliveryTag)
+else ugyldige data
+    Proc --> Dash : 6: HTTP 400 Bad Request JSON ValidationProblemDetails(title, status, errors)
+else eventet findes ikke
+    Proc --> Dash : 6: HTTP 404 Not Found JSON ProblemDetails(title: "Event not found")
 end
 
-Dash -> Proc : 6: HTTP DELETE /events/{eventId}/zones/{zoneId} (ID-36, details in protocol-slet-zone.puml)
-alt the zone exists
-    Proc --> Dash : 6.1: HTTP 204 No Content
-    Proc ->> MQ : 6.2: AMQP basic.publish("event-changes", "event.updated")\nJSON EventUpdated(eventId, name, startTime, endTime, sendIntervalSeconds, area, zones)\nwithout the deleted zone
-    MQ ->> Ing : 6.3: AMQP basic.deliver JSON EventUpdated(...)
-else the event or the zone does not exist
-    Proc --> Dash : 6.1: HTTP 404 Not Found JSON ProblemDetails(title: "Event not found" / "Zone not found")
+== Opret zone (ID-25, detaljer i protocol-opret-zone.puml) ==
+Dash -> Proc : 7: HTTP POST /events/{eventId}/zones JSON CreateZoneRequest(name, area)
+alt zonen er gyldig
+    Proc --> Dash : 8: HTTP 201 Created JSON Zone(zoneId, name, area)
+    Proc ->> MQ : 8.1: AMQP basic.publish("event-changes", "event.updated")\nJSON EventUpdated(...) med den nye zone
+    MQ ->> Ing : 8.2: AMQP basic.deliver(deliveryTag) JSON EventUpdated(...)
+    Ing ->> MQ : 8.3: AMQP basic.ack(deliveryTag)
+else ugyldig zone eller eventet findes ikke
+    Proc --> Dash : 8: HTTP 400 / 404 (se protocol-opret-zone.puml)
 end
 
-group Planned: edit a zone (ID-34)
-    Dash -> Proc : 6.4: Edit a zone (opret zone: protocol-opret-zone.puml)
-    Proc ->> MQ : 6.5: AMQP basic.publish("event-changes", "event.updated")\nJSON EventUpdated(eventId, name, startTime, endTime, sendIntervalSeconds, area, zones)
-    MQ ->> Ing : 6.6: AMQP basic.deliver JSON EventUpdated(...)
+== Slet zone (ID-36, detaljer i protocol-slet-zone.puml) ==
+Dash -> Proc : 9: HTTP DELETE /events/{eventId}/zones/{zoneId}
+alt zonen findes
+    Proc --> Dash : 10: HTTP 204 No Content
+    Proc ->> MQ : 10.1: AMQP basic.publish("event-changes", "event.updated")\nJSON EventUpdated(...) uden den slettede zone
+    MQ ->> Ing : 10.2: AMQP basic.deliver(deliveryTag) JSON EventUpdated(...)
+    Ing ->> MQ : 10.3: AMQP basic.ack(deliveryTag)
+else eventet eller zonen findes ikke
+    Proc --> Dash : 10: HTTP 404 Not Found JSON ProblemDetails(title: "Event not found" / "Zone not found")
 end
 
-Dash -> Proc : 7: HTTP DELETE /events/{eventId} (ID-35, details in protocol-slet-event.puml)
-alt the event exists
-    Proc --> Dash : 8: HTTP 204 No Content
-    Proc ->> MQ : 8.1: AMQP basic.publish("event-changes", "event.deleted")\nJSON EventDeleted(eventId)
-    MQ ->> Ing : 8.2: AMQP basic.deliver JSON EventDeleted(eventId)
-else the event does not exist
-    Proc --> Dash : 8: HTTP 404 Not Found JSON ProblemDetails(title: "Event not found")
+== Slet event (ID-35, detaljer i protocol-slet-event.puml) ==
+Dash -> Proc : 11: HTTP DELETE /events/{eventId}
+alt eventet findes
+    Proc --> Dash : 12: HTTP 204 No Content
+    Proc ->> MQ : 12.1: AMQP basic.publish("event-changes", "event.deleted")\nJSON EventDeleted(eventId)
+    MQ ->> Ing : 12.2: AMQP basic.deliver(deliveryTag) JSON EventDeleted(eventId)
+    Ing ->> MQ : 12.3: AMQP basic.ack(deliveryTag)
+else eventet findes ikke
+    Proc --> Dash : 12: HTTP 404 Not Found JSON ProblemDetails(title: "Event not found")
 end
 
-note over Ing, Dash : Steps 1–4 are implemented. Until EventCreated is published (ID-23),\ningestion-server only learns about a new event when it restarts.\nA change must reach ingestion-server within 30 seconds (ID-23).
+note over Ing, Dash
+  Exchange "event-changes" (topic, durable); ingestion-serverens kø
+  "ingestion.event-changes" (durable) er bundet med "event.*" (ID-23).
+  Processing-server publicerer efter at have gemt. Er RabbitMQ nede, logges
+  fejlen, og svaret til dashboardet ændres ikke; ingestion-serveren får
+  ændringen ved næste opstart (trin 1–2). Målt: under 1 sekund (krav: 30 s).
+end note
 
 @enduml
