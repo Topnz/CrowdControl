@@ -1178,9 +1178,16 @@ body {
 
 .cc-card__body--fill > .cc-map { flex: 1 1 auto; }
 
+/* The event area's participant count above the area (updateAreaLabel in map.js, ID-20): Leaflet's
+   own neutral tooltip, in bold and with tabular numbers, since the area has no capacity colour */
+.cc-area-label {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
 /* Dark theme: OpenStreetMap only has light tiles, so the tile images are inverted and turned back
    to their own hues (water stays blue, parks green). Only the tile pane is filtered: the event
-   area, zones and heatmap cells (map.js) lie on other panes and keep their colours. */
+   area, zones and their labels (map.js) lie on other panes and keep their colours. */
 :root[data-theme="dark"] .leaflet-container { background: var(--cc-bg); }
 :root[data-theme="dark"] .leaflet-tile-pane {
     filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);

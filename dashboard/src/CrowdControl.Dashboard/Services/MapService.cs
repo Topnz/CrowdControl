@@ -4,8 +4,9 @@ using Microsoft.JSInterop;
 
 namespace CrowdControl.Dashboard.Services;
 
-// Draws the map (Leaflet via map.js) and renders every snapshot from the heatmap feed.
-// Whether the feed is SignalR or a fake is decided in Program.cs.
+// Draws the map (Leaflet via map.js): the event's area and zones, their participant counts as
+// labels, and the drawing tools. It starts the heatmap feed for pages with live data; the page
+// itself listens to the feed. Whether the feed is SignalR or a fake is decided in Program.cs.
 public class MapService : IAsyncDisposable
 {
     private readonly IJSRuntime _js;
@@ -50,14 +51,6 @@ public class MapService : IAsyncDisposable
         await _js.InvokeVoidAsync("disposeMap");
     }
 
-    private async Task RenderAsync(HeatmapSnapshotDto snapshot)
-    {
-        if (_mapInitialized)
-        {
-            await _js.InvokeVoidAsync("renderHeatmap", snapshot);
-        }
-    }
-
     /// <summary>
     /// Draws the event's area and zones and zooms the map to the area (showEvent in map.js).
     /// Call it again after a zone is created to redraw the zones.
@@ -79,17 +72,8 @@ public class MapService : IAsyncDisposable
     {
         if (_mapInitialized)
         {
-            await _js.InvokeVoidAsync("selectZone", zoneId.ToString());
+            await _js.InvokeVoidAsync("zoomToZone", zoneId.ToString());
         }
-    }
-
-    /// <summary>
-    /// Draws one snapshot, for a page that listens to the feed itself instead of
-    /// <see cref="AddHeatmapFeed"/>, e.g. to draw only while its event is running.
-    /// </summary>
-    public Task RenderHeatmapAsync(HeatmapSnapshotDto snapshot)
-    {
-        return RenderAsync(snapshot);
     }
 
     /// <summary>Centres the map on a point at a zoom level (zoomTo in map.js), e.g. a searched town.</summary>
@@ -101,12 +85,15 @@ public class MapService : IAsyncDisposable
         }
     }
 
-    /// <summary>Removes the heatmap's dots, e.g. when the event has ended.</summary>
-    public async Task ClearHeatmapAsync()
+    /// <summary>
+    /// Shows the event area's participant count as a neutral label above the area
+    /// (updateAreaLabel in map.js); null removes it. Kept when <see cref="ShowEventAsync"/> redraws.
+    /// </summary>
+    public async Task UpdateAreaLabelAsync(string? text)
     {
         if (_mapInitialized)
         {
-            await _js.InvokeVoidAsync("clearHeatmap");
+            await _js.InvokeVoidAsync("updateAreaLabel", text);
         }
     }
 
@@ -122,18 +109,12 @@ public class MapService : IAsyncDisposable
         }
     }
 
-    public async void AddHeatmapFeed()
-    {
-        _feed.SnapshotReceived += RenderAsync;
-    }
-
     public async ValueTask DisposeAsync()
     {
         // Everything that belongs to this page is removed before the first await: Blazor disposes
         // the old page and then runs the new page's OnAfterRenderAsync without waiting for this
         // method, so anything done after an await would hit the new page's map and reference.
         _mapInitialized = false;
-        _feed.SnapshotReceived -= RenderAsync;
         DotNetObjectReference<MapService>? dotNetReference = _dotNetReference;
         _dotNetReference = null;
         await _js.InvokeVoidAsync("disposeMap");
