@@ -7,14 +7,15 @@ participant ":CrowdControl" as S
 
 note over A, S
   Forudsætning: eventet er oprettet (ID-13).
-  Login (ID-30) er ikke lavet endnu.
+  Zoner oprettes på Edit event.
+  Login (ID-19) er ikke lavet endnu.
 end note
 
-A -> S : visZoner(eventId)
+A -> S : redigérEvent(eventId)
 alt eventet findes
-    S --> A : eventets navn, område og zoner (kort og liste)
+    S --> A : eventets formular, område og zoner (kort og tabel)
 else eventet findes ikke
-    S --> A : "Eventet findes ikke"
+    S --> A : siden "Eventet findes ikke"
 end
 
 loop for hver zone arrangøren vil oprette
@@ -22,28 +23,27 @@ loop for hver zone arrangøren vil oprette
     loop for hvert hjørne
         A -> S : tilføjHjørne(position)
     end
-    A -> S : afslutTegning()
-    alt mindst 3 hjørner
-        S --> A : "Zone med N hjørner tegnet"
-    else færre end 3 hjørner
-        S --> A : "En zone skal have mindst 3 hjørner."
-    end
 
-    A -> S : gemZone(navn)
-    alt zonen er gyldig
-        S --> A : zonen vises på kortet og i listen,\n"Zonen "navn" er oprettet."
+    A -> S : tilføjZone(navn)
+    alt intet navn
+        S --> A : "Enter the zone's name"
+    else færre end 3 hjørner
+        S --> A : "Draw the zone with at least 3 points."
+    else zonen er gyldig
+        S --> A : zonen vises på kortet og øverst i tabellen,\n"Zone "navn" is saved."
     else navnet er optaget (uden forskel på store og små bogstaver)
-        S --> A : "Der findes allerede en zone med det navn."
+        S --> A : "The name is missing, or the event already has a zone with that name"
     else zonen ligger ikke inden for eventets område,\neller dens kanter krydser hinanden
-        S --> A : "Zonen skal ligge inden for eventets område,\nog dens kanter må ikke krydse hinanden. Tegn den igen."
+        S --> A : "The zone must lie inside the event's saved area,\nand its edges must not cross. Draw it again."
     else eventet er slettet i mellemtiden
-        S --> A : "Eventet findes ikke"
+        S --> A : siden "Eventet findes ikke"
     end
 end
 
 note right of S
   Zoner må overlappe hinanden.
   En zone må gå helt ud til eventets kant.
+  En ny zone vises straks i det live overblik (ID-26).
 end note
 
 @enduml

@@ -4,7 +4,7 @@ title SD: Opret zone (ID-25)
 
 actor "Arrangør" as A
 box "Dashboard (Blazor WebAssembly)" #FFFFFF
-    participant "EventZones.razor" as Page
+    participant "EventEditor.razor\n(Edit event)" as Page
     participant "MapService" as Map
     participant "map.js\n(Leaflet)" as JS
     participant "HttpEventsApi\n(IEventsApi)" as Http
@@ -16,12 +16,18 @@ box "Processing-server (ASP.NET Core)" #FFFFFF
     participant ":Event" as Ev
     participant "Boundary" as B
     participant "Zone" as Z
+    participant "RabbitMqEventChangePublisher\n(IEventChangePublisher)" as Pub
+    participant "LiveEventMonitor\n(ILiveEventMonitor)" as Live
 end box
 
-== Vis zoner ==
-A -> Page : åbner /events/{eventId}/zones
-Page -> Map : InitializeAsync()
-Map -> JS : initMap(dotNetReference)
+note over A, Page
+  Zoner oprettes kun på Edit event, da eventet skal være gemt først.
+  Active Events "Add zone" åbner /edit-event/{eventId}?zone=new,
+  som starter tegningen af en zone med det samme.
+end note
+
+== Vis eventet ==
+A -> Page : åbner /edit-event/{eventId}
 Page -> Http : GetEventAsync(eventId)
 Http -> Ctrl : GET /events/{eventId}
 Ctrl -> Svc : GetEventAsync(eventId)
@@ -32,10 +38,12 @@ alt eventet findes
     Ctrl -> Ctrl : event.ToDto() (EventMapping, med zoner)
     Ctrl --> Http : 200 EventDto
     Http --> Page : EventDto
+    Page -> Map : InitializeAsync(startHeatmapFeed: false)
+    Map -> JS : initMap(dotNetReference)
     Page -> Map : ShowEventAsync(event)
     Map -> JS : showEvent(area, zones)
-    JS -> JS : tegner område (gråt) og zoner (blå)\nog zoomer til området (fitBounds)
-    Page --> A : kort og liste over zoner
+    JS -> JS : tegner området og zonerne\nog zoomer til området (fitBounds)
+    Page --> A : formularen udfyldt, kort og tabellen "Zones"
 else eventet findes ikke
     Repo --> Svc : null
     Svc -->x Ctrl : EventNotFoundException
@@ -45,29 +53,31 @@ else eventet findes ikke
 end
 
 == Tegn zone ==
-A -> Page : klikker "Tegn zone"
+A -> Page : klikker "Draw zone"
 Page -> Map : StartPolygonDrawingAsync()
 Map -> JS : startPolygonDrawing()
 loop for hvert hjørne
     A -> JS : klikker på kortet
     JS -> JS : gemmer hjørnet og tegner polygonen
 end
-A -> Page : klikker "Færdig"
-Page -> Map : FinishPolygonDrawingAsync()
-Map -> JS : finishPolygonDrawing()
-alt mindst 3 hjørner
-    JS -> Map : OnPolygonCompleted(hjørner)\n(første hjørne gentages ikke)
-    Map -> Page : PolygonCompleted(hjørner)
-    Page --> A : "Zone med N hjørner tegnet" + navnefelt
-else færre end 3 hjørner
-    Page --> A : "En zone skal have mindst 3 hjørner."
+A -> Page : skriver navnet og klikker "Add zone"
+alt intet navn
+    Page --> A : "Enter the zone's name" (tegningen bevares)
+else navnet er udfyldt
+    Page -> Map : FinishPolygonDrawingAsync()
+    Map -> JS : finishPolygonDrawing()
+    alt mindst 3 hjørner
+        JS -> Map : OnPolygonCompleted(hjørner)\n(første hjørne gentages ikke)
+        Map -> Page : PolygonCompleted(hjørner)
+    else færre end 3 hjørner
+        Page --> A : "Draw the zone with at least 3 points."\n(tegningen fortsætter)
+    end
 end
 
 == Gem zone ==
-A -> Page : skriver navn og klikker "Gem zone"
 Page -> Http : CreateZoneAsync(eventId, CreateZoneRequestDto(name, area))
 Http -> Ctrl : POST /events/{eventId}/zones
-alt DTO'en er ugyldig (tomt navn, færre end 3 punkter, koordinat uden for område)
+alt DTO'en er ugyldig (tomt navn, færre end 3 punkter, koordinat uden for gyldigt interval)
     Ctrl --> Http : 400 ValidationProblem (nøgle "Name" / "Area")
 else DTO'en er gyldig
     Ctrl -> Svc : AddZoneAsync(eventId, name, area.ToDomain())
@@ -96,6 +106,16 @@ else DTO'en er gyldig
             else
                 Ev -> Ev : tilføjer zonen
                 Svc -> Repo : UpdateAsync(event)
+                Svc -> Pub : PublishUpdatedAsync(event)
+                note right of Pub
+                  EventUpdated med hele zonelisten
+                  til ingestion-serveren (ID-23).
+                end note
+                Svc -> Live : EventChanged(event)
+                note right of Live
+                  Zonen tælles med i næste
+                  live-snapshot (ID-26).
+                end note
                 Svc --> Ctrl : zone
                 Ctrl --> Http : 201 ZoneDto\nLocation: /events/{eventId}/zones/{zoneId}
             end
@@ -109,18 +129,26 @@ end
 
 alt 201 Created
     Http --> Page : ZoneDto
-    Page -> Page : currentEvent.Zones.Add(zone)
+    Page -> Page : zones.Insert(0, zone)
     Page -> Map : CancelPolygonDrawingAsync()
     Page -> Map : ShowEventAsync(event)
     Map -> JS : showEvent(area, zones)
-    Page --> A : zonen er blå på kortet og i listen,\n"Zonen "navn" er oprettet."
+    Page --> A : zonen øverst i tabellen og på kortet,\n"Zone "navn" is saved."
 else 400
     Http -> Http : nøgler normaliseres ("Name" → "name")
     Http -->x Page : ApiValidationException(errors)
-    Page --> A : dansk fejl ved navnefeltet ("name")\neller under kortet ("area"); tegningen bevares
+    alt nøgle "name"
+        Page --> A : ved navnefeltet: "The name is missing,\nor the event already has a zone with that name"
+    else nøgle "area"
+        Page --> A : "The zone must lie inside the event's saved area,\nand its edges must not cross. Draw it again."
+        Page -> Map : StartPolygonDrawingAsync()
+    end
 else 404
     Http -->x Page : EventNotFoundException
     Page --> A : navigerer til /events/not-found
+else Api'en kan ikke nås
+    Http -->x Page : HttpRequestException
+    Page --> A : "The zone could not be saved. Is the Api running?"\n(tegningen bevares)
 end
 
 @enduml
