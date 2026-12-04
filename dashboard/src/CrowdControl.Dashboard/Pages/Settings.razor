@@ -71,7 +71,8 @@
                 <li>Positions outside the event area or time are rejected.</li>
                 <li>Positions sent faster than the event's send interval allows are rejected.</li>
                 <li>A participant on a zone's edge counts as inside, and a participant in overlapping zones counts in each of them.</li>
-                <li>The heatmap groups positions in squares of about 22 × 22 m.</li>
+                @* LiveEventMonitor.WindowFor in processing-server: 2 × the send interval, at least 30 s (ID-26) *@
+                <li>The live map shows how many participants are in each zone and in the whole event area. Each participant counts once, at their latest position, until it is older than twice the send interval (at least 30 s).</li>
                 <li>A zone added while the event runs is counted from then on; it has no data from before it was added.</li>
                 <li>Positions come from the participants' phones and are typically 5–15 m off, more under a roof or in a dense crowd. Zone counts are therefore estimates, not exact head counts.</li>
                 <li>Draw zones of at least about 20 × 20 m. In a smaller zone, people just outside can count as inside and the other way round, so allow some margin when you set a zone's capacity.</li>
@@ -89,7 +90,7 @@
         <div class="cc-card__body">
             <div class="cc-setting">
                 <div>
-                    <div class="cc-label">Delete aggregated heatmap data after @DataRetention.Months months</div>
+                    <div class="cc-label">Delete participant counts after @DataRetention.Months months</div>
                     <div class="cc-hint">An event, its zones and its history are deleted @DataRetention.Months months after it ended</div>
                 </div>
                 <div><span class="cc-badge">Automatic</span></div>

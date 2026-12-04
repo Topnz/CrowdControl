@@ -159,7 +159,7 @@ paths:
       - $ref: '#/components/parameters/ZoneId'
     delete:
       summary: Delete a zone (ID-36)
-      description: "Deletes the zone with its history, also in an ended event. The event and its own history are kept, so positions in the zone's area still count in the heatmap. It cannot be undone; the dashboard asks the organizer to confirm first. Afterwards EventUpdated (the whole event without the zone) is published on the event-changes exchange."
+      description: "Deletes the zone with its history, also in an ended event. The event and its own history are kept, so participants in the zone's area still count in the event area's total. It cannot be undone; the dashboard asks the organizer to confirm first. Afterwards EventUpdated (the whole event without the zone) is published on the event-changes exchange."
       operationId: deleteZone
       responses:
         '204':
