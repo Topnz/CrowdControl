@@ -89,6 +89,20 @@
     --cc-danger-soft: #feeceb;
     --cc-info: #1a73e8;
     --cc-info-soft: #e8f1fd;
+    --cc-danger-hover: #d8352a;        /* hover on a danger button */
+
+    /* Alerts: border and text per status, on the -soft background */
+    --cc-danger-border: #f7c7c3;
+    --cc-danger-text: #a5281f;
+    --cc-warning-border: #f6d9a8;
+    --cc-warning-text: #8a5300;
+    --cc-success-border: #bfe3c8;
+    --cc-success-text: #22703a;
+    --cc-info-border: #c3d6f7;
+    --cc-info-text: #1d4fa3;
+
+    /* Behind a confirmation dialog */
+    --cc-backdrop: rgba(20, 22, 26, 0.4);
 
     /* Shape and depth: small radii and very soft shadows keep it flat and minimal */
     --cc-radius-sm: 0.25rem;
@@ -113,7 +127,67 @@
     --cc-sidebar-width: 17.5rem;
     --cc-sidebar-gap: 1rem;            /* distance from the viewport edges (floating card) */
     --cc-transition: 150ms ease;
+
+    color-scheme: light;               /* the browser's own controls: date pickers, scrollbars */
 }
+
+/* Dark theme (Settings › Dashboard › Dark mode). js/theme.js sets data-theme on <html>: the
+   system's choice until the user picks one. Only the colours change; every rule below uses the
+   tokens, so it needs no dark variant of its own. The dark accent turns light, so the primary
+   button, icon tiles and focus borders keep their contrast. Status colours keep their meaning. */
+:root[data-theme="dark"] {
+    --cc-bg: #121212;
+    --cc-surface: #1c1c1c;
+    --cc-surface-muted: #242424;
+    --cc-hover: #2e2e2e;
+    --cc-hover-strong: #3a3a3a;
+    --cc-hover-soft: #262626;
+    --cc-border: #2e2e2e;
+    --cc-border-strong: #404040;
+    --cc-text: #ededed;
+    --cc-text-muted: #a3a3a3;
+    --cc-text-subtle: #737373;
+
+    --cc-dark: #e5e5e5;
+    --cc-dark-gradient: linear-gradient(195deg, #f5f5f5 0%, #d4d4d4 100%);
+    --cc-on-dark: #171717;
+
+    --cc-success-soft: rgba(76, 175, 80, 0.14);
+    --cc-warning-soft: rgba(251, 140, 0, 0.14);
+    --cc-danger-soft: rgba(244, 67, 53, 0.14);
+    --cc-info-soft: rgba(26, 115, 232, 0.16);
+    --cc-danger-hover: #ff5a4c;
+
+    --cc-danger-border: rgba(244, 67, 53, 0.4);
+    --cc-danger-text: #ff8a80;
+    --cc-warning-border: rgba(251, 140, 0, 0.4);
+    --cc-warning-text: #ffb74d;
+    --cc-success-border: rgba(76, 175, 80, 0.4);
+    --cc-success-text: #81c784;
+    --cc-info-border: rgba(26, 115, 232, 0.45);
+    --cc-info-text: #8ab4f8;
+
+    --cc-backdrop: rgba(0, 0, 0, 0.6);
+    --cc-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+    --cc-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+    --cc-shadow-lg: 0 12px 32px -8px rgba(0, 0, 0, 0.7);
+    --cc-shadow-dark: 0 4px 16px 0 rgba(0, 0, 0, 0.45);
+    --cc-focus-ring: 0 0 0 3px rgba(237, 237, 237, 0.18);
+
+    color-scheme: dark;
+}
+
+/* The page behind the app, also while Blazor is still loading */
+html,
+body {
+    background: var(--cc-bg);
+    color: var(--cc-text);
+}
+
+/* The logo is navy on white; the dark theme shows a copy with light text (img/crowdcontrol-logo-dark.svg)
+(with :root, so it wins over the logo classes' own display) */
+:root:not([data-theme="dark"]) .cc-logo--dark,
+:root[data-theme="dark"] .cc-logo--light { display: none; }
 
 /* ------------------------------------------------------------------ */
 /* 2. Base                                                            */
@@ -708,7 +782,7 @@
     background: var(--cc-danger);
     color: #ffffff;
 }
-.cc-btn--danger:hover { background: #d8352a; }
+.cc-btn--danger:hover { background: var(--cc-danger-hover); }
 
 .cc-btn--danger-outline {
     background: var(--cc-surface);
@@ -835,12 +909,65 @@
 }
 .cc-setting:last-child { border-bottom: 0; }
 
+/* Material Dashboard gives every <label> margin-left .25rem and margin-bottom .5rem. In a settings
+   row that indents a <label> and makes its row taller than one whose label is a <div> (Dark mode) */
+.cc-setting .cc-label { margin: 0; }
+
 /* A settings row's right column when it holds a field and its error message */
 .cc-setting__value {
     display: flex;
     flex-direction: column;
     gap: var(--cc-space-1);
 }
+
+/* A settings row's right column when it holds something lower than a field (e.g. a switch): as tall
+   as a .cc-input (1rem × line height 1.5, 0.625rem padding top and bottom, 1px borders), so every
+   row in a card has the same height */
+.cc-setting__control {
+    display: flex;
+    align-items: center;
+    min-height: calc(1.5rem + 2 * 0.625rem + 2px);
+}
+
+/* On/off switch, e.g. Settings › Dark mode: <button role="switch" aria-checked="…" class="cc-switch">
+   with an empty <span class="cc-switch__thumb">. On uses the dark accent, which is light in dark mode. */
+.cc-switch {
+    position: relative;
+    flex: 0 0 auto;
+    width: 2.75rem;
+    height: 1.5rem;
+    padding: 0;
+    border: 1px solid var(--cc-border-strong);
+    border-radius: var(--cc-radius-pill);
+    background: var(--cc-hover-strong);
+    cursor: pointer;
+    transition: background var(--cc-transition), border-color var(--cc-transition);
+}
+
+.cc-switch__thumb {
+    position: absolute;
+    top: 50%;
+    left: 0.1875rem;
+    width: 1.125rem;
+    height: 1.125rem;
+    border-radius: 50%;
+    background: var(--cc-surface);
+    box-shadow: var(--cc-shadow-sm);
+    transform: translateY(-50%);
+    transition: transform var(--cc-transition), background var(--cc-transition);
+}
+
+.cc-switch[aria-checked="true"] {
+    background: var(--cc-dark);
+    border-color: var(--cc-dark);
+}
+.cc-switch[aria-checked="true"] .cc-switch__thumb {
+    background: var(--cc-on-dark);
+    transform: translate(1.25rem, -50%);
+}
+
+.cc-switch:hover { border-color: var(--cc-text-muted); }
+.cc-switch:focus-visible { outline: none; box-shadow: var(--cc-focus-ring); }
 
 /* ------------------------------------------------------------------ */
 /* 8. Tables                                                          */
@@ -1051,6 +1178,28 @@
 
 .cc-card__body--fill > .cc-map { flex: 1 1 auto; }
 
+/* Dark theme: OpenStreetMap only has light tiles, so the tile images are inverted and turned back
+   to their own hues (water stays blue, parks green). Only the tile pane is filtered: the event
+   area, zones and heatmap cells (map.js) lie on other panes and keep their colours. */
+:root[data-theme="dark"] .leaflet-container { background: var(--cc-bg); }
+:root[data-theme="dark"] .leaflet-tile-pane {
+    filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
+}
+
+:root[data-theme="dark"] .leaflet-bar a,
+:root[data-theme="dark"] .leaflet-control-attribution,
+:root[data-theme="dark"] .leaflet-tooltip {
+    background: var(--cc-surface);
+    border-color: var(--cc-border-strong);
+    color: var(--cc-text);
+}
+:root[data-theme="dark"] .leaflet-bar a:hover { background: var(--cc-hover); }
+:root[data-theme="dark"] .leaflet-control-attribution a { color: var(--cc-info-text); }
+:root[data-theme="dark"] .leaflet-tooltip-top::before    { border-top-color: var(--cc-surface); }
+:root[data-theme="dark"] .leaflet-tooltip-bottom::before { border-bottom-color: var(--cc-surface); }
+:root[data-theme="dark"] .leaflet-tooltip-left::before   { border-left-color: var(--cc-surface); }
+:root[data-theme="dark"] .leaflet-tooltip-right::before  { border-right-color: var(--cc-surface); }
+
 /* Under a drawing map: the hint on the left, Undo last point on the right */
 .cc-map-footer {
     display: flex;
@@ -1173,10 +1322,10 @@
     font-size: var(--cc-font-size-sm);
 }
 
-.cc-alert--danger  { background: var(--cc-danger-soft);  border-color: #f7c7c3; color: #a5281f; }
-.cc-alert--warning { background: var(--cc-warning-soft); border-color: #f6d9a8; color: #8a5300; }
-.cc-alert--success { background: var(--cc-success-soft); border-color: #bfe3c8; color: #22703a; }
-.cc-alert--info    { background: var(--cc-info-soft);    border-color: #c3d6f7; color: #1d4fa3; }
+.cc-alert--danger  { background: var(--cc-danger-soft);  border-color: var(--cc-danger-border);  color: var(--cc-danger-text); }
+.cc-alert--warning { background: var(--cc-warning-soft); border-color: var(--cc-warning-border); color: var(--cc-warning-text); }
+.cc-alert--success { background: var(--cc-success-soft); border-color: var(--cc-success-border); color: var(--cc-success-text); }
+.cc-alert--info    { background: var(--cc-info-soft);    border-color: var(--cc-info-border);    color: var(--cc-info-text); }
 
 /* Confirmation dialog: Delete event / Delete zone / Sign out */
 .cc-dialog-backdrop {
@@ -1186,7 +1335,7 @@
     display: grid;
     place-items: center;
     padding: var(--cc-space-4);
-    background: rgba(20, 22, 26, 0.4);
+    background: var(--cc-backdrop);
     backdrop-filter: blur(6px);         /* the page behind the dialog is clearly blurred */
 }
 

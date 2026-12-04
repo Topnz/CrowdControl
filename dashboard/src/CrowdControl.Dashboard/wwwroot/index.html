@@ -7,6 +7,8 @@
     <title>CrowdControl</title>
     <base href="/" />
     <link rel="preload" id="webassembly" />
+    <!-- Sets the light or dark theme before the page is drawn (Settings › Dark mode) -->
+    <script src="js/theme.js"></script>
     <!-- Material Dashboard (MIT, Creative Tim), which includes Bootstrap 5.3.3; see lib/material-dashboard/LICENSE.md -->
     <link rel="stylesheet" href="lib/material-dashboard/css/material-dashboard.min.css" />
     <!-- CrowdControl's own look on top of it (cc- classes, CLAUDE.md §1.6), then the app's own rules -->
@@ -31,10 +33,20 @@
         <div class="loading-progress-text"></div>
     </div>
 
-    <div id="blazor-error-ui">
-        An unhandled error has occurred.
-        <a href="." class="reload">Reload</a>
-        <span class="dismiss">🗙</span>
+    <!-- Blazor shows this when an error is not caught (it sets display: block on #blazor-error-ui and
+         wires up .reload and .dismiss, so keep those classes). Styled in css/app.css. -->
+    <div id="blazor-error-ui" role="alert">
+        <div class="cc-error-ui">
+            <span class="material-symbols-rounded cc-error-ui__icon" aria-hidden="true">error</span>
+            <div class="cc-error-ui__text">
+                <strong>An unhandled error has occurred.</strong>
+                <span>Reload the page to continue.</span>
+            </div>
+            <a href="." class="reload cc-btn cc-btn--sm cc-btn--danger">Reload</a>
+            <button type="button" class="dismiss cc-error-ui__dismiss" aria-label="Dismiss">
+                <span class="material-symbols-rounded" aria-hidden="true">close</span>
+            </button>
+        </div>
     </div>
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
