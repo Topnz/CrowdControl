@@ -1029,6 +1029,20 @@ Branch `feat/id-26-live-zone-counts`, in five steps (one commit each). Before, t
   - Builds and tests: processing-server 70 + 88 + 102, dashboard 108, `mvnw clean verify` green.
 - **Not tried in a browser yet:** Active Event against the real Api (no fake), including a second tab that should get a zone created in the first tab without a reload.
 
+### 9.13 Open team decisions
+
+Questions the whole team has to decide. They are written down here so everyone can see them; nothing below is decided yet. When the team has decided, write the decision and the date here, and do what it says.
+
+**ID-17 after the heatmap dots (raised 2026-12-04).** Since PR #65 (ID-20), the live map in the dashboard shows participant counts instead of heatmap dots: each zone's count against its capacity, and the event area's total. ID-17 was accepted with:
+
+- *Beskrivelse:* "Dashboardet viser et heatmap over eventets område, hvor positioner er samlet i grid-celler, og antal deltagere pr. zone."
+- *Acceptkriterium:* "Grid-data bruges til at vise heatmappet over eventets område i dashboardet." (`docs/architecture/analyse/krav/user-stories.md`, ID-17)
+
+The server still aggregates positions into grid cells (`GridAggregator`, `cells` in HeatmapSnapshot v1), but the dashboard only adds them up into the event area's total, so that criterion no longer holds. Removing the dots was decided for ID-20, but ID-17 is a story the team accepted, and the report, UC5 and system tests may rely on a heatmap, so the team decides:
+
+- **Yes, counts instead of a heatmap:** rewrite ID-17's description and acceptance criteria (participants per zone and in the whole event area), UC5's summary and epic ID-9 in §1 ("ser et heatmap"), §1.3 (the grid stays as the server's aggregation, but the dashboard no longer draws it) and §1.4 ("The live heatmap keeps grid cells" → the cells only exist in the server and the snapshot). The consent text in the mobile app ("felter på et kort (et heatmap)") should follow. Later, HeatmapSnapshot v2 can send the event total directly and maybe drop `cells` (a contract change).
+- **No, keep a heatmap:** bring the dots back, e.g. as a layer that can be switched on and off on the map, and reopen ID-20.
+
 ## 10. Regler for Claude Code i dette repo
 
 - **Stay within the sprint (Scrum / Unified Process).** Before starting a feature, refactor or contract change, Claude must check, and ask if it is not clear, which user story in the current sprint the work belongs to (story IDs such as ID-17 are in `docs/architecture/analyse/krav/user-stories.md`; the sprint itself is in Jira project `ID`, which Claude cannot see, so ask). If the work does not fit a story in the sprint, say so before writing code, and suggest putting it on the backlog or agreeing on it with the team instead. This also applies to to-dos in this file and to "while we're at it" changes: they are done only when they belong to the sprint or the user explicitly says to do them anyway. When it fits, name the story in the commit or PR. **Exception: dev tools for testing the system** (such as `tools/participant-simulator/`) are not tied to a story (decided 2026-12-03); say in the PR that it is a dev tool.
