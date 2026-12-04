@@ -144,6 +144,8 @@ else
     private IReadOnlyList<ZoneStatus> zones = [];
 
     private bool mapReady;
+    private bool mapStarting;      // true while MapService.InitializeAsync runs, so the map is started once at a time
+    private int eventLoads;        // counts how often the page dropped its event to load another one
     private bool feedStarted;
     private Guid shownEventId;
     // RefetchEventAsync: a fetch is running, and the snapshot's zone names it was last done for
@@ -189,6 +191,7 @@ else
         }
 
         currentEvent = null;
+        eventLoads++;
         loadError = null;
         snapshot = null;
         zones = [];
@@ -239,19 +242,64 @@ else
         // The map's element exists from the first render after the event is loaded
         if (!mapReady)
         {
-            await MapService.InitializeAsync(startHeatmapFeed: !feedStarted);
+            // A render while the map is still starting must not start a second one
+            if (mapStarting)
+            {
+                return;
+            }
+
+            // Starting takes a while the first time (it also connects the heatmap feed). If another
+            // event is chosen meanwhile, OnParametersSetAsync drops the event and #map leaves the
+            // page, so the new map would sit on an element that is gone and the next event would
+            // get an empty map. Then it is removed, and the next render starts it on the new element.
+            int loadsBefore = eventLoads;
+            mapStarting = true;
+            try
+            {
+                await MapService.InitializeAsync(startHeatmapFeed: !feedStarted);
+            }
+            finally
+            {
+                mapStarting = false;
+            }
             feedStarted = true;
+
+            if (disposed.IsCancellationRequested)
+            {
+                return;    // the page was left; the next page's initMap replaces a map left over
+            }
+
+            if (eventLoads != loadsBefore || currentEvent is null)
+            {
+                await MapService.RemoveMapAsync();
+                if (currentEvent is not null)
+                {
+                    StateHasChanged();    // the other event has loaded already: start the map for it
+                }
+                return;
+            }
+
             mapReady = true;
             mapInitializedNow = true;
         }
 
         if (mapReady && shownEventId != currentEvent.EventId)
         {
+            // Kept here, since another event can be chosen while the map draws (currentEvent is
+            // then null or another event, and OnParametersSetAsync has removed the map)
+            EventDto drawn = currentEvent;
+            int loadsBefore = eventLoads;
+
             // Clicking a zone on the map jumps to it in the zone list
-            await MapService.ShowEventAsync(currentEvent, clickableZones: true);
+            await MapService.ShowEventAsync(drawn, clickableZones: true);
             await UpdateMapLabelsAsync();
 
-            shownEventId = currentEvent.EventId;
+            if (eventLoads != loadsBefore)
+            {
+                return;    // the next render draws the other event
+            }
+
+            shownEventId = drawn.EventId;
             eventDrawnNow = true;
         }
 

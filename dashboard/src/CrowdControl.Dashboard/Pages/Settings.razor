@@ -4,6 +4,7 @@
 @using CrowdControl.Dashboard.Services
 @implements IDisposable
 @inject EventListService EventList
+@inject IJSRuntime JS
 
 @* Settings after the Balsamiq screen "Settings" (CLAUDE.md §1.5). Most values are fixed rules of
    the system (ID-27, ID-40, ID-41, ID-28, ID-39) and are only shown; they must match the code.
@@ -29,6 +30,17 @@
             </h2>
         </div>
         <div class="cc-card__body">
+            @* Not in Balsamiq and not part of a user story; added at the user's request (2026-12-04).
+               js/theme.js sets the theme and remembers the choice in this browser *@
+            <div class="cc-setting">
+                <div id="dark-mode-label" class="cc-label">Dark mode</div>
+                <div class="cc-setting__control">
+                    <button type="button" class="cc-switch" role="switch" aria-labelledby="dark-mode-label"
+                            aria-checked="@(theme == DarkTheme ? "true" : "false")" @onclick="ToggleThemeAsync">
+                        <span class="cc-switch__thumb"></span>
+                    </button>
+                </div>
+            </div>
             <div class="cc-setting">
                 <label class="cc-label" for="capacity-warning">Capacity warning</label>
                 <input id="capacity-warning" class="cc-input" readonly value="@($"{ZoneStatus.WarningShare * 100:0} % of zone capacity")" />
@@ -173,10 +185,31 @@
     private string? repeatPasswordError;
     private string? passwordNotice;
 
+    // The values js/theme.js knows; null until it has been asked, so the switch shows off until then
+    private const string LightTheme = "light";
+    private const string DarkTheme = "dark";
+    private string? theme;
+
     protected override async Task OnInitializedAsync()
     {
         EventList.Changed += OnListsChanged;
         await EventList.StartAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            theme = await JS.InvokeAsync<string>("ccTheme.get");
+            StateHasChanged();
+        }
+    }
+
+    private async Task ToggleThemeAsync()
+    {
+        string value = theme == DarkTheme ? LightTheme : DarkTheme;
+        await JS.InvokeVoidAsync("ccTheme.set", value);
+        theme = value;
     }
 
     private void OnListsChanged()
