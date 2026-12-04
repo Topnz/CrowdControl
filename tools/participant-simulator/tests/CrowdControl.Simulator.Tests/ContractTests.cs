@@ -46,7 +46,8 @@ public class ContractTests
     [Fact]
     public void CreateZoneRequest_ForEveryStage_MatchesContract()
     {
-        Assert.All(Festival.Stages, stage => AssertValid(CreateZoneSchema, new CreateZoneRequestDto(stage.Name, stage.Area)));
+        Assert.All(Festival.Stages, stage => AssertValid(CreateZoneSchema,
+            new CreateZoneRequestDto(stage.Name, stage.Area, Festival.CapacityFor(stage.CapacityShare, 200))));
     }
 
     // Guards against a schema that accepts anything, e.g. a $ref that resolves to nothing

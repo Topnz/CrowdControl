@@ -23,8 +23,8 @@ public enum ZoneLevel
 /// the labels on the map (Balsamiq "Active Event – Overview").
 /// <para>
 /// HeatmapSnapshot v1 has no zone IDs, so the count is found by the zone's name, which is unique
-/// within an event ignoring case (ID-25, decision 4). The 90 % here only colours the zone; the
-/// notification itself belongs to processing-server (ID-27, CLAUDE.md §9.1).
+/// within an event ignoring case (ID-25, decision 4). The 90 % colours the zone and decides the
+/// notification (CapacityAlerts, ID-27).
 /// </para>
 /// </summary>
 public sealed class ZoneStatus
@@ -44,7 +44,7 @@ public sealed class ZoneStatus
     /// <summary>The latest count, or null when the snapshot has no count for the zone.</summary>
     public int? Count { get; }
 
-    /// <summary>The zone's capacity from the snapshot, or null when it has none.</summary>
+    /// <summary>The zone's capacity from the snapshot, else from the event (ID-27), or null when it has none.</summary>
     public int? Capacity { get; }
 
     /// <summary>The count as a whole percentage of the capacity, or null without both.</summary>
@@ -71,8 +71,19 @@ public sealed class ZoneStatus
     }
 
     /// <summary>
+    /// The smallest count at which a zone with this capacity is nearly full (Warning), e.g. 450
+    /// for 500: "Notify at 90 %" in the event form. The same comparison as <see cref="LevelFor"/>.
+    /// </summary>
+    public static int NotifyAt(int capacity)
+    {
+        int count = (int)Math.Floor(WarningShare * capacity);
+        return count >= WarningShare * capacity ? count : count + 1;
+    }
+
+    /// <summary>
     /// Each of the event's zones, in the event's order, with its count from
-    /// <paramref name="snapshot"/> (null when there is no snapshot yet).
+    /// <paramref name="snapshot"/> (null when there is no snapshot yet). The capacity is the
+    /// snapshot's, or the zone's own before the first snapshot.
     /// </summary>
     public static IReadOnlyList<ZoneStatus> For(EventDto e, HeatmapSnapshotDto? snapshot)
     {
@@ -80,7 +91,7 @@ public sealed class ZoneStatus
         {
             ZoneCountDto? count = snapshot?.Zones.FirstOrDefault(
                 candidate => string.Equals(candidate.Name, zone.Name, StringComparison.OrdinalIgnoreCase));
-            return new ZoneStatus(zone, count?.Count, count?.Capacity);
+            return new ZoneStatus(zone, count?.Count, count is null ? zone.Capacity : count.Capacity);
         }).ToList();
     }
 

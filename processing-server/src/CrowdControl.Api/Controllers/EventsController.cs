@@ -136,6 +136,7 @@ public class EventsController(EventService eventService) : ControllerBase
                 eventId,
                 request.Name,
                 request.Area.Select(point => point.ToDomain()),
+                request.Capacity,
                 ct);
 
             return Created($"/events/{eventId}/zones/{createdZone.Id}", createdZone.ToDto());

@@ -66,6 +66,32 @@ public class EventsContractTests
         AssertValid(ZoneRequestSchema, JsonSerializer.SerializeToElement(ValidZoneRequest(), WebJson), "CreateZoneRequest.v1.json");
     }
 
+    [Fact]
+    public void CreateZoneRequestWithCapacity_MatchesContract()
+    {
+        CreateZoneRequestDto request = ValidZoneRequest();
+        request.Capacity = 500;
+
+        AssertValid(ZoneRequestSchema, JsonSerializer.SerializeToElement(request, WebJson), "CreateZoneRequest.v1.json");
+    }
+
+    [Fact]
+    public void CreateZoneRequestWithCapacityZero_IsRejectedByContract()
+    {
+        CreateZoneRequestDto request = ValidZoneRequest();
+        request.Capacity = 0;
+
+        Assert.False(Evaluate(ZoneRequestSchema, JsonSerializer.SerializeToElement(request, WebJson)).IsValid);
+    }
+
+    [Fact]
+    public void ZoneDtoWithCapacity_MatchesContract()
+    {
+        ZoneDto zone = new ZoneDto { ZoneId = Guid.NewGuid(), Name = "Hall A", Area = ValidZoneRequest().Area, Capacity = 500 };
+
+        AssertValid(ZoneSchema, JsonSerializer.SerializeToElement(zone, WebJson), "Zone in common.v1.json");
+    }
+
     // Guards against a schema that accepts anything, e.g. a $ref that resolves to nothing
     [Fact]
     public void CreateZoneRequestWithTwoPoints_IsRejectedByContract()

@@ -1178,9 +1178,16 @@ body {
 
 .cc-card__body--fill > .cc-map { flex: 1 1 auto; }
 
+/* The event area's participant count above the area (updateAreaLabel in map.js, ID-20): Leaflet's
+   own neutral tooltip, in bold and with tabular numbers, since the area has no capacity colour */
+.cc-area-label {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
 /* Dark theme: OpenStreetMap only has light tiles, so the tile images are inverted and turned back
    to their own hues (water stays blue, parks green). Only the tile pane is filtered: the event
-   area, zones and heatmap cells (map.js) lie on other panes and keep their colours. */
+   area, zones and their labels (map.js) lie on other panes and keep their colours. */
 :root[data-theme="dark"] .leaflet-container { background: var(--cc-bg); }
 :root[data-theme="dark"] .leaflet-tile-pane {
     filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
@@ -1392,6 +1399,24 @@ body {
 
 .cc-toast--warning { border-left-color: var(--cc-warning); }
 .cc-toast--danger  { border-left-color: var(--cc-danger); }
+.cc-toast--warning > .material-symbols-rounded:first-child { color: var(--cc-warning); }
+.cc-toast--danger  > .material-symbols-rounded:first-child { color: var(--cc-danger); }
+
+.cc-toast__text {
+    flex: 1 1 auto;
+    font-variant-numeric: tabular-nums;
+}
+
+.cc-toast__close {
+    align-self: flex-start;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--cc-text-muted);
+    line-height: 1;
+    cursor: pointer;
+}
+.cc-toast__close:hover { color: var(--cc-text); }
 
 /* ------------------------------------------------------------------ */
 /* 12. Sign in                                                        */

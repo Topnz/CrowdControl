@@ -66,17 +66,18 @@ public class EventService(IEventRepository eventRepository, IEventChangePublishe
     /// <summary>
     /// Creates a zone in an existing event (ID-25, POST /events/{eventId}/zones). The zone gets
     /// its ID here (decision 5); the event checks that it lies inside the event's area and that
-    /// the name is unique, and throws ArgumentException otherwise. The zone is saved as part of
+    /// the name is unique, and throws ArgumentException otherwise. capacity is optional (ID-27,
+    /// at least 1; the domain throws ArgumentOutOfRangeException otherwise). The zone is saved as part of
     /// the event, so it is also in GET /events/active from now on.
     /// </summary>
     /// <exception cref="EventNotFoundException">No event has that ID.</exception>
-    public async Task<Zone> AddZoneAsync(Guid eventId, string name, IEnumerable<GeoPoint> geoPoints, CancellationToken ct)
+    public async Task<Zone> AddZoneAsync(Guid eventId, string name, IEnumerable<GeoPoint> geoPoints, int? capacity, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
 
         Event existingEvent = await GetExistingAsync(eventId);
 
-        Zone zone = new Zone(Guid.CreateVersion7(), name, new Boundary(geoPoints));
+        Zone zone = new Zone(Guid.CreateVersion7(), name, new Boundary(geoPoints), capacity);
         existingEvent.AddZone(zone);
         await eventRepository.UpdateAsync(existingEvent, ct);
 

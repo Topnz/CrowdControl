@@ -71,6 +71,54 @@ public class ZoneEndpointTests : IDisposable
         Assert.Equal("Foran scenen", zone.GetProperty("name").GetString());
     }
 
+    // ID-27: the capacity is saved and sent back, in the 201 and in GET /events/{eventId}
+    [Fact]
+    public async Task CreateZone_WithCapacity_ReturnsAndKeepsTheCapacity()
+    {
+        Guid eventId = await CreateEventAsync();
+
+        HttpResponseMessage response = await _client.PostAsJsonAsync(
+            $"/events/{eventId}/zones",
+            new { name = "Foran scenen", area = Rectangle(55.672, 55.675, 12.565, 12.570), capacity = 500 });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        JsonElement zone = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(500, zone.GetProperty("capacity").GetInt32());
+        AssertMatchesZoneContract(zone);
+
+        JsonElement eventJson = await _client.GetFromJsonAsync<JsonElement>($"/events/{eventId}");
+        JsonElement stored = Assert.Single(eventJson.GetProperty("zones").EnumerateArray());
+        Assert.Equal(500, stored.GetProperty("capacity").GetInt32());
+    }
+
+    [Fact]
+    public async Task CreateZone_WithoutCapacity_SendsCapacityNull()
+    {
+        Guid eventId = await CreateEventAsync();
+
+        HttpResponseMessage response = await _client.PostAsJsonAsync(
+            $"/events/{eventId}/zones", ZoneRequest("Foran scenen", Rectangle(55.672, 55.675, 12.565, 12.570)));
+
+        JsonElement zone = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(JsonValueKind.Null, zone.GetProperty("capacity").ValueKind);
+        AssertMatchesZoneContract(zone);
+    }
+
+    // Checked by the DTO's [Range] before the controller runs, so the key is the DTO's "Capacity"
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    public async Task CreateZone_CapacityBelowOne_Returns400WithCapacity(int capacity)
+    {
+        Guid eventId = await CreateEventAsync();
+
+        HttpResponseMessage response = await _client.PostAsJsonAsync(
+            $"/events/{eventId}/zones",
+            new { name = "Foran scenen", area = Rectangle(55.672, 55.675, 12.565, 12.570), capacity });
+
+        await AssertValidationErrorAsync(response, "Capacity");
+    }
+
     // Overlapping zones are allowed (ID-25, decision 3), and a zone may be the whole area (decision 2)
     [Fact]
     public async Task CreateZone_OverlappingZoneAndTheWholeArea_AreBothCreated()

@@ -43,6 +43,14 @@ public class ParticipantTests
     }
 
     [Fact]
+    public void Festival_CapacitiesFollowTheParticipants()
+    {
+        Assert.Equal(34, Festival.CapacityFor(0.17, 200));
+        Assert.Equal(1, Festival.CapacityFor(0.12, 1));
+        Assert.Null(Festival.CapacityFor(null, 200));
+    }
+
+    [Fact]
     public void Festival_StagesLieInsideTheArea()
     {
         Assert.All(Festival.Stages.SelectMany(stage => stage.Area),

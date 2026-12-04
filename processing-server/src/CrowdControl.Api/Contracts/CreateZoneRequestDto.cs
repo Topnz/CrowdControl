@@ -16,4 +16,8 @@ public class CreateZoneRequestDto
 
     [Required, MinLength(3)]
     public required List<GeoPointDto> Area { get; set; }
+
+    // Optional (ID-27): null or left out means the zone has no capacity
+    [Range(1, int.MaxValue)]
+    public int? Capacity { get; set; }
 }
