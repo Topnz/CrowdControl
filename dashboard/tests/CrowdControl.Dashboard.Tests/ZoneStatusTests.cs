@@ -98,6 +98,29 @@ public class ZoneStatusTests
         Assert.Equal(ZoneLevel.None, lounge.Level);
     }
 
+    // ID-20: only the event's own zones are shown, also when the snapshot names a zone the page's
+    // event does not have (e.g. one created in another tab before the page fetched the event)
+    [Fact]
+    public void For_SnapshotWithAZoneTheEventDoesNotHave_ListsOnlyTheEventsZones()
+    {
+        EventDto e = Event("Hall A", "Lounge");
+        HeatmapSnapshotDto snapshot = new HeatmapSnapshotDto
+        {
+            EventName = "Event",
+            Zones =
+            [
+                new ZoneCountDto { Name = "Hall A", Capacity = 500, Count = 40 },
+                new ZoneCountDto { Name = "Other zone", Capacity = 100, Count = 99 },
+                new ZoneCountDto { Name = "Lounge", Capacity = null, Count = 7 }
+            ]
+        };
+
+        IReadOnlyList<ZoneStatus> zones = ZoneStatus.For(e, snapshot);
+
+        Assert.Equal(["Hall A", "Lounge"], zones.Select(zone => zone.Zone.Name));
+        Assert.Equal([40, 7], zones.Select(zone => zone.Count));
+    }
+
     // The Api sends one snapshot per running event, named by the event (ID-26)
     [Fact]
     public void IsFor_ComparesTheEventNameIgnoringCase()

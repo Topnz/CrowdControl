@@ -990,6 +990,16 @@ body {
 }
 
 .cc-switch:hover { border-color: var(--cc-text-muted); }
+
+/* A switch with its label beside it among buttons, e.g. Active Event's "Map labels" in the header:
+   the same height as the buttons, so it lines up with them */
+.cc-switch-field {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cc-space-2);
+    min-height: calc(1.5rem + 2 * 0.625rem + 2px);
+    font-weight: 600;
+}
 .cc-switch:focus-visible { outline: none; box-shadow: var(--cc-focus-ring); }
 
 /* ------------------------------------------------------------------ */
@@ -1207,6 +1217,18 @@ body {
     font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
+
+/* A zone's label on the map (map.js, ID-20): the name on the first line, the count on the second */
+.cc-zone-label { text-align: center; }
+.cc-zone-label__name { font-weight: 600; }
+.cc-zone-label__count { font-variant-numeric: tabular-nums; }
+
+/* Active Event's "Map labels" switch turned off: the zones' and the event area's labels are hidden,
+   the zones keep their colours and stay clickable. visibility, not display: Leaflet centres a label
+   by its size, and with display: none a label moved while hidden (a new count, a zoom) gets size 0
+   and shows off centre, down and to the right, when it is turned on again. */
+.cc-map--labels-hidden .cc-zone-label,
+.cc-map--labels-hidden .cc-area-label { visibility: hidden; }
 
 /* Dark theme: OpenStreetMap only has light tiles, so the tile images are inverted and turned back
    to their own hues (water stays blue, parks green). Only the tile pane is filtered: the event
