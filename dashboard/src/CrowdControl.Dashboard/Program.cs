@@ -29,6 +29,8 @@ builder.Services.AddSingleton<DataModeAddress>();
 builder.Services.AddScoped<MapService>();
 // The sidebar's and Home's event lists (ID-24), shared so the Api is asked once
 builder.Services.AddScoped<EventListService>();
+// The sidebar's circles with the zones near or over capacity per running event (ID-27)
+builder.Services.AddScoped<CapacityBadgeService>();
 
 WebAssemblyHost host = builder.Build();
 await ChooseDataModeAsync(host.Services);

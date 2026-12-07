@@ -58,6 +58,11 @@ public class FakeHeatmapFeed : IHeatmapFeed
 
     public Task StartAsync(CancellationToken cancellationToken = default)
     {
+        // Started already (the sidebar and Active Event both start it); one loop is enough
+        if (_loop is not null)
+        {
+            return Task.CompletedTask;
+        }
         _cancellationSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _loop = RunAsync(_cancellationSource.Token);
         return Task.CompletedTask;

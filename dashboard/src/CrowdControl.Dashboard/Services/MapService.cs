@@ -7,7 +7,9 @@ namespace CrowdControl.Dashboard.Services;
 
 // Draws the map (Leaflet via map.js): the event's area and zones, their participant counts as
 // labels, and the drawing tools. It starts the heatmap feed for pages with live data; the page
-// itself listens to the feed. Whether the feed is SignalR or a fake is decided in Program.cs.
+// itself listens to the feed. The feed is not stopped with the map, since the sidebar's capacity
+// circles (CapacityBadgeService, ID-27) listen to it on every page. Whether the feed is SignalR
+// or a fake is decided in Program.cs.
 public class MapService : IAsyncDisposable
 {
     private readonly IJSRuntime _js;
@@ -135,12 +137,12 @@ public class MapService : IAsyncDisposable
         // Everything that belongs to this page is removed before the first await: Blazor disposes
         // the old page and then runs the new page's OnAfterRenderAsync without waiting for this
         // method, so anything done after an await would hit the new page's map and reference.
+        // The feed keeps running for the sidebar (CapacityBadgeService); DI disposes it.
         _mapInitialized = false;
         DotNetObjectReference<MapService>? dotNetReference = _dotNetReference;
         _dotNetReference = null;
         await _js.InvokeVoidAsync("disposeMap");
         dotNetReference?.Dispose();
-        await _feed.DisposeAsync();
     }
 
     [JSInvokable]
