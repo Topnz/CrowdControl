@@ -4,6 +4,7 @@
 @using CrowdControl.Dashboard.Services
 @implements IDisposable
 @inject EventListService EventList
+@inject CapacityBadgeService CapacityBadges
 @inject NavigationManager Navigation
 
 @* The sidebar from the Balsamiq mockup: the logo (links to Home), DASHBOARD with Active Events,
@@ -50,6 +51,26 @@
                                 <span class="@(running ? "cc-live-dot" : "cc-live-dot cc-live-dot--upcoming")" aria-hidden="true"></span>
                                 <span class="visually-hidden">@(running ? "Live:" : "Upcoming:")</span>
                                 <span class="cc-nav__label">@activeEvent.Name</span>
+                                @if (running)
+                                {
+                                    @* Zones nearly full (amber) and over capacity (red) from the event's
+                                       latest snapshot (ID-27); no circle for 0 *@
+                                    ZoneWarnings warnings = CapacityBadges.For(activeEvent);
+                                    if (warnings.NearlyFull > 0)
+                                    {
+                                        <span class="cc-count-badge cc-count-badge--warning" title="@NearlyFullText(warnings.NearlyFull)">
+                                            <span aria-hidden="true">@warnings.NearlyFull</span>
+                                            <span class="visually-hidden">@NearlyFullText(warnings.NearlyFull)</span>
+                                        </span>
+                                    }
+                                    if (warnings.OverCapacity > 0)
+                                    {
+                                        <span class="cc-count-badge cc-count-badge--danger" title="@OverCapacityText(warnings.OverCapacity)">
+                                            <span aria-hidden="true">@warnings.OverCapacity</span>
+                                            <span class="visually-hidden">@OverCapacityText(warnings.OverCapacity)</span>
+                                        </span>
+                                    }
+                                }
                             </NavLink>
                         </li>
                     }
@@ -132,8 +153,17 @@
     protected override async Task OnInitializedAsync()
     {
         EventList.Changed += OnListsChanged;
+        CapacityBadges.Changed += OnListsChanged;
+        await CapacityBadges.StartAsync();
         await EventList.StartAsync();
     }
+
+    // The circles' text for hovering and screen readers, e.g. "3 zones at 90 % of capacity or more"
+    private static string NearlyFullText(int zones) =>
+        $"{zones} {(zones == 1 ? "zone" : "zones")} at {ZoneStatus.WarningShare * 100:0} % of capacity or more";
+
+    private static string OverCapacityText(int zones) =>
+        $"{zones} {(zones == 1 ? "zone" : "zones")} over capacity";
 
     private void OnListsChanged()
     {
@@ -161,5 +191,6 @@
     public void Dispose()
     {
         EventList.Changed -= OnListsChanged;
+        CapacityBadges.Changed -= OnListsChanged;
     }
 }

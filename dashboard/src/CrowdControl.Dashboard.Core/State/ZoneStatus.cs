@@ -24,7 +24,7 @@ public enum ZoneLevel
 /// <para>
 /// HeatmapSnapshot v1 has no zone IDs, so the count is found by the zone's name, which is unique
 /// within an event ignoring case (ID-25, decision 4). The 90 % colours the zone and decides the
-/// notification (CapacityAlerts, ID-27).
+/// sidebar's circles (CapacityBadges, ID-27).
 /// </para>
 /// </summary>
 public sealed class ZoneStatus
