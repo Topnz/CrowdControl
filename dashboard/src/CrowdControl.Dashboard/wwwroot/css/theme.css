@@ -96,6 +96,8 @@
     --cc-danger-text: #a5281f;
     --cc-warning-border: #f6d9a8;
     --cc-warning-text: #8a5300;
+    --cc-on-warning: #262626;          /* the number on an amber circle (sidebar, ID-27) */
+    --cc-on-danger: #ffffff;           /* the number on a red circle (sidebar, ID-27) */
     --cc-success-border: #bfe3c8;
     --cc-success-text: #22703a;
     --cc-info-border: #c3d6f7;
@@ -162,6 +164,8 @@
     --cc-danger-text: #ff8a80;
     --cc-warning-border: rgba(251, 140, 0, 0.4);
     --cc-warning-text: #ffb74d;
+    --cc-on-warning: #262626;
+    --cc-on-danger: #ffffff;
     --cc-success-border: rgba(76, 175, 80, 0.4);
     --cc-success-text: #81c784;
     --cc-info-border: rgba(26, 115, 232, 0.45);
@@ -572,6 +576,25 @@ body {
     white-space: nowrap;
 }
 
+/* A running event's zones nearly full (amber) and over capacity (red) after its name in the
+   sidebar, e.g. "3" (NavMenu, ID-27); shown only when the number is above 0 */
+.cc-count-badge {
+    flex: 0 0 auto;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding: 0 0.3rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.25rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+.cc-nav__label + .cc-count-badge { margin-left: auto; }
+.cc-count-badge + .cc-count-badge { margin-left: calc(-1 * var(--cc-space-3) + var(--cc-space-1)); }
+.cc-count-badge--warning { background: var(--cc-warning); color: var(--cc-on-warning); }
+.cc-count-badge--danger  { background: var(--cc-danger);  color: var(--cc-on-danger); }
+
 /* ------------------------------------------------------------------ */
 /* 5. Cards                                                           */
 /* ------------------------------------------------------------------ */
@@ -967,6 +990,16 @@ body {
 }
 
 .cc-switch:hover { border-color: var(--cc-text-muted); }
+
+/* A switch with its label beside it among buttons, e.g. Active Event's "Map labels" in the header:
+   the same height as the buttons, so it lines up with them */
+.cc-switch-field {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cc-space-2);
+    min-height: calc(1.5rem + 2 * 0.625rem + 2px);
+    font-weight: 600;
+}
 .cc-switch:focus-visible { outline: none; box-shadow: var(--cc-focus-ring); }
 
 /* ------------------------------------------------------------------ */
@@ -1185,6 +1218,18 @@ body {
     font-variant-numeric: tabular-nums;
 }
 
+/* A zone's label on the map (map.js, ID-20): the name on the first line, the count on the second */
+.cc-zone-label { text-align: center; }
+.cc-zone-label__name { font-weight: 600; }
+.cc-zone-label__count { font-variant-numeric: tabular-nums; }
+
+/* Active Event's "Map labels" switch turned off: the zones' and the event area's labels are hidden,
+   the zones keep their colours and stay clickable. visibility, not display: Leaflet centres a label
+   by its size, and with display: none a label moved while hidden (a new count, a zoom) gets size 0
+   and shows off centre, down and to the right, when it is turned on again. */
+.cc-map--labels-hidden .cc-zone-label,
+.cc-map--labels-hidden .cc-area-label { visibility: hidden; }
+
 /* Dark theme: OpenStreetMap only has light tiles, so the tile images are inverted and turned back
    to their own hues (water stays blue, parks green). Only the tile pane is filtered: the event
    area, zones and their labels (map.js) lie on other panes and keep their colours. */
@@ -1374,49 +1419,6 @@ body {
     justify-content: flex-end;
     gap: var(--cc-space-2);
 }
-
-/* Notification, e.g. "Hall A has reached 90 % of its capacity" (ID-27) */
-.cc-toast-stack {
-    position: fixed;
-    right: var(--cc-space-5);
-    bottom: var(--cc-space-5);
-    z-index: 1060;
-    display: flex;
-    flex-direction: column;
-    gap: var(--cc-space-2);
-    width: min(22rem, calc(100vw - 2 * var(--cc-space-5)));
-}
-
-.cc-toast {
-    display: flex;
-    gap: var(--cc-space-3);
-    padding: var(--cc-space-3) var(--cc-space-4);
-    border-radius: var(--cc-radius);
-    border-left: 4px solid var(--cc-dark);
-    background: var(--cc-surface);
-    box-shadow: var(--cc-shadow-lg);
-}
-
-.cc-toast--warning { border-left-color: var(--cc-warning); }
-.cc-toast--danger  { border-left-color: var(--cc-danger); }
-.cc-toast--warning > .material-symbols-rounded:first-child { color: var(--cc-warning); }
-.cc-toast--danger  > .material-symbols-rounded:first-child { color: var(--cc-danger); }
-
-.cc-toast__text {
-    flex: 1 1 auto;
-    font-variant-numeric: tabular-nums;
-}
-
-.cc-toast__close {
-    align-self: flex-start;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--cc-text-muted);
-    line-height: 1;
-    cursor: pointer;
-}
-.cc-toast__close:hover { color: var(--cc-text); }
 
 /* ------------------------------------------------------------------ */
 /* 12. Sign in                                                        */

@@ -326,10 +326,8 @@ else
         if (labelsChanged && summary is not null)
         {
             labelsChanged = false;
-            await MapService.UpdateZoneLabelsAsync(summary.Zones.Select(row => new ZoneLabel(
-                row.ZoneId!.Value,
-                row.Now is int now ? $"{row.Name} {now}{(row.Capacity is int capacity ? $"/{capacity}" : "")}" : row.Name,
-                row.Level.ToString().ToLowerInvariant())));
+            await MapService.UpdateZoneLabelsAsync(summary.Zones.Select(row =>
+                ZoneLabel.For(row.ZoneId!.Value, row.Name, row.Now, row.Capacity, row.Level)));
         }
     }
 

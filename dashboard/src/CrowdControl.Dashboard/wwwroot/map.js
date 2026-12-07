@@ -103,7 +103,8 @@ window.showEvent = function (area, zones, clickableZones) {
             weight: 2,
             fillColor: zoneColours.none,
             fillOpacity: 0.15
-        }).bindTooltip(zone.name, { permanent: true, direction: 'center', interactive: !!clickableZones })
+        }).bindTooltip(zoneLabelContent(zone.name, null),
+            { permanent: true, direction: 'center', interactive: !!clickableZones, className: 'cc-zone-label' })
           .addTo(eventLayer);
         if (clickableZones) {
             // Flies the map to the zone and scrolls the list to it
@@ -164,15 +165,33 @@ window.zoomToZone = function (zoneId) {
     }
 };
 
-// Changes the zones' labels and colours, e.g. "Hall A 452/500" in amber (Active Event page).
-// labels is a list of { zoneId, text, level } with level "none", "ok", "warning" or "over";
-// zones not in the list keep their label.
+// A zone's label: the name on the first line and, when there is one, the count on the second
+// (e.g. "452/500"). Built with textContent, since Leaflet would read a string as HTML and the
+// name is typed by the organizer.
+function zoneLabelContent(name, count) {
+    const label = document.createElement('div');
+    const nameLine = document.createElement('div');
+    nameLine.className = 'cc-zone-label__name';
+    nameLine.textContent = name;
+    label.appendChild(nameLine);
+    if (count) {
+        const countLine = document.createElement('div');
+        countLine.className = 'cc-zone-label__count';
+        countLine.textContent = count;
+        label.appendChild(countLine);
+    }
+    return label;
+}
+
+// Changes the zones' labels and colours, e.g. "Hall A" over "452/500" in amber (Active Event page).
+// labels is a list of { zoneId, name, count, level } with count null before the first snapshot
+// and level "none", "ok", "warning" or "over"; zones not in the list keep their label.
 window.updateZoneLabels = function (labels) {
     for (const label of labels) {
         const zonePolygon = zoneLayers.get(label.zoneId);
         if (!zonePolygon) continue;
         const colour = zoneColours[label.level] ?? zoneColours.none;
-        zonePolygon.setTooltipContent(label.text);
+        zonePolygon.setTooltipContent(zoneLabelContent(label.name, label.count));
         zonePolygon.setStyle({ color: colour, fillColor: colour });
     }
 };
@@ -192,6 +211,41 @@ window.updateAreaLabel = function (text) {
         .setContent(text)
         .addTo(areaLabelLayer);
 };
+
+// Shows or hides the map's labels, the zones' and the event area's (Active Event's "Map labels"
+// switch, ID-20). The choice is remembered in this browser and only applied where a page calls
+// apply, so Edit Event always shows the zones' names. A class on the map's element hides them,
+// so they stay hidden when showEvent redraws or a snapshot changes their text.
+window.mapLabels = (function () {
+    const storageKey = 'cc-map-labels';
+
+    function isVisible() {
+        try {
+            return window.localStorage.getItem(storageKey) !== 'hidden';
+        } catch {
+            return true;    // localStorage can be blocked (e.g. some private windows)
+        }
+    }
+
+    function apply() {
+        if (map) {
+            map.getContainer().classList.toggle('cc-map--labels-hidden', !isVisible());
+        }
+    }
+
+    function setVisible(visible) {
+        try {
+            window.localStorage.setItem(storageKey, visible ? 'shown' : 'hidden');
+        } catch {
+            // not remembered; the map still changes for this visit
+        }
+        if (map) {
+            map.getContainer().classList.toggle('cc-map--labels-hidden', !visible);
+        }
+    }
+
+    return { isVisible, apply, setVisible };
+})();
 
 // Draws a polygon on the map
 window.polygonDrawing = (function () {

@@ -1,12 +1,15 @@
 using CrowdControl.Dashboard.Core.Contracts;
 using CrowdControl.Dashboard.Core.Ports;
+using CrowdControl.Dashboard.Core.State;
 using Microsoft.JSInterop;
 
 namespace CrowdControl.Dashboard.Services;
 
 // Draws the map (Leaflet via map.js): the event's area and zones, their participant counts as
 // labels, and the drawing tools. It starts the heatmap feed for pages with live data; the page
-// itself listens to the feed. Whether the feed is SignalR or a fake is decided in Program.cs.
+// itself listens to the feed. The feed is not stopped with the map, since the sidebar's capacity
+// circles (CapacityBadgeService, ID-27) listen to it on every page. Whether the feed is SignalR
+// or a fake is decided in Program.cs.
 public class MapService : IAsyncDisposable
 {
     private readonly IJSRuntime _js;
@@ -109,17 +112,37 @@ public class MapService : IAsyncDisposable
         }
     }
 
+    /// <summary>Whether the map's labels are shown: the choice remembered in this browser (mapLabels in map.js).</summary>
+    public async Task<bool> GetLabelsVisibleAsync() =>
+        await _js.InvokeAsync<bool>("mapLabels.isVisible");
+
+    /// <summary>
+    /// Shows or hides the map's labels as remembered in this browser (Active Event only, so other
+    /// pages always show the zones' names). Call it after <see cref="InitializeAsync"/>.
+    /// </summary>
+    public async Task ApplyLabelsVisibilityAsync()
+    {
+        if (_mapInitialized)
+        {
+            await _js.InvokeVoidAsync("mapLabels.apply");
+        }
+    }
+
+    /// <summary>Shows or hides the map's labels and remembers the choice in this browser.</summary>
+    public async Task SetLabelsVisibleAsync(bool visible) =>
+        await _js.InvokeVoidAsync("mapLabels.setVisible", visible);
+
     public async ValueTask DisposeAsync()
     {
         // Everything that belongs to this page is removed before the first await: Blazor disposes
         // the old page and then runs the new page's OnAfterRenderAsync without waiting for this
         // method, so anything done after an await would hit the new page's map and reference.
+        // The feed keeps running for the sidebar (CapacityBadgeService); DI disposes it.
         _mapInitialized = false;
         DotNetObjectReference<MapService>? dotNetReference = _dotNetReference;
         _dotNetReference = null;
         await _js.InvokeVoidAsync("disposeMap");
         dotNetReference?.Dispose();
-        await _feed.DisposeAsync();
     }
 
     [JSInvokable]
@@ -164,6 +187,3 @@ public class MapService : IAsyncDisposable
         ).AsTask();
     }
 }
-
-/// <summary>A zone's label on the map: its text and "none", "ok", "warning" or "over" for the colour.</summary>
-public sealed record ZoneLabel(Guid ZoneId, string Text, string Level);

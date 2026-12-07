@@ -18,8 +18,8 @@
    Counts and capacities come from the heatmap snapshot, matched by zone name (ZoneStatus); with
    ?feed=fake they are the fake Smukfest's. Edit event and + Add zone go to the existing pages.
    Delete event (ID-35) and a zone's Delete (ID-36) ask first (ConfirmDialog); a zone's Edit does
-   nothing yet (ID-34). A zone that reaches 90 % of its capacity or goes over it shows a
-   notification in the corner until it is closed (CapacityAlerts, ID-27). *@
+   nothing yet (ID-34). How many zones are at 90 % of their capacity or over it is shown in the
+   sidebar, next to the event's name (CapacityBadges, ID-27). *@
 
 <PageTitle>@(currentEvent?.Name ?? "Event") · CrowdControl</PageTitle>
 
@@ -42,6 +42,15 @@ else
             <p class="cc-page-header__subtitle">@Details(currentEvent)</p>
         </div>
         <div class="cc-actions">
+            @* Shows or hides the zones' and the event area's labels on the map; remembered in this
+               browser (mapLabels in map.js, ID-20) *@
+            <div class="cc-switch-field">
+                <span id="map-labels-label" class="cc-switch-field__label">Map labels</span>
+                <button type="button" class="cc-switch" role="switch" aria-labelledby="map-labels-label"
+                        aria-checked="@(labelsVisible ? "true" : "false")" @onclick="ToggleLabelsAsync">
+                    <span class="cc-switch__thumb"></span>
+                </button>
+            </div>
             <a class="cc-btn cc-btn--secondary" href="@($"edit-event/{currentEvent.EventId}")">
                 <span class="material-symbols-rounded" aria-hidden="true">edit</span> Edit event
             </a>
@@ -76,7 +85,7 @@ else
         {
             <span class="cc-live-dot" aria-hidden="true"></span>
             <span><strong>Live</strong> – @UpdatedText</span>
-            <span>Participants in event area: <strong>@(snapshot is null ? "–" : ParticipantsInArea.ToString("N0", CultureInfo.InvariantCulture))</strong></span>
+            <span>Participants in event area: <strong>@(snapshot is null ? "–" : EventAreaCount.Format(EventAreaCount.Participants(snapshot)))</strong></span>
         }
     </div>
 }
@@ -134,21 +143,6 @@ else
     </div>
 }
 
-@if (alerts.Count > 0)
-{
-    <div class="cc-toast-stack" aria-live="assertive">
-        @foreach (CapacityAlert alert in alerts)
-        {
-            <div class="@ToastClass(alert)" role="alert" @key="alert.ZoneId">
-                <span class="material-symbols-rounded" aria-hidden="true">@(alert.Level == ZoneLevel.Over ? "error" : "warning")</span>
-                <span class="cc-toast__text">@alert.Text</span>
-                <button type="button" class="cc-toast__close" aria-label="Close" @onclick="() => CloseAlert(alert)">
-                    <span class="material-symbols-rounded" aria-hidden="true">close</span>
-                </button>
-            </div>
-        }
-    </div>
-}
 
 @code {
     /// <summary>The event's ID from /events/{id}; Guid.Empty on the old route /Active-Event.</summary>
@@ -161,13 +155,12 @@ else
     private HeatmapSnapshotDto? snapshot;
     private IReadOnlyList<ZoneStatus> zones = [];
     // The 90 % and over-capacity notifications (ID-27): newest first, one per zone
-    private readonly CapacityAlerts capacityAlerts = new CapacityAlerts();
-    private List<CapacityAlert> alerts = [];
 
     private bool mapReady;
     private bool mapStarting;      // true while MapService.InitializeAsync runs, so the map is started once at a time
     private int eventLoads;        // counts how often the page dropped its event to load another one
     private bool feedStarted;
+    private bool labelsVisible = true;    // the "Map labels" switch; read from the browser at the first render
     private Guid shownEventId;
     // RefetchEventAsync: a fetch is running, and the snapshot's zone names it was last done for
     private bool refetching;
@@ -178,9 +171,6 @@ else
         currentEvent is null || DateTime.UtcNow >= currentEvent.EndTime ? EventState.Ended
         : DateTime.UtcNow < currentEvent.StartTime ? EventState.Upcoming
         : EventState.Running;
-
-    // Each participant is in one cell (their latest position, ID-26), so the sum is the event's participants
-    private int ParticipantsInArea => snapshot?.Cells.Sum(cell => cell.Count) ?? 0;
 
     private string UpdatedText
     {
@@ -217,8 +207,6 @@ else
         snapshot = null;
         zones = [];
         refetchedForZoneNames = null;
-        capacityAlerts.Reset();
-        alerts = [];
 
         if (EventId == Guid.Empty)
         {
@@ -254,6 +242,13 @@ else
             // The page listens to the feed itself, so it can ignore other events' snapshots
             HeatmapFeed.SnapshotReceived += OnSnapshotAsync;
             _ = TickAsync(disposed.Token);
+
+            bool remembered = await MapService.GetLabelsVisibleAsync();
+            if (remembered != labelsVisible)
+            {
+                labelsVisible = remembered;
+                StateHasChanged();
+            }
         }
 
         if(currentEvent is null)
@@ -299,6 +294,7 @@ else
                 return;
             }
 
+            await MapService.ApplyLabelsVisibilityAsync();
             mapReady = true;
         }
 
@@ -362,7 +358,6 @@ else
 
             snapshot = received;
             zones = ZoneStatus.For(currentEvent, snapshot);
-            ShowAlerts(capacityAlerts.Update(zones));
             StateHasChanged();
             await UpdateMapLabelsAsync();
         });
@@ -441,36 +436,23 @@ else
         }
     }
 
-    // A newer alert for a zone replaces the one shown, so each zone has at most one
-    private void ShowAlerts(IReadOnlyList<CapacityAlert> newAlerts)
+    private async Task ToggleLabelsAsync()
     {
-        foreach (CapacityAlert alert in newAlerts)
-        {
-            alerts.RemoveAll(shown => shown.ZoneId == alert.ZoneId);
-            alerts.Insert(0, alert);
-        }
+        labelsVisible = !labelsVisible;
+        await MapService.SetLabelsVisibleAsync(labelsVisible);
     }
 
-    private void CloseAlert(CapacityAlert alert) => alerts.Remove(alert);
-
-    private static string ToastClass(CapacityAlert alert) =>
-        alert.Level == ZoneLevel.Over ? "cc-toast cc-toast--danger" : "cc-toast cc-toast--warning";
-
-    // The map shows counts, not positions (ID-20): each zone's label is "Name count/capacity",
-    // coloured by its level, and the event area's label its total, without a colour (it has no
-    // capacity). Before the first snapshot of a running event the area has no label.
+    // The map shows counts, not positions (ID-20): each zone's label is its name over
+    // "count/capacity", coloured by its level, and the event area's label its total, without a
+    // colour (it has no capacity). Before the first snapshot of a running event the area has no label.
     private async Task UpdateMapLabelsAsync()
     {
-        IEnumerable<ZoneLabel> labels = zones.Select(zone => new ZoneLabel(
-            zone.Zone.ZoneId,
-            zone.Count is int count
-                ? $"{zone.Zone.Name} {count}{(zone.Capacity is int capacity ? $"/{capacity}" : "")}"
-                : zone.Zone.Name,
-            zone.Level.ToString().ToLowerInvariant()));
+        IEnumerable<ZoneLabel> labels = zones.Select(zone =>
+            ZoneLabel.For(zone.Zone.ZoneId, zone.Zone.Name, zone.Count, zone.Capacity, zone.Level));
         await MapService.UpdateZoneLabelsAsync(labels);
 
         string? areaText = snapshot is not null && State == EventState.Running
-            ? $"Event area {ParticipantsInArea.ToString("N0", CultureInfo.InvariantCulture)}"
+            ? EventAreaCount.Label(snapshot)
             : null;
         await MapService.UpdateAreaLabelAsync(areaText);
     }
