@@ -232,13 +232,44 @@ else
                         @foreach (ZoneDto zone in zones)
                         {
                             <tr @key="zone.ZoneId">
-                                <td>@zone.Name</td>
-                                <td class="@(zone.Capacity is null ? "cc-muted" : "")">@CapacityText(zone.Capacity)</td>
+                                <td>
+                                    @if (editZoneId!=zone.ZoneId)
+                                    {
+                                        <span class="cc-zone-edit__display">@zone.Name</span>
+                                    }
+                                    else
+                                    {
+                                        <input class="cc-input cc-zone-edit__input" @bind="editZoneName" @bind:event="oninput"/>
+                                    }
+                                </td>
+                                @if (editZoneId!=zone.ZoneId)
+                                {
+                                    <td class="@(zone.Capacity is null ? "cc-muted" : "")">
+                                        <span class="cc-zone-edit__display">
+                                            @CapacityText(zone.Capacity)
+                                        </span>
+                                    </td>
+                                }
+                                else
+                                {
+                                    <td>
+                                        <input type="text"
+                                            inputmode="numeric"
+                                            min="1"
+                                            step="1"
+                                            class="cc-input cc-zone-edit__input"
+                                            value="@CapacityText(int.TryParse(editZoneCapacity, out var capacity) ? capacity : null)"
+                                            @oninput="OnCapacityInput" />
+                                    </td>
+                                }
                                 <td class="cc-muted">@NotifyAtText(zone.Capacity)</td>
                                 <td class="cc-zones-card__actions">
-                                    @* Not implemented yet: redrawing and editing a zone are ID-34 *@
-                                    <button type="button" class="cc-btn cc-btn--ghost cc-btn--sm">Redraw</button>
-                                    <button type="button" class="cc-btn cc-btn--ghost cc-btn--sm">Edit</button>
+                                    <button type="button" class="cc-btn cc-btn--ghost cc-btn--sm" @onclick="() => OnRedrawZoneAsync(zone.ZoneId)" > @(redrawZoneId==zone.ZoneId ? "Confirm" : "Redraw")</button>
+                                    <button type="button"
+                                        class="cc-btn cc-btn--ghost cc-btn--sm edit-confirm-button"
+                                        @onclick="() => OnEditZoneAsync(zone.ZoneId)">
+                                        @(editZoneId == zone.ZoneId ? "Confirm" : "Edit")
+                                    </button>
                                     <DeleteZoneButton EventId="currentEvent!.EventId" Zone="zone" OnDeleted="OnZoneDeletedAsync"
                                                       ButtonClass="cc-btn cc-btn--ghost cc-btn--sm cc-text-danger" ShowIcon="false" />
                                 </td>
@@ -254,6 +285,14 @@ else
 @code {
     [Parameter]
     public Guid? EventId { get; set; }
+
+    private Guid? redrawZoneId;
+
+    private Guid? editZoneId;
+
+    private String? editZoneName;
+
+    private String? editZoneCapacity;
 
     // "new" when Active Event's Add zone opened the page: drawing a zone starts at once
     [SupplyParameterFromQuery(Name = "zone")]
@@ -405,6 +444,16 @@ else
         StateHasChanged();
     }
 
+    private void OnCapacityInput(ChangeEventArgs e)
+    {
+        var input = e.Value?.ToString() ?? "";
+
+        // Remove existing thousand separators
+        input = input.Replace(",", "");
+
+        editZoneCapacity = input;
+    }
+
     private void ResetPage()
     {
         currentEvent = null;
@@ -426,6 +475,8 @@ else
         zoneNameError = null;
         zoneError = null;
         zoneNotice = null;
+        redrawZoneId = null;
+        editZoneId = null;
     }
 
     private void FillIn(EventDto loaded)
@@ -779,7 +830,7 @@ else
     // a drawing in progress is kept, since showEvent only redraws the area and the zones
     private async Task OnZoneDeletedAsync(Guid zoneId)
     {
-        ZoneDto? deleted = zones.FirstOrDefault(zone => zone.ZoneId == zoneId);
+        ZoneDto? deleted = GetZoneDto(zoneId);
         zones.RemoveAll(zone => zone.ZoneId == zoneId);
         zoneError = null;
         zoneNotice = deleted is null ? null : $"Zone \"{deleted.Name}\" is deleted.";
@@ -846,4 +897,80 @@ else
             await MapService.DisposeAsync();
         }
     }
+
+    private async Task OnRedrawZoneAsync(Guid zoneId)
+    {
+        if (redrawZoneId == zoneId)
+        {
+            await ConfirmRedrawZoneAsync(zoneId);
+            return;
+        }
+
+        ZoneDto? zone = GetZoneDto(zoneId);
+        if(zone == null)
+            return;
+
+        redrawZoneId = zoneId;
+        editZoneId = null;
+
+        await MapService.ChangePolygonDrawing(zone.Area);
+    }
+
+    private async Task ConfirmRedrawZoneAsync(Guid zoneId)
+    {
+        await MapService.FinishPolygonDrawingAsync();
+
+        ZoneDto? zone = GetZoneDto(zoneId);
+
+        await EventsApi.EditZoneAsync(EventId.Value, zone.ZoneId,new EditZoneRequestDto
+        {
+            Name = zone.Name,
+            Area = polygon,
+            Capacity = zone.Capacity
+        });
+
+        polygon = null;
+
+        redrawZoneId = null;
+    }
+
+    private async Task OnEditZoneAsync(Guid zoneId)
+    {
+        if (editZoneId == zoneId)
+        {
+            await ConfirmEditZoneAsync(zoneId);
+            return;
+        }
+
+        ZoneDto? zone = GetZoneDto(zoneId);
+        if(zone == null)
+            return;
+
+        redrawZoneId = null;
+        editZoneId = zoneId;
+        editZoneName = zone.Name;
+        editZoneCapacity = zone.Capacity?.ToString();
+    }
+
+    private async Task ConfirmEditZoneAsync(Guid zoneId)
+    {
+        ZoneDto? zone = GetZoneDto(zoneId);
+
+        if(zone == null || editZoneName == null)
+            return;
+
+        EditZoneRequestDto editZoneRequest = new EditZoneRequestDto{Name=editZoneName, Capacity=string.IsNullOrWhiteSpace(editZoneCapacity) ? null : int.Parse(editZoneCapacity), Area=zone.Area};
+        
+        zones[zones.IndexOf(zone)] = await EventsApi.EditZoneAsync(EventId.Value,zoneId,editZoneRequest);
+
+        editZoneName = null;
+        editZoneCapacity = null;
+        editZoneId = null;
+    }
+
+    private ZoneDto? GetZoneDto(Guid zoneId)
+    {
+        return zones.FirstOrDefault(zone => zone.ZoneId == zoneId);
+    }
+
 }
