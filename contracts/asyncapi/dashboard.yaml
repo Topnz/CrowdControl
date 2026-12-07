@@ -17,6 +17,8 @@ servers:
     description: |
       processing-server (Api). The SignalR client negotiates the transport (WebSocket,
       falling back to Server-Sent Events or long polling).
+    security:
+      - $ref: '#/components/securitySchemes/bearerAuth'
 channels:
   heatmap:
     address: /hubs/heatmap
@@ -44,3 +46,9 @@ components:
       contentType: application/json
       payload:
         $ref: '../schemas/signalr/HeatmapSnapshot.v1.json'
+  securitySchemes:
+    bearerAuth:
+      type: httpApiKey
+      name: access_token
+      in: query
+      description: The JWT from POST /auth/login, sent as the query parameter access_token, because a WebSocket opened by the browser cannot send an Authorization header.
