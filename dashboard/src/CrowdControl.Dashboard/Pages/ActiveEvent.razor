@@ -85,7 +85,7 @@ else
         {
             <span class="cc-live-dot" aria-hidden="true"></span>
             <span><strong>Live</strong> – @UpdatedText</span>
-            <span>Participants in event area: <strong>@(snapshot is null ? "–" : ParticipantsInArea.ToString("N0", CultureInfo.InvariantCulture))</strong></span>
+            <span>Participants in event area: <strong>@(snapshot is null ? "–" : EventAreaCount.Format(EventAreaCount.Participants(snapshot)))</strong></span>
         }
     </div>
 }
@@ -188,9 +188,6 @@ else
         currentEvent is null || DateTime.UtcNow >= currentEvent.EndTime ? EventState.Ended
         : DateTime.UtcNow < currentEvent.StartTime ? EventState.Upcoming
         : EventState.Running;
-
-    // Each participant is in one cell (their latest position, ID-26), so the sum is the event's participants
-    private int ParticipantsInArea => snapshot?.Cells.Sum(cell => cell.Count) ?? 0;
 
     private string UpdatedText
     {
@@ -490,7 +487,7 @@ else
         await MapService.UpdateZoneLabelsAsync(labels);
 
         string? areaText = snapshot is not null && State == EventState.Running
-            ? $"Event area {ParticipantsInArea.ToString("N0", CultureInfo.InvariantCulture)}"
+            ? EventAreaCount.Label(snapshot)
             : null;
         await MapService.UpdateAreaLabelAsync(areaText);
     }

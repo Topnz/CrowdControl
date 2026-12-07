@@ -133,6 +133,52 @@ public class LiveEventMonitorTests
         Assert.Equal(2, Assert.Single(snapshots.Single(s => s.EventName == "Smukfest").Cells).Count);
     }
 
+    // ID-20: each snapshot has only its own event's zones, in the event's order, also when another
+    // running event has zones of its own
+    [Fact]
+    public void TakeSnapshots_TwoRunningEvents_EachSnapshotHasOnlyItsOwnZones()
+    {
+        Event first = RunningEvent("Roskilde");
+        first.AddZone(new Zone(Guid.NewGuid(), "Orange Scene", Rectangle(55.000, 55.005, 12.000, 12.005), 500));
+        first.AddZone(new Zone(Guid.NewGuid(), "Arena", Rectangle(55.005, 55.010, 12.005, 12.010)));
+        Event second = RunningEvent("Smukfest");
+        second.AddZone(new Zone(Guid.NewGuid(), "Bøgescenen", Rectangle(55.000, 55.010, 12.000, 12.010), 6000));
+        _monitor.EventChanged(first);
+        _monitor.EventChanged(second);
+
+        IReadOnlyList<HeatmapSnapshot> snapshots = _monitor.TakeSnapshots(Now);
+
+        Assert.Equal(["Orange Scene", "Arena"],
+            snapshots.Single(s => s.EventName == "Roskilde").Zones.Select(zone => zone.Name));
+        Assert.Equal(["Bøgescenen"],
+            snapshots.Single(s => s.EventName == "Smukfest").Zones.Select(zone => zone.Name));
+    }
+
+    // ID-20: two events on the same ground (e.g. one after the other's set-up, or a test event on
+    // top of a real one). A participant of one event standing in the other event's zone is only
+    // counted in their own event's snapshot.
+    [Fact]
+    public void TakeSnapshots_ParticipantInsideAnotherEventsZone_CountsOnlyInTheirOwnEvent()
+    {
+        Event first = RunningEvent("Roskilde");
+        first.AddZone(new Zone(Guid.NewGuid(), "Pladsen", Rectangle(55.000, 55.010, 12.000, 12.010)));
+        Event second = RunningEvent("Smukfest");
+        second.AddZone(new Zone(Guid.NewGuid(), "Bøgescenen", Rectangle(55.000, 55.005, 12.000, 12.005)));
+        _monitor.EventChanged(first);
+        _monitor.EventChanged(second);
+
+        // Inside both "Pladsen" (Roskilde) and "Bøgescenen" (Smukfest), but sent for Roskilde
+        _monitor.Add(first.Id, Guid.NewGuid(), Point(55.002, 12.002), Now);
+
+        IReadOnlyList<HeatmapSnapshot> snapshots = _monitor.TakeSnapshots(Now);
+
+        HeatmapSnapshot roskilde = snapshots.Single(s => s.EventName == "Roskilde");
+        HeatmapSnapshot smukfest = snapshots.Single(s => s.EventName == "Smukfest");
+        Assert.Equal(1, Assert.Single(roskilde.Zones).Count);
+        Assert.Equal(0, Assert.Single(smukfest.Zones).Count);
+        Assert.Empty(smukfest.Cells);
+    }
+
     [Fact]
     public void TakeSnapshots_UpcomingEvent_GivesNoSnapshot()
     {
