@@ -48,6 +48,11 @@ public class HttpEventsApi : IEventsApi
         using HttpResponseMessage response = await _httpClient.PostAsJsonAsync(_api.Resolve($"/events/{eventId}/zones"), request, cancellationToken);
         return await ReadAsync<ZoneDto>(response, eventId, cancellationToken);
     }
+    public async Task<ZoneDto> EditZoneAsync(Guid eventId, Guid zoneId, EditZoneRequestDto request, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await _httpClient.PostAsJsonAsync(_api.Resolve($"/events/{eventId}/zones/{zoneId}"), request, cancellationToken);
+        return await ReadAsync<ZoneDto>(response, eventId, cancellationToken);
+    }
 
     public async Task<EventDto> EditEventAsync(Guid eventId, EditEventRequestDto request, CancellationToken cancellationToken = default)
     {

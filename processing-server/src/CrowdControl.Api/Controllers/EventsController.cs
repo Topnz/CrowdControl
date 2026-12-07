@@ -153,6 +153,33 @@ public class EventsController(EventService eventService) : ControllerBase
         }
     }
 
+    [HttpPost("{eventId:Guid}/zones/{zoneId:Guid}")]
+    public async Task<ActionResult<ZoneDto>> EditZone(Guid eventId, Guid zoneId, EditZoneRequestDto request, CancellationToken ct)
+    {
+        try
+        {
+            Zone editedZone = await eventService.EditZoneAsync(
+                eventId,
+                zoneId,
+                request.Name,
+                request.Area.Select(point => point.ToDomain()),
+                request.Capacity,
+                ct);
+
+            return Created($"/events/{eventId}/zones/{editedZone.Id}", editedZone.ToDto());
+        }
+        catch (EventNotFoundException exception)
+        {
+            return EventNotFound(exception);
+        }
+        catch (ArgumentException exception)
+        {
+            ModelStateDictionary errors = new ModelStateDictionary();
+            errors.AddModelError(exception.ParamName ?? string.Empty, MessageWithoutParameterName(exception));
+            return ValidationProblem(errors);
+        }
+    }
+
     /// <summary>
     /// Deletes a zone with its history (ID-36). 204 without a body; 404 "Event not found" when the
     /// event does not exist, 404 "Zone not found" when the event has no zone with that ID.
@@ -175,6 +202,7 @@ public class EventsController(EventService eventService) : ControllerBase
             return ZoneNotFound(exception);
         }
     }
+
 
     // A 404 as ProblemDetails (application/problem+json), like the 400s, so the dashboard can
     // read every error the same way

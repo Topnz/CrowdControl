@@ -125,10 +125,9 @@ else
                                       aria-label="@($"{zone.Zone.Name}: {count} of {capacity} participants")"></progress>
                         }
                         <div class="cc-zone__actions">
-                            @* Not implemented yet: editing a zone is ID-34 *@
-                            <button type="button" class="cc-btn cc-btn--secondary cc-btn--sm">
+                            <a class="cc-btn cc-btn--secondary" href="@($"edit-event/{currentEvent.EventId}")">
                                 <span class="material-symbols-rounded" aria-hidden="true">edit</span> Edit
-                            </button>
+                            </a>
                             <DeleteZoneButton EventId="currentEvent.EventId" Zone="zone.Zone" OnDeleted="OnZoneDeletedAsync" />
                         </div>
                     </div>
