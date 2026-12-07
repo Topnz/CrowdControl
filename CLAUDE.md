@@ -29,7 +29,7 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 > **ID-36: delete a zone (Done in Jira; PR #56 backend, #59 dashboard, §9.10).** Tests: `DeleteZoneEndpointTests`, domain, Application and mapping tests. Diagrams: `ssd-slet-zone`, `sd-slet-zone`, `protocol-slet-zone`. C4: `c4-processing-administrer-event.asta` (redrawn in Astah, 2026-12-07). Left: click it through in a browser (Active Event's zone list, Edit Event's zones table).
 >
 > **Docs review on this branch, other diagrams** (not tied to a sprint 4 story, but part of this branch's PR; from the review of 2026-12-03):
-> - Rewrite `docs/architecture/test/system-test-id25.md` (16 cases, never run) for `EventEditor.razor` with its English texts, and delete `EventZones.razor`, which is no longer linked (decided 2026-12-03).
+> - ~~Rewrite `system-test-id25.md`~~ Done 2026-12-07: 18 cases on Edit event (`EventEditor.razor`) with its English texts, never run. `EventZones.razor` (and its CSS `.event-map`/`.page-error`) is deleted on branch `chore/id-25-delete-event-zones` from `main` (pushed, no PR yet).
 > - ~~Redraw the drawio C4s in Astah~~ Done 2026-12-07: all four C4s are `.asta`, checked against the code and rendered.
 > - ~~PR #62's test modes in `c3-dashboard`~~ Done 2026-12-07: `SimulatedHeatmapFeed`, `DataModeAddress`, `DataMode`/`CurrentDataMode` in State, `IsConnected`/`Follow(eventId)`, and `PastEvent` with Delete event (ID-35). History's data (`IHistoryApi`, ID-37/38), Settings and Sign In are left out until they are coded (decided by the user, 2026-12-07).
 > - §9's snapshot table in this file; C1 is not reviewed yet.
