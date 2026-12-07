@@ -418,7 +418,7 @@ Sprint 4 (2–7 Dec) was ID-20, ID-26, ID-24, ID-29, ID-35 and ID-36, plus the d
 
 ### 9.15 ID-19: sign in (sprint 5, started 2026-12-07 on `feat/id-19-sign-in`)
 
-Criteria (`user-stories.md`): the dashboard requires sign-in; the system comes with one pre-created organizer account; without signing in there is no access to the dashboard or the Api. Built in tutor mode: the user writes the code, one step at a time; a step is done when it builds (at most a quick manual check), and the tests come together in the test phase (step 12).
+Criteria (`user-stories.md`): the dashboard requires sign-in; the system comes with one pre-created organizer account; without signing in there is no access to the dashboard or the Api. Built in tutor mode, which applies on `feat/id-19-sign-in` only (rules in CLAUDE.md's next-session box): the user writes the code, one step at a time; a step is done when it builds (at most a quick manual check), and the tests come together in the test phase (step 12).
 
 **Done (4 commits, pushed 2026-12-08):**
 - Contract: `POST /auth/login` (`LoginRequest.v1`, `LoginResponse.v1` with `token`, `expiresAt`, `mustChangePassword`; 400/401), `bearerAuth` as the default security in `processing-api.yaml`, `GET /events/active` and `/auth/login` open (`security: []`); the hub takes the token as the query parameter `access_token` (`dashboard.yaml`).
