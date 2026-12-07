@@ -133,17 +133,6 @@ h1:focus {
         content: var(--blazor-load-percentage-text, "Loading");
     }
 
-/* The Leaflet map on the pages not rebuilt yet (EditEvent, EventZones); the rebuilt pages use .cc-map. */
-.event-map {
-    height: 400px;
-    width: 100%;
-}
-
-/* An error message on a page, e.g. from the Api. --cc-danger from theme.css. */
-.page-error {
-    color: var(--cc-danger);
-}
-
 /* History (PastEvent.razor): space under the time range, and the note under the zone table */
 .cc-history-range {
     margin-bottom: var(--cc-space-5);
