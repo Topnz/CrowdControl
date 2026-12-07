@@ -1,0 +1,103 @@
+@startuml sd-overvaag-zoner
+!include ../../styles/astah-style.iuml
+title SD: Se antal deltagere i eventets zoner (ID-20, UC5 Overvåg event)
+
+actor "Arrangør" as A
+box "Dashboard (Blazor WebAssembly)" #FFFFFF
+    participant "ActiveEvent.razor" as Page
+    participant "ZoneStatus" as ZS
+    participant "EventAreaCount" as Area
+    participant "ZoneLabel" as ZL
+    participant "MapService" as Map
+    participant "map.js" as JS
+    participant "HttpEventsApi\n(IEventsApi)" as Http
+    participant "SignalRHeatmapFeed\n(IHeatmapFeed)" as Feed
+end box
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "EventsController" as Ctrl
+    participant "HeatmapBroadcaster" as Broadcaster
+    participant "LiveOverviewService" as Overview
+    participant "LiveEventMonitor" as Monitor
+    participant "GridAggregator" as Grid
+end box
+
+== Åbn eventet ==
+A -> Page : vælger eventet under "Active Events"
+Page -> Map : GetLabelsVisibleAsync()
+Map -> JS : mapLabels.isVisible()
+JS --> Map : synlig (valget gemt i browseren, ellers true)
+Map --> Page : synlig
+Page -> Feed : Follow(eventId)
+Page -> Http : GetEventAsync(eventId)
+Http -> Ctrl : GET /events/{eventId}
+Ctrl --> Http : 200 Event (område og zoner med kapacitet)
+Http --> Page : EventDto
+Page -> ZS : For(event, null)
+ZS --> Page : eventets zoner uden antal
+Page -> Map : InitializeAsync()
+Map -> JS : initMap()
+Map -> Feed : StartAsync()\n(gør intet, hvis feeden allerede kører)
+Page -> Map : ApplyLabelsVisibilityAsync()
+Map -> JS : mapLabels.apply()
+Page -> Map : ShowEventAsync(event, clickableZones: true)
+Map -> JS : showEvent(område, zoner, true)
+Page --> A : navn, tidsrum, kort med område og zoner\nog en liste med eventets zoner
+
+== Hvert 3. sekund ==
+Broadcaster -> Overview : TakeSnapshotsAsync(nu)
+Overview -> Monitor : TakeSnapshots(nu)
+loop for hvert igangværende event
+    Monitor -> Grid : new GridAggregator(event)
+    loop for hver deltager i eventet
+        Monitor -> Grid : Add(seneste position)
+        Grid -> Grid : celle + de af eventets zoner,\npunktet ligger i (Boundary.Contains)
+    end
+    Monitor -> Grid : GetSnapshot()
+    Grid --> Monitor : snapshot med kun eventets egne zoner
+end
+note right of Monitor
+  Et snapshot indeholder kun sit eget events zoner
+  og deltagere, også når to events ligger oven i
+  hinanden (ID-20). Hvordan en ny zone kommer med,
+  står i sd-ny-zone-live (ID-26).
+end note
+Monitor --> Overview : ét snapshot pr. igangværende event
+Overview --> Broadcaster : snapshots
+
+loop for hvert snapshot
+    Broadcaster -> Feed : HeatmapUpdated(HeatmapSnapshot.v1)\n(SignalR, til alle dashboards)
+    Feed -> Page : SnapshotReceived(snapshot)
+    Page -> ZS : IsFor(event, snapshot)
+    alt et andet events snapshot, eller eventet er ikke i gang
+        Page -> Page : ignoreres
+    else sidens eget event
+        Page -> ZS : For(event, snapshot)
+        ZS --> Page : for hver af eventets zoner: antal, kapacitet og niveau\n(fundet ved navn; andre zoner i snapshottet ignoreres)
+        Page -> Area : Participants(snapshot)
+        Area --> Page : summen af cellerne
+        Page --> A : "Live – updated N s ago", "Participants in event area: N"\nog zonelisten ("452 / 500 participants", 90 %, bjælke)
+        loop for hver af eventets zoner
+            Page -> ZL : For(zoneId, navn, antal, kapacitet, niveau)
+            ZL --> Page : ZoneLabel(navn, "antal/kapacitet", niveau)
+        end
+        Page -> Map : UpdateZoneLabelsAsync(labels)
+        Map -> JS : updateZoneLabels(labels)
+        JS -> JS : navnet på første linje, antallet på anden;\nzonen farves efter niveau
+        Page -> Area : Label(snapshot)
+        Area --> Page : "Event area N"
+        Page -> Map : UpdateAreaLabelAsync("Event area N")
+        Map -> JS : updateAreaLabel("Event area N")
+        Page --> A : zonernes labels, fx "Stjernescenen" over "2000/6000",\nog "Event area N" over områdets nordligste hjørne
+    end
+end
+
+== Skjul eller vis kortets labels ==
+opt arrangøren klikker på "Map labels"
+    A -> Page : slår "Map labels" fra eller til
+    Page -> Map : SetLabelsVisibleAsync(synlig)
+    Map -> JS : mapLabels.setVisible(synlig)
+    JS -> JS : gemmer valget i localStorage og skjuler\nlabels med en CSS-klasse på kortet
+    Page --> A : zonernes og områdets labels skjules eller vises;\nzonerne beholder farven og kan stadig klikkes
+end
+
+@enduml

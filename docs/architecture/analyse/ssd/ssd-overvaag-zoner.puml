@@ -16,6 +16,7 @@ S --> A : eventets navn, tidsrum, kort med området og zonerne,\nog en liste med
 loop for hver ny data (cirka hvert 3. sekund)
     S --> A : "Live – updated N s ago", "Participants in event area: N"
     S --> A : for hver af eventets zoner: antal deltagere nu\n("452 / 500 participants" eller "38 participants")
+    S --> A : på kortet: hver zones navn med antallet nedenunder\n(fx "Stjernescenen" over "2000/6000") og "Event area N"
     note right of S
       Kun eventets egne zoner vises; data for
       andre events vises ikke (ID-20).
@@ -28,6 +29,11 @@ opt arrangøren opretter en zone, mens eventet er i gang (ID-25)
     A -> S : opretZone(eventId, navn, område)
     S --> A : "Zone "navn" is saved."
     S --> A : zonen vises med antal deltagere i næste opdatering,\nuden genindlæsning og genstart (ID-26)
+end
+
+opt arrangøren skjuler eller viser kortets labels
+    A -> S : slåKortLabels(til/fra)
+    S --> A : zonernes og områdets labels skjules eller vises;\nvalget huskes i browseren
 end
 
 opt arrangøren vælger en zone
