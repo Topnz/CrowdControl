@@ -1,23 +1,23 @@
 @startuml protocol-opret-zone
 !include ../../styles/astah-style.iuml
-title Opret zone (ID-25)
+title Opret zone (ID-25, ID-27)
 
 participant "Dashboard" as Dash
 participant "Processing-server" as Proc
 
 Dash -> Proc : 1: HTTP GET /events/{eventId}
 alt eventet findes
-    Proc --> Dash : 2: HTTP 200 OK JSON Event(eventId, name, startTime, endTime,\nsendIntervalSeconds, area, zones: List<Zone(zoneId, name, area)>)
+    Proc --> Dash : 2: HTTP 200 OK JSON Event(eventId, name, startTime, endTime,\nsendIntervalSeconds, area, zones: List<Zone(zoneId, name, area, capacity)>)
 else eventet findes ikke
     Proc --> Dash : 2: HTTP 404 Not Found JSON ProblemDetails(title: "Event not found", status, detail)
 end
 
 loop for hver zone arrangøren gemmer
-    Dash -> Proc : 3: HTTP POST /events/{eventId}/zones JSON CreateZoneRequest(name, area)
+    Dash -> Proc : 3: HTTP POST /events/{eventId}/zones JSON CreateZoneRequest(name, area, capacity?)
     alt zonen er gyldig
-        Proc --> Dash : 4: HTTP 201 Created, Location: /events/{eventId}/zones/{zoneId}\nJSON Zone(zoneId, name, area)
+        Proc --> Dash : 4: HTTP 201 Created, Location: /events/{eventId}/zones/{zoneId}\nJSON Zone(zoneId, name, area, capacity)
     else ugyldige data, zonen ligger uden for eventets område,\nkanterne krydser hinanden, eller navnet er optaget
-        Proc --> Dash : 4: HTTP 400 Bad Request JSON ValidationProblemDetails(title, status,\nerrors: { "name": [...] } og/eller { "area": [...] })
+        Proc --> Dash : 4: HTTP 400 Bad Request JSON ValidationProblemDetails(title, status,\nerrors: { "name": [...] }, { "area": [...] } og/eller { "capacity": [...] })
     else eventet findes ikke (fx slettet i mellemtiden)
         Proc --> Dash : 4: HTTP 404 Not Found JSON ProblemDetails(title: "Event not found", status, detail)
     end
@@ -29,14 +29,16 @@ note right of Proc
   area er en liste af GeoPoint(latitude, longitude),
   mindst 3 hjørner. Polygonen lukkes automatisk,
   så første hjørne gentages ikke til sidst.
+  capacity er valgfri: et heltal ≥ 1, eller null/udeladt
+  for ingen kapacitet. Zone sender null uden kapacitet.
   Tidspunkter er ISO 8601 i UTC.
   {eventId} skal være et GUID, så GET /events/active
   stadig rammer sit eget endpoint.
 end note
 
 note over Dash, Proc
-  Zonen sendes ikke videre til ingestion-server: zoner håndteres kun i processing-server
-  (beslutning 9 i ID-25). Kapacitet sendes ikke (ID-27).
+  Processing-server sender derefter hele eventet med zonerne til ingestion-server som EventUpdated
+  (ID-23, protocol-event-changes), men uden kapacitet: den bruges kun i processing-server (ID-27).
 end note
 
 @enduml

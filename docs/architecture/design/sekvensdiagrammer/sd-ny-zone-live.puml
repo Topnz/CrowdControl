@@ -35,9 +35,9 @@ end
 
 == Opret zone (ID-25) ==
 A -> Editor : tegner zonen, skriver navn og klikker "Add zone"
-Editor -> Http : CreateZoneAsync(eventId, CreateZoneRequestDto(name, area))
+Editor -> Http : CreateZoneAsync(eventId, CreateZoneRequestDto(name, area, capacity))
 Http -> Ctrl : POST /events/{eventId}/zones
-Ctrl -> Svc : AddZoneAsync(eventId, name, area)
+Ctrl -> Svc : AddZoneAsync(eventId, name, area, capacity)
 Svc -> Repo : GetEventAsync(eventId)
 Repo --> Svc : event
 Svc -> Svc : event.AddZone(zone)

@@ -1,10 +1,11 @@
 @startuml sd-opret-zone
 !include ../../styles/astah-style.iuml
-title SD: Opret zone (ID-25)
+title SD: Opret zone (ID-25, ID-27)
 
 actor "Arrangør" as A
 box "Dashboard (Blazor WebAssembly)" #FFFFFF
     participant "EventEditor.razor\n(Edit event)" as Page
+    participant "ZoneStatus" as ZS
     participant "MapService" as Map
     participant "map.js\n(Leaflet)" as JS
     participant "HttpEventsApi\n(IEventsApi)" as Http
@@ -60,9 +61,17 @@ loop for hvert hjørne
     A -> JS : klikker på kortet
     JS -> JS : gemmer hjørnet og tegner polygonen
 end
+opt arrangøren skriver en kapacitet (ID-27)
+    A -> Page : kapacitet
+    Page -> ZS : NotifyAt(kapacitet)
+    ZS --> Page : 90 % af kapaciteten
+    Page --> A : "Notify at 90 %", fx "450 participants"
+end
 A -> Page : skriver navnet og klikker "Add zone"
 alt intet navn
     Page --> A : "Enter the zone's name" (tegningen bevares)
+else kapaciteten er mindre end 1
+    Page --> A : "Capacity must be at least 1, or empty for none"
 else navnet er udfyldt
     Page -> Map : FinishPolygonDrawingAsync()
     Map -> JS : finishPolygonDrawing()
@@ -75,12 +84,12 @@ else navnet er udfyldt
 end
 
 == Gem zone ==
-Page -> Http : CreateZoneAsync(eventId, CreateZoneRequestDto(name, area))
+Page -> Http : CreateZoneAsync(eventId, CreateZoneRequestDto(name, area, capacity))
 Http -> Ctrl : POST /events/{eventId}/zones
-alt DTO'en er ugyldig (tomt navn, færre end 3 punkter, koordinat uden for gyldigt interval)
-    Ctrl --> Http : 400 ValidationProblem (nøgle "Name" / "Area")
+alt DTO'en er ugyldig (tomt navn, færre end 3 punkter, koordinat uden for gyldigt interval,\nkapacitet under 1)
+    Ctrl --> Http : 400 ValidationProblem (nøgle "Name" / "Area" / "Capacity")
 else DTO'en er gyldig
-    Ctrl -> Svc : AddZoneAsync(eventId, name, area.ToDomain())
+    Ctrl -> Svc : AddZoneAsync(eventId, name, area.ToDomain(), capacity)
     Svc -> Repo : GetEventAsync(eventId)
     alt eventet findes ikke
         Repo --> Svc : null
@@ -92,7 +101,7 @@ else DTO'en er gyldig
         alt kanterne krydser hinanden
             B -->x Svc : ArgumentException("area")
         else
-            Svc -> Z : new Zone(Guid.CreateVersion7(), name, boundary)
+            Svc -> Z : new Zone(Guid.CreateVersion7(), name, boundary, capacity)
             Svc -> Ev : AddZone(zone)
             Ev -> B : Perimeter.Contains(zone.Boundary)
             note right of B
@@ -109,7 +118,8 @@ else DTO'en er gyldig
                 Svc -> Pub : PublishUpdatedAsync(event)
                 note right of Pub
                   EventUpdated med hele zonelisten
-                  til ingestion-serveren (ID-23).
+                  til ingestion-serveren (ID-23),
+                  uden kapacitet (ID-27).
                 end note
                 Svc -> Live : EventChanged(event)
                 note right of Live
@@ -139,6 +149,8 @@ else 400
     Http -->x Page : ApiValidationException(errors)
     alt nøgle "name"
         Page --> A : ved navnefeltet: "The name is missing,\nor the event already has a zone with that name"
+    else nøgle "capacity"
+        Page --> A : ved kapacitetsfeltet: "Capacity must be at least 1, or empty for none"
     else nøgle "area"
         Page --> A : "The zone must lie inside the event's saved area,\nand its edges must not cross. Draw it again."
         Page -> Map : StartPolygonDrawingAsync()

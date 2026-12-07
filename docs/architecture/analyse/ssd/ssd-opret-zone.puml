@@ -1,6 +1,6 @@
 @startuml ssd-opret-zone
 !include ../../styles/astah-style.iuml
-title SSD: Opret zone (ID-25, UC4 Administrér zone)
+title SSD: Opret zone (ID-25, ID-27, UC4 Administrér zone)
 
 actor "Arrangør" as A
 participant ":CrowdControl" as S
@@ -24,13 +24,20 @@ loop for hver zone arrangøren vil oprette
         A -> S : tilføjHjørne(position)
     end
 
-    A -> S : tilføjZone(navn)
+    opt arrangøren angiver en kapacitet (ID-27)
+        A -> S : angivKapacitet(kapacitet)
+        S --> A : "Notify at 90 %": antal deltagere, fx "450 participants" for 500
+    end
+
+    A -> S : tilføjZone(navn, kapacitet?)
     alt intet navn
         S --> A : "Enter the zone's name"
+    else kapaciteten er mindre end 1
+        S --> A : "Capacity must be at least 1, or empty for none"
     else færre end 3 hjørner
         S --> A : "Draw the zone with at least 3 points."
     else zonen er gyldig
-        S --> A : zonen vises på kortet og øverst i tabellen,\n"Zone "navn" is saved."
+        S --> A : zonen vises på kortet og øverst i tabellen med kapacitet\nog "Notify at 90 %" ("–" uden kapacitet), "Zone "navn" is saved."
     else navnet er optaget (uden forskel på store og små bogstaver)
         S --> A : "The name is missing, or the event already has a zone with that name"
     else zonen ligger ikke inden for eventets område,\neller dens kanter krydser hinanden
