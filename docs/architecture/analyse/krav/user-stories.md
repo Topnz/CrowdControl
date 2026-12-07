@@ -33,7 +33,7 @@ o	Acceptkriterier: Positionsdata indeholder nøjagtighed i meter. Data og nøjag
 ID-7 Administrér event
 •	ID-13. Som Arrangør, ønsker jeg at kunne oprette et event med navn, start- og sluttid og et område tegnet på et kort, så systemet ved, hvor og hvornår der skal indsamles data.
 o	Beskrivelse: I dashboardet udfylder arrangøren navn, start- og sluttid og tegner eventets område som en polygon på et kort. Eventet gemmes og bliver kendt af ingestion-serveren.
-o	Acceptkriterier: Arrangøren kan angive navn, starttid og sluttid. Arrangøren kan tegne eventets område som en polygon på et kort. Eventet gemmes. Ingestion-serveren kender eventet.
+o	Acceptkriterier: Arrangøren kan angive navn, starttid og sluttid. Sluttiden skal ligge i fremtiden. Arrangøren kan tegne eventets område som en polygon på et kort. Eventet gemmes. Ingestion-serveren kender eventet.
 •	ID-23. Som Arrangør, ønsker jeg, at et event, jeg opretter eller redigerer, inden for 30 sekunder modtager positionsdata (hvis inden for givent tidsinterval), så jeg ikke skal vente på noget eller genstarte noget.
 o	Beskrivelse: Når et event oprettes eller ændres, sendes ændringen automatisk til ingestion-serveren, som herefter accepterer positioner til eventet uden genstart.
 o	Acceptkriterier: Ændringen sendes automatisk til ingestion-serveren. Ingestion-serveren accepterer positioner til eventet uden genstart. Eventet modtager positionsdata inden for 30 sekunder, hvis det er inden for tidsrummet.

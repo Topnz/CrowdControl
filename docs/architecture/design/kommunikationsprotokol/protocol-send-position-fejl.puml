@@ -8,17 +8,17 @@ participant "Ingestion-server" as Ing
 == Hent sendeinterval (ved samtykke) ==
 App -> Ing : 1: HTTP GET /events/{eventId}
 alt eventId er ikke et UUID
-    Ing --> App : 2: HTTP 400 Bad Request JSON ProblemDetail(status, detail)
+    Ing --> App : 2: HTTP 400 Bad Request JSON (timestamp, status, error, path)
 else ukendt event, eller eventet er afsluttet
     Ing --> App : 2: HTTP 404 Not Found JSON ProblemDetail(status, detail)
 end
 
-note right of Ing : Mobil-appen starter ikke delingen.
+note right of Ing : Mobil-appen starter ikke delingen.\n400 er Springs standard-fejl (application/json);\n404, 422 og 429 er ProblemDetail\n(application/problem+json).
 
 == Send position ==
 App -> Ing : 3: HTTP POST /positions JSON PositionRequest(sessionId, eventId,\nlatitude, longitude, accuracy, timestamp)
 alt ugyldig JSON eller felter mangler
-    Ing --> App : 4: HTTP 400 Bad Request JSON ProblemDetail(status, detail)
+    Ing --> App : 4: HTTP 400 Bad Request JSON (timestamp, status, error, path)
 else ukendt event
     Ing --> App : 4: HTTP 422 Unprocessable Content JSON ProblemDetail(status, detail)
 else sessionId har sendt igen, før der er gået 80 % af eventets sendeinterval (ID-28)

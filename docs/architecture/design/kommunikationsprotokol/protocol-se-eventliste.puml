@@ -1,0 +1,19 @@
+@startuml protocol-se-eventliste
+!include ../../styles/astah-style.iuml
+title Se liste over kommende og aktive events (ID-24)
+
+participant "Dashboard" as Dash
+participant "Processing-server" as Proc
+
+Dash -> Proc : 1: HTTP GET /events
+Proc --> Dash : 2: HTTP 200 OK JSON List<Event(eventId, name, startTime, endTime,\nsendIntervalSeconds, area, zones)>
+
+note over Dash, Proc
+  Ingen request body og ingen parametre. Svaret indeholder alle events
+  i vilkårlig rækkefølge, også afsluttede, hver med sit område og sine zoner
+  (Event og Zone fra common.v1.json). Tiderne er UTC.
+  Dashboardet deler dem selv i "Active Events" og "Past Events" og sorterer dem.
+  Kaldet sendes, når dashboardet åbnes, og efter hver navigation.
+end note
+
+@enduml

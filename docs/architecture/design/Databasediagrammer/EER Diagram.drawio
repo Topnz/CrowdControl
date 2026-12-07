@@ -97,7 +97,7 @@
         <mxCell id="e32" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#000000;startArrow=diamondThin;startFill=1;startSize=14;endArrow=none;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="c7" target="c17">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="l33" value="Contains ▶" style="edgeLabel;html=1;resizable=0;labelBackgroundColor=none;fontColor=#000000;" vertex="1" connectable="0" parent="e32">
+        <mxCell id="l33" value="Indeholder ▶" style="edgeLabel;html=1;resizable=0;labelBackgroundColor=none;fontColor=#000000;" vertex="1" connectable="0" parent="e32">
           <mxGeometry x="0.00" relative="1" as="geometry">
             <mxPoint x="0" y="14" as="offset"/>
           </mxGeometry>
@@ -115,7 +115,7 @@
         <mxCell id="e36" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#000000;startArrow=none;endArrow=diamondThin;endFill=1;endSize=14;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="c24" target="c7">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="l37" value="Recorded for ▲" style="edgeLabel;html=1;resizable=0;labelBackgroundColor=none;fontColor=#000000;labelPosition=right;align=left;" vertex="1" connectable="0" parent="e36">
+        <mxCell id="l37" value="Registreret for ▲" style="edgeLabel;html=1;resizable=0;labelBackgroundColor=none;fontColor=#000000;labelPosition=right;align=left;" vertex="1" connectable="0" parent="e36">
           <mxGeometry x="0.00" relative="1" as="geometry">
             <mxPoint x="10" y="0" as="offset"/>
           </mxGeometry>
@@ -133,7 +133,7 @@
         <mxCell id="e40" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#000000;startArrow=none;endArrow=diamondThin;endFill=1;endSize=14;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="c28" target="c17">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="l41" value="Recorded for ▲" style="edgeLabel;html=1;resizable=0;labelBackgroundColor=none;fontColor=#000000;labelPosition=right;align=left;" vertex="1" connectable="0" parent="e40">
+        <mxCell id="l41" value="Registreret for ▲" style="edgeLabel;html=1;resizable=0;labelBackgroundColor=none;fontColor=#000000;labelPosition=right;align=left;" vertex="1" connectable="0" parent="e40">
           <mxGeometry x="0.00" relative="1" as="geometry">
             <mxPoint x="10" y="0" as="offset"/>
           </mxGeometry>

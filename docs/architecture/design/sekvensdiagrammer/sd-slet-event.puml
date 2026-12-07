@@ -3,49 +3,79 @@
 title SD: Slet event (ID-35)
 
 actor "Arrangør" as A
-participant "Dashboard" as Dash
+box "Dashboard (Blazor WebAssembly)" #FFFFFF
+    participant "DeleteEventButton\n(ConfirmDialog)" as Btn
+    participant "HttpEventsApi\n(IEventsApi)" as Api
+    participant "EventListService" as List
+end box
 box "Processing-server (ASP.NET Core)" #FFFFFF
     participant "EventsController" as Ctrl
     participant "EventService" as Svc
     participant "EfEventRepository\n(IEventRepository)" as Repo
     participant "RabbitMqEventChangePublisher\n(IEventChangePublisher)" as Pub
+    participant "LiveEventMonitor\n(ILiveEventMonitor)" as Live
 end box
 participant "RabbitMQ" as MQ
 box "Ingestion-server (Spring Boot)" #FFFFFF
     participant "EventChangeListener" as Lis
     participant "ApplyEventChangeService" as Apply
     participant "JdbcActiveEventRepository\n(ActiveEventRepository)" as JRepo
-    participant "SyncActiveEventsService" as SyncSvc
     participant "ActiveEventSync" as Sync
+    participant "SyncActiveEventsService" as SyncSvc
+    participant "ProcessingActiveEventSource\n(ActiveEventSource)" as Src
 end box
 
-note over A, Dash
-  Dashboardets dialog ("Delete event?") er ikke lavet endnu;
-  den kommer, når dashboardet er ledigt (ingen merge-konflikter).
+note over A, Btn
+  Knappen findes på Active Event, Edit Event og History:
+  alle events kan slettes, også afsluttede (§9.9).
 end note
 
 == Slet event ==
-A -> Dash : klikker "Delete event" og bekræfter
-Dash -> Ctrl : DELETE /events/{eventId}
-Ctrl -> Svc : DeleteAsync(eventId)
-Svc -> Repo : DeleteAsync(eventId)
-Repo -> Repo : DELETE FROM events WHERE id = eventId\n(ON DELETE CASCADE: område, zoner,\nzonernes hjørner og al historik)
-alt eventet fandtes
-    Repo --> Svc : true
-    Svc -> Pub : PublishDeletedAsync(eventId)
-    Pub ->> MQ : basic.publish("event-changes", "event.deleted")\nEventDeleted(eventId)
-    note right of Pub
-      Er RabbitMQ nede, logges fejlen,
-      og der kastes ikke (eventet er slettet).
-    end note
-    Svc --> Ctrl
-    Ctrl --> Dash : 204 No Content
-    Dash --> A : eventet er fjernet fra listen
-else eventet fandtes ikke
-    Repo --> Svc : false
-    Svc -->x Ctrl : EventNotFoundException
-    Ctrl --> Dash : 404 ProblemDetails ("Event not found")
-    Dash --> A : "Eventet findes ikke"
+A -> Btn : klikker "Delete event"
+Btn --> A : dialog "Delete event?"\n"Delete "navn"? The event and its zones are removed from the list,\nand no more positions are received for it. This cannot be undone."
+A -> Btn : klikker "Delete event" i dialogen
+Btn -> Api : DeleteEventAsync(eventId)
+alt Api'en svarer
+    Api -> Ctrl : DELETE /events/{eventId}
+    Ctrl -> Svc : DeleteAsync(eventId)
+    Svc -> Repo : DeleteAsync(eventId)
+    Repo -> Repo : DELETE FROM events WHERE id = eventId\n(ON DELETE CASCADE: område, zoner,\nzonernes hjørner og al historik)
+    alt eventet fandtes
+        Repo --> Svc : true
+        Svc -> Pub : PublishDeletedAsync(eventId)
+        Pub ->> MQ : basic.publish("event-changes", "event.deleted")\nEventDeleted(eventId)
+        note right of Pub
+          Er RabbitMQ nede, logges fejlen,
+          og der kastes ikke (eventet er slettet).
+        end note
+        Svc -> Live : EventDeleted(eventId)
+        note right of Live
+          Eventets live-snapshots
+          stopper med det samme (ID-26).
+        end note
+        Svc --> Ctrl
+        Ctrl --> Api : 204 No Content
+        Api --> Btn
+    else eventet fandtes ikke (fx slettet i en anden fane)
+        Repo --> Svc : false
+        Svc -->x Ctrl : EventNotFoundException
+        Ctrl --> Api : 404 ProblemDetails ("Event not found")
+        Api -->x Btn : EventNotFoundException
+        note right of Btn
+          Tæller som slettet:
+          samme resultat som 204.
+        end note
+    end
+    Btn -> Btn : NavigateTo("/") (Home)
+    Btn ->> List : LocationChanged (fra NavigationManager)
+    List -> Api : GetEventsAsync()
+    Api -> Ctrl : GET /events
+    Ctrl --> Api : 200 events uden det slettede
+    Api --> List : List<EventDto>
+    Btn --> A : Home; eventet er væk fra Active Events/Past Events
+else Api'en kan ikke nås
+    Api -->x Btn : HttpRequestException
+    Btn --> A : dialogen bliver stående:\n"The event could not be deleted. Is the Api running?"
 end
 
 == Ingestion-serveren glemmer eventet ==
@@ -62,8 +92,10 @@ end note
 Sync -> SyncSvc : sync() (ved opstart)
 SyncSvc -> JRepo : findAllIds()
 JRepo --> SyncSvc : gemte eventIds
-SyncSvc -> Ctrl : GET /events/active (ProcessingActiveEventSource)
-Ctrl --> SyncSvc : 200 List<Event>
+SyncSvc -> Src : fetchActiveEvents()
+Src -> Ctrl : GET /events/active
+Ctrl --> Src : 200 aktive events
+Src --> SyncSvc : List<Event>
 loop for hvert aktivt event
     SyncSvc -> JRepo : createOrReplace(event)
 end

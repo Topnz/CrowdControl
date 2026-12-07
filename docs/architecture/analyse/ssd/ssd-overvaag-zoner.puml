@@ -1,0 +1,52 @@
+@startuml ssd-overvaag-zoner
+!include ../../styles/astah-style.iuml
+title SSD: Se antal deltagere i eventets zoner (ID-20, ID-26, UC5 Overvåg event)
+
+actor "Arrangør" as A
+participant ":CrowdControl" as S
+
+note over A, S
+  Forudsætning: eventet er i gang (ID-13), og deltagere deler deres position (ID-16).
+  Login (ID-19) er ikke lavet endnu.
+end note
+
+A -> S : åbnEvent(eventId)
+S --> A : eventets navn, tidsrum, kort med området og zonerne,\nog en liste med eventets zoner
+
+loop for hver ny data (cirka hvert 3. sekund)
+    S --> A : "Live – updated N s ago", "Participants in event area: N"
+    S --> A : for hver af eventets zoner: antal deltagere nu\n("452 / 500 participants" eller "38 participants")
+    S --> A : på kortet: hver zones navn med antallet nedenunder\n(fx "Stjernescenen" over "2000/6000") og "Event area N"
+    note right of S
+      Kun eventets egne zoner vises; data for
+      andre events vises ikke (ID-20).
+      En deltager tælles én gang, ved sin seneste position.
+      Siden genindlæses ikke.
+    end note
+end
+
+opt arrangøren opretter en zone, mens eventet er i gang (ID-25)
+    A -> S : opretZone(eventId, navn, område)
+    S --> A : "Zone "navn" is saved."
+    S --> A : zonen vises med antal deltagere i næste opdatering,\nuden genindlæsning og genstart (ID-26)
+end
+
+opt arrangøren skjuler eller viser kortets labels
+    A -> S : slåKortLabels(til/fra)
+    S --> A : zonernes og områdets labels skjules eller vises;\nvalget huskes i browseren
+end
+
+opt arrangøren vælger en zone
+    A -> S : vælgZone(zoneId)
+    S --> A : kortet zoomer til zonen
+end
+
+opt i stedet for live-data
+    alt systemet kan ikke nås
+        S --> A : "Not connected – can't reach the Api's live data, trying again…"
+    else eventet er ikke i gang
+        S --> A : "Not live yet – starts …" eller "This event has ended."
+    end
+end
+
+@enduml

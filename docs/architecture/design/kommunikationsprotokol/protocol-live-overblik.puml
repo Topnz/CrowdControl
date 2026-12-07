@@ -1,0 +1,35 @@
+@startuml protocol-live-overblik
+!include ../../styles/astah-style.iuml
+title Live overblik: antal deltagere i zonerne (ID-20, ID-26)
+
+participant "Dashboard" as Dash
+participant "Processing-server" as Proc
+
+Dash -> Proc : 1: HTTP POST /hubs/heatmap/negotiate?negotiateVersion=1
+Proc --> Dash : 2: HTTP 200 JSON (connectionToken, availableTransports)
+Dash -> Proc : 3: WebSocket GET /hubs/heatmap?id={connectionToken} (Upgrade)
+Proc --> Dash : 4: HTTP 101 Switching Protocols
+Dash -> Proc : 5: SignalR handshake {"protocol":"json","version":1}
+Proc --> Dash : 6: SignalR handshake {}
+
+loop hvert 3. sekund
+    loop for hvert igangværende event
+        Proc ->> Dash : 7: SignalR invocation target "HeatmapUpdated"\nJSON HeatmapSnapshot(eventName, timestamp, minLat, minLon,\ncellSizeLat, cellSizeLon, cells[(x, y, count)], zones[(name, capacity, count)])
+    end
+end
+
+note over Dash, Proc
+  Ét snapshot pr. igangværende event, sendt til alle dashboards.
+  count er antal deltagere nu: hver deltager tælles én gang ved sin
+  seneste position, højst 2 × sendeintervallet gammel (mindst 30 s).
+  zones indeholder kun eventets egne zoner, også en zone oprettet
+  for et øjeblik siden og zoner med 0 deltagere (ID-20, ID-26).
+  Dashboardet beholder kun snapshots, hvis eventName er sidens event,
+  og finder zonernes antal ved navn (v1 har ingen zoneId).
+end note
+
+opt forbindelsen afbrydes (fx Api'en genstartes)
+    Dash -> Proc : 8: genforbinder automatisk (trin 1–6);\nnår Api'en ikke kan nås, prøves igen hvert 5. sekund
+end
+
+@enduml

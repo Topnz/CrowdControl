@@ -1,0 +1,72 @@
+@startuml sd-se-eventliste
+!include ../../styles/astah-style.iuml
+title SD: Se liste over kommende og aktive events (ID-24)
+
+actor "Arrangør" as A
+box "Dashboard (Blazor WebAssembly)" #FFFFFF
+    participant "NavMenu.razor\n(sidepanel)" as Nav
+    participant "EventListService" as List
+    participant "EventLists" as Lists
+    participant "HttpEventsApi\n(IEventsApi)" as Http
+end box
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "EventsController" as Ctrl
+    participant "EventService" as Svc
+    participant "EfEventRepository\n(IEventRepository)" as Repo
+end box
+
+note over Nav, List
+  EventListService er scoped og deles af sidepanelet og Home,
+  så de viser det samme, og Api'en spørges én gang.
+end note
+
+== Hent listerne ==
+A -> Nav : åbner dashboardet
+Nav -> List : Changed += OnListsChanged
+Nav -> List : StartAsync()
+List -> List : LocationChanged += OnLocationChanged
+List -> Http : GetEventsAsync()
+alt Api'en svarer
+    Http -> Ctrl : GET /events
+    Ctrl -> Svc : GetAllAsync()
+    Svc -> Repo : GetAllAsync()
+    Repo -> Repo : SELECT events med område og zoner\n(AsSplitQuery)
+    Repo --> Svc : alle events, også afsluttede
+    Svc --> Ctrl : events
+    Ctrl -> Ctrl : ToDto() for hvert event
+    Ctrl --> Http : 200 List<EventDto>\n(eventId, name, startTime, endTime, sendIntervalSeconds, area, zones)
+    Http --> List : events
+    List -> Lists : Split(events, DateTime.UtcNow)
+    Lists -> Lists : Active = igangværende (nyeste start først)\n+ kommende (næste start først)\nPast = afsluttede (senest afsluttet først)
+    Lists --> List : lists
+    List -> Lists : NextChange()
+    Lists --> List : næste start- eller sluttid (eller null)
+    List -> List : WaitForNextChange(næste)\n(Task.Delay, højst én dag ad gangen)
+    List ->> Nav : Changed
+    Nav --> A : "Active Events" (live- eller upcoming-prik) og "Past Events"
+else Api'en kan ikke nås
+    Http -->x List : HttpRequestException
+    List -> List : LoadFailed = true\n(de sidst hentede lister beholdes)
+    List ->> Nav : Changed
+    Nav --> A : "Could not load events"
+end
+
+== Et event starter eller slutter ==
+List -> List : Task.Delay udløber
+List -> Lists : Split(events, DateTime.UtcNow)
+Lists --> List : lists
+List ->> Nav : Changed
+Nav --> A : listerne uden genindlæsning\n(et afsluttet event står nu under "Past Events")
+
+== Arrangøren skifter side ==
+A -> Nav : klikker på et event i "Active Events"
+Nav -> Nav : NavigateTo("events/{eventId}")\n(ActiveEvent.razor viser tidsrum, status og zoner)
+Nav ->> List : LocationChanged
+List -> Http : GetEventsAsync()
+note right of List
+  Samme forløb som "Hent listerne", så et event,
+  der er oprettet, ændret eller slettet på en anden
+  side, ses uden genindlæsning.
+end note
+
+@enduml
