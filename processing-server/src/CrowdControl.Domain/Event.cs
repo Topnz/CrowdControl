@@ -94,6 +94,28 @@ public class Event
         _zones.Add(zone);
     }
 
+    public void EditZone(Zone zone)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+
+        if (!Perimeter.Contains(zone.Boundary))
+        {
+            throw new ArgumentException("The zone must lie inside the event's area", "area");
+        }
+        // The snapshot identifies zones by name (ZoneCount.Name), so two zones with the same name
+        // could not be told apart on the dashboard
+
+        Zone? editedZone = _zones.FirstOrDefault(z => z.Id == zone.Id);
+
+        if (editedZone is null)
+        {
+            throw new ArgumentException("Zone not found", nameof(zone));
+        }
+
+        int index = _zones.IndexOf(editedZone);
+        _zones[index] = zone;
+    }
+
     /// <summary>
     /// Removes a zone from the event (ID-36). Its name can be used for a new zone afterwards.
     /// </summary>

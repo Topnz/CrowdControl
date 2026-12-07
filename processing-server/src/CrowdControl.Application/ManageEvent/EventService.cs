@@ -88,6 +88,23 @@ public class EventService(IEventRepository eventRepository, IEventChangePublishe
         return zone;
     }
 
+    public async Task<Zone> EditZoneAsync(Guid eventId, Guid zoneId, string name, IEnumerable<GeoPoint> geoPoints, int? capacity, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        Event existingEvent = await GetExistingAsync(eventId);
+
+        Zone zone = new Zone(zoneId, name, new Boundary(geoPoints), capacity);
+        existingEvent.EditZone(zone);
+        await eventRepository.UpdateAsync(existingEvent, ct);
+
+        // A new zone is sent as EventUpdated with the whole zone list (contract)
+        await eventChangePublisher.PublishUpdatedAsync(existingEvent, ct);
+        liveMonitor.EventChanged(existingEvent);
+
+        return zone;
+    }
+
     /// <summary>
     /// Deletes a zone from an event (ID-36, DELETE /events/{eventId}/zones/{zoneId}), also in an
     /// ended event. The zone's history goes with it (ON DELETE CASCADE in main-db); the event and

@@ -175,6 +175,64 @@ public class FakeEventsApi : IEventsApi
         }
     }
 
+    public Task<ZoneDto> EditZoneAsync(Guid eventId, Guid zoneId, EditZoneRequestDto request, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            EventDto existingEvent = Find(eventId);
+            // "required" does not stop a page from passing null, so it is treated as no points
+            List<GeoPointDto> area = request.Area ?? [];
+
+            // Like the DTO's attributes in the Api: both fields are checked before the domain
+            Dictionary<string, string[]> errors = new Dictionary<string, string[]>();
+            if (string.IsNullOrWhiteSpace(request.Name))
+            {
+                errors["name"] = ["The Name field is required."];
+            }
+            if (area.Count < 3)
+            {
+                errors["area"] = ["The zone must have at least 3 points."];
+            }
+            if (request.Capacity < 1)
+            {
+                errors["capacity"] = ["The field Capacity must be between 1 and 2147483647."];
+            }
+            if (errors.Count > 0)
+            {
+                throw new ApiValidationException(errors);
+            }
+
+            // Like Event.AddZone in the domain: first the area, then the name
+            if (!area.All(point => IsInsideBoundingBox(existingEvent.Area, point)))
+            {
+                throw new ApiValidationException(new Dictionary<string, string[]>
+                {
+                    ["area"] = ["The zone must lie inside the event's area"]
+                });
+            }
+
+            ZoneDto zone = new ZoneDto
+            {
+                ZoneId = zoneId,
+                Name = request.Name,
+                Area = area.Select(CopyPoint).ToList(),
+                Capacity = request.Capacity
+            };
+            
+            ZoneDto? oldEventZone = existingEvent.Zones.FirstOrDefault(z => z.ZoneId == zoneId);
+
+            if (oldEventZone is null)
+            {
+                throw new ArgumentException("Zone not found", nameof(zone));
+            }
+
+            int index = existingEvent.Zones.IndexOf(oldEventZone);
+            existingEvent.Zones[index] = zone;
+
+            return Task.FromResult(Copy(zone));
+        }
+    }
+
     public Task<EventDto> EditEventAsync(Guid eventId, EditEventRequestDto request, CancellationToken cancellationToken = default)
     {
         lock (_lock)
