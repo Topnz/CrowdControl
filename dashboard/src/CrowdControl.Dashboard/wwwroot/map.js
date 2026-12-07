@@ -8,7 +8,7 @@ let shownArea = null;
 let areaLabelText = null;
 // The zones drawn by showEvent, by zoneId, so updateZoneLabels can change their text and colour
 let zoneLayers = new Map();
-let selectedMarker = null;
+let selectedMarkers = [];
 // Tells Leaflet when the map's element changes size (e.g. the card next to it grows), so the
 // tiles fill the new size instead of leaving a grey edge
 let mapResizeObserver = null;
@@ -64,7 +64,7 @@ window.disposeMap = function () {
     shownArea = null;
     areaLabelText = null;
     zoneLayers = new Map();
-    selectedMarker = null;
+    selectedMarkers = [];
 };
 
 // The zone colours: blue by default, amber from 90 % of the capacity, red over it (ID-27).
@@ -337,25 +337,47 @@ window.polygonDrawing = (function () {
         if (!isDrawing) return;
 
         const point = e.latlng;
-        
-        if(selectedMarker !== null) {
-            const index = markers.indexOf(selectedMarker);
+
+        if(selectedMarkers.length === 2){
+            const indexA = markers.indexOf(selectedMarkers[0]);
+            const indexB = markers.indexOf(selectedMarkers[1]);
+
+            if(indexA !== -1 && indexB !== -1 && Math.abs(indexA-indexB) === 1){
+
+                const insertIndex = Math.max(indexA, indexB);
+
+                points.splice(insertIndex, 0, {
+                    latitude: point.lat,
+                    longitude: point.lng
+                });
+
+                const newMarker = addCornerMarker(point);
+
+                markers.splice(insertIndex, 0, newMarker);
+            }
+
+            clearMarkerSelection();
+            updatePolygon();
+            return;
+        }
+        if(selectedMarkers.length === 1) {
+            const marker = selectedMarkers[0];
+            const index = markers.indexOf(marker);
 
             if (index !== -1) {
-                selectedMarker.setLatLng(point);
+                marker.setLatLng(point);
                 points[index] = {
                     latitude: point.lat,
                     longitude: point.lng
                 };
             }
 
-            selectedMarker.setStyle({
+            marker.setStyle({
                 color: '#2563eb',
                 fillColor: '#ffffff'
             });
 
-            selectedMarker = null;
-
+            clearMarkerSelection();
             updatePolygon();
             return;
         }
@@ -368,6 +390,17 @@ window.polygonDrawing = (function () {
         markers.push(addCornerMarker(point));
 
         updatePolygon();
+    }
+
+    function clearMarkerSelection(){
+        selectedMarkers.forEach(marker => {
+            marker.setStyle({
+                color: '#2563eb',
+                fillColor: '#ffffff'
+            });
+        });
+
+        selectedMarkers = [];
     }
 
     // A corner's marker. Clicking it selects it (red); the next click on the map moves it there.
@@ -384,21 +417,37 @@ window.polygonDrawing = (function () {
         marker.on('click', function (e) {
             L.DomEvent.stopPropagation(e);
 
-            // Deselect previously selected marker
-            if (selectedMarker) {
-                selectedMarker.setStyle({
-                    color: '#2563eb',
-                    fillColor: '#ffffff'
-                });
+            const index = markers.indexOf(marker);
+            if(index === -1){
+                return;
+            }
+            
+            if(selectedMarkers.length === 0){
+                selectedMarkers.push(marker)
+            }
+            else if(selectedMarkers.length === 1){
+                const firstIndex = markers.indexOf(selectedMarkers[0]);
+
+                if(Math.abs(index-firstIndex) === 1){
+                    selectedMarkers.push(marker);
+                } 
+                else {
+                    selectedMarkers = [marker];
+                }
+            }
+            else {
+                selectedMarkers = [marker];
             }
 
-            selectedMarker = marker;
+            markers.forEach(m => {
+                const selected = selectedMarkers.includes(m);
 
-            // Highlight selected marker
-            marker.setStyle({
-                color: '#ef4444',
-                fillColor: '#ef4444'
-            });
+                // Highlight selected marker
+                m.setStyle({
+                    color: selected ? '#ef4444' : '#2563eb',
+                    fillColor: selected ? '#ef4444' : '#FFFFFF'
+                });
+            })
         });
 
         return marker;
@@ -441,6 +490,7 @@ window.polygonDrawing = (function () {
         ]);
 
         polygon = L.polygon(coordinates, {
+            interactive: false,
             color: '#2563eb',
             weight: 2,
             fillColor: '#3b82f6',
@@ -473,7 +523,7 @@ window.polygonDrawing = (function () {
         polygon = null;
         previewLine = null;
         // A corner selected for moving belongs to the drawing that just ended
-        selectedMarker = null;
+        selectedMarkers = [];
     }
 
     function cancelDrawing() {
@@ -488,7 +538,7 @@ window.polygonDrawing = (function () {
         polygon = null;
         previewLine = null;
         // A corner selected for moving belongs to the drawing that just ended
-        selectedMarker = null;
+        selectedMarkers = [];
 
         if (drawingLayer) {
             drawingLayer.clearLayers();
@@ -505,7 +555,7 @@ window.polygonDrawing = (function () {
         polygon = null;
         previewLine = null;
         // A corner selected for moving belongs to the drawing that just ended
-        selectedMarker = null;
+        selectedMarkers = [];
     }
 
     function removeLastPoint() {
@@ -519,7 +569,7 @@ window.polygonDrawing = (function () {
         if (marker && drawingLayer) {
             drawingLayer.removeLayer(marker);
         }
-
+        clearMarkerSelection()
         updatePolygon()
     }
 

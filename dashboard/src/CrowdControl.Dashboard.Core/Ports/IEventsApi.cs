@@ -31,6 +31,8 @@ public interface IEventsApi
     /// the event's area (key "area") or the name is taken (key "name").</exception>
     Task<ZoneDto> CreateZoneAsync(Guid eventId, CreateZoneRequestDto request, CancellationToken cancellationToken = default);
 
+    Task<ZoneDto> EditZoneAsync(Guid eventId, Guid zoneId, EditZoneRequestDto request, CancellationToken cancellationToken = default);
+
     /// <summary>Changes an event's name, times, send interval and area (PUT /events/{eventId}, ID-33).
     /// The zones are kept. Returns the event as the Api stored it.</summary>
     /// <exception cref="EventNotFoundException">The Api answered 404.</exception>
