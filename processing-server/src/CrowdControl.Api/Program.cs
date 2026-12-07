@@ -1,9 +1,11 @@
 using CrowdControl.Api;
+using CrowdControl.Api.Auth;
 using CrowdControl.Api.Hubs;
 using CrowdControl.Application;
 using CrowdControl.Application.ManageEvent;
 using CrowdControl.Application.MonitorEvent;
 using CrowdControl.Application.RecordHistory;
+using CrowdControl.Application.SignIn;
 using CrowdControl.Infrastructure.Messaging;
 using CrowdControl.Infrastructure.Persistence;
 using CrowdControl.Infrastructure.Persistence.Seeding;
@@ -47,6 +49,11 @@ builder.Services.AddScoped<DeleteExpiredHistoryService>();
 builder.Services.AddHostedService<ExpiredHistoryCleaner>();
 builder.Services.AddSingleton<IReceivePositionUseCase, ReceivePositionService>();
 builder.Services.AddScoped<EventService>();
+// Organizer accounts (ID-19): the hasher is stateless, so one instance serves every request.
+// SignInService is registered with its token issuer in the next step: in Development the
+// container checks at startup that every registered service can be built.
+builder.Services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
+builder.Services.AddScoped<OrganizerAccountSeeder>();
 // Offline runs without RabbitMQ, and so do the integration tests (environment "Testing",
 // WebApplicationFactory), which also skip main-db below. They get fake messaging, which only
 // logs the event changes that would be sent to ingestion-server (ID-23).
@@ -76,6 +83,11 @@ if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Offline"))
         app.Logger.LogInformation("main-db was empty and has been seeded with demo data (Seed:DemoData)");
     }
 }
+
+// Organizer accounts from configuration (Organizer:Accounts in user secrets). Outside the block
+// above, so it also runs in InMemory mode and in the integration tests; after it, so the
+// organizers table exists.
+await OrganizerAccountStartup.CreateMissingAccountsAsync(app, CancellationToken.None);
 
 app.UseCors();
 
