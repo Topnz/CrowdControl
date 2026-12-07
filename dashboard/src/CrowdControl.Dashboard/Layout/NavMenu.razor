@@ -19,7 +19,7 @@
 <div class="cc-sidebar__section"><span class="cc-eyebrow">Dashboard</span></div>
 <ul class="cc-nav">
     <li class="cc-nav__row">
-        <button type="button" class="cc-nav__link cc-nav__toggle" aria-expanded="@activeOpen" @onclick="() => activeOpen = !activeOpen">
+        <button type="button" class="cc-nav__link cc-nav__toggle" aria-expanded="@(activeOpen ? "true" : "false")" @onclick="() => activeOpen = !activeOpen">
             <span class="cc-nav__icon material-symbols-rounded" aria-hidden="true">sensors</span>
             Active Events
             <span class="cc-nav__chevron material-symbols-rounded" aria-hidden="true">expand_more</span>
@@ -83,7 +83,7 @@
 <div class="cc-sidebar__section"><span class="cc-eyebrow">History</span></div>
 <ul class="cc-nav">
     <li>
-        <button type="button" class="cc-nav__link cc-nav__toggle" aria-expanded="@pastOpen" @onclick="() => pastOpen = !pastOpen">
+        <button type="button" class="cc-nav__link cc-nav__toggle" aria-expanded="@(pastOpen ? "true" : "false")" @onclick="() => pastOpen = !pastOpen">
             <span class="cc-nav__icon material-symbols-rounded" aria-hidden="true">history</span>
             Past Events
             <span class="cc-nav__chevron material-symbols-rounded" aria-hidden="true">expand_more</span>
