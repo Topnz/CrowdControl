@@ -134,10 +134,10 @@ else
         <section class="cc-card" aria-label="Event area">
             <div class="cc-card__header cc-card__header--toolbar">
                 <div class="cc-segmented" role="toolbar" aria-label="Map tools">
-                    <button type="button" class="cc-segmented__item" aria-pressed="@(mode == DrawingMode.Area)" @onclick="DrawAreaAsync">
+                    <button type="button" class="cc-segmented__item" aria-pressed="@(mode == DrawingMode.Area ? "true" : "false")" @onclick="DrawAreaAsync">
                         Draw event area
                     </button>
-                    <button type="button" class="cc-segmented__item" aria-pressed="@(mode == DrawingMode.Zone)" @onclick="DrawZoneAsync"
+                    <button type="button" class="cc-segmented__item" aria-pressed="@(mode == DrawingMode.Zone ? "true" : "false")" @onclick="DrawZoneAsync"
                             disabled="@(!IsEdit)" title="@(IsEdit ? null : "Add zones after the event is created")">
                         Draw zone
                     </button>
