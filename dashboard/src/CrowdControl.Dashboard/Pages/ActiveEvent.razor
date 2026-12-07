@@ -42,6 +42,15 @@ else
             <p class="cc-page-header__subtitle">@Details(currentEvent)</p>
         </div>
         <div class="cc-actions">
+            @* Shows or hides the zones' and the event area's labels on the map; remembered in this
+               browser (mapLabels in map.js, ID-20) *@
+            <div class="cc-switch-field">
+                <span id="map-labels-label" class="cc-switch-field__label">Map labels</span>
+                <button type="button" class="cc-switch" role="switch" aria-labelledby="map-labels-label"
+                        aria-checked="@(labelsVisible ? "true" : "false")" @onclick="ToggleLabelsAsync">
+                    <span class="cc-switch__thumb"></span>
+                </button>
+            </div>
             <a class="cc-btn cc-btn--secondary" href="@($"edit-event/{currentEvent.EventId}")">
                 <span class="material-symbols-rounded" aria-hidden="true">edit</span> Edit event
             </a>
@@ -168,6 +177,7 @@ else
     private bool mapStarting;      // true while MapService.InitializeAsync runs, so the map is started once at a time
     private int eventLoads;        // counts how often the page dropped its event to load another one
     private bool feedStarted;
+    private bool labelsVisible = true;    // the "Map labels" switch; read from the browser at the first render
     private Guid shownEventId;
     // RefetchEventAsync: a fetch is running, and the snapshot's zone names it was last done for
     private bool refetching;
@@ -254,6 +264,13 @@ else
             // The page listens to the feed itself, so it can ignore other events' snapshots
             HeatmapFeed.SnapshotReceived += OnSnapshotAsync;
             _ = TickAsync(disposed.Token);
+
+            bool remembered = await MapService.GetLabelsVisibleAsync();
+            if (remembered != labelsVisible)
+            {
+                labelsVisible = remembered;
+                StateHasChanged();
+            }
         }
 
         if(currentEvent is null)
@@ -299,6 +316,7 @@ else
                 return;
             }
 
+            await MapService.ApplyLabelsVisibilityAsync();
             mapReady = true;
         }
 
@@ -441,6 +459,12 @@ else
         }
     }
 
+    private async Task ToggleLabelsAsync()
+    {
+        labelsVisible = !labelsVisible;
+        await MapService.SetLabelsVisibleAsync(labelsVisible);
+    }
+
     // A newer alert for a zone replaces the one shown, so each zone has at most one
     private void ShowAlerts(IReadOnlyList<CapacityAlert> newAlerts)
     {
@@ -456,17 +480,13 @@ else
     private static string ToastClass(CapacityAlert alert) =>
         alert.Level == ZoneLevel.Over ? "cc-toast cc-toast--danger" : "cc-toast cc-toast--warning";
 
-    // The map shows counts, not positions (ID-20): each zone's label is "Name count/capacity",
-    // coloured by its level, and the event area's label its total, without a colour (it has no
-    // capacity). Before the first snapshot of a running event the area has no label.
+    // The map shows counts, not positions (ID-20): each zone's label is its name over
+    // "count/capacity", coloured by its level, and the event area's label its total, without a
+    // colour (it has no capacity). Before the first snapshot of a running event the area has no label.
     private async Task UpdateMapLabelsAsync()
     {
-        IEnumerable<ZoneLabel> labels = zones.Select(zone => new ZoneLabel(
-            zone.Zone.ZoneId,
-            zone.Count is int count
-                ? $"{zone.Zone.Name} {count}{(zone.Capacity is int capacity ? $"/{capacity}" : "")}"
-                : zone.Zone.Name,
-            zone.Level.ToString().ToLowerInvariant()));
+        IEnumerable<ZoneLabel> labels = zones.Select(zone =>
+            ZoneLabel.For(zone.Zone.ZoneId, zone.Zone.Name, zone.Count, zone.Capacity, zone.Level));
         await MapService.UpdateZoneLabelsAsync(labels);
 
         string? areaText = snapshot is not null && State == EventState.Running

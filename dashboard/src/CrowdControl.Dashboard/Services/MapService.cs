@@ -1,5 +1,6 @@
 using CrowdControl.Dashboard.Core.Contracts;
 using CrowdControl.Dashboard.Core.Ports;
+using CrowdControl.Dashboard.Core.State;
 using Microsoft.JSInterop;
 
 namespace CrowdControl.Dashboard.Services;
@@ -109,6 +110,26 @@ public class MapService : IAsyncDisposable
         }
     }
 
+    /// <summary>Whether the map's labels are shown: the choice remembered in this browser (mapLabels in map.js).</summary>
+    public async Task<bool> GetLabelsVisibleAsync() =>
+        await _js.InvokeAsync<bool>("mapLabels.isVisible");
+
+    /// <summary>
+    /// Shows or hides the map's labels as remembered in this browser (Active Event only, so other
+    /// pages always show the zones' names). Call it after <see cref="InitializeAsync"/>.
+    /// </summary>
+    public async Task ApplyLabelsVisibilityAsync()
+    {
+        if (_mapInitialized)
+        {
+            await _js.InvokeVoidAsync("mapLabels.apply");
+        }
+    }
+
+    /// <summary>Shows or hides the map's labels and remembers the choice in this browser.</summary>
+    public async Task SetLabelsVisibleAsync(bool visible) =>
+        await _js.InvokeVoidAsync("mapLabels.setVisible", visible);
+
     public async ValueTask DisposeAsync()
     {
         // Everything that belongs to this page is removed before the first await: Blazor disposes
@@ -165,5 +186,16 @@ public class MapService : IAsyncDisposable
     }
 }
 
-/// <summary>A zone's label on the map: its text and "none", "ok", "warning" or "over" for the colour.</summary>
-public sealed record ZoneLabel(Guid ZoneId, string Text, string Level);
+/// <summary>
+/// A zone's label on the map: the name on the first line, the count (e.g. "452/500") on the second,
+/// or null for no count yet, and "none", "ok", "warning" or "over" for the colour.
+/// </summary>
+public sealed record ZoneLabel(Guid ZoneId, string Name, string? Count, string Level)
+{
+    /// <summary>The label for a zone's count, with "/capacity" when the zone has a capacity.</summary>
+    public static ZoneLabel For(Guid zoneId, string name, int? count, int? capacity, ZoneLevel level) =>
+        new(zoneId,
+            name,
+            count is int shown ? $"{shown}{(capacity is int max ? $"/{max}" : "")}" : null,
+            level.ToString().ToLowerInvariant());
+}
