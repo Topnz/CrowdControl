@@ -58,7 +58,7 @@ Det betød også, at en ændring i en kontrakt aldrig var én persons beslutning
 
 Bagsiden af tydelige tovholderområder er, at viden kan samle sig hos den, der har skrevet koden.
 Selvom vi arbejdede på tværs, var der dele af systemet, som nogle i gruppen kendte bedre end andre, og det mærkede vi især, når enkelte gruppemedlemmer arbejder selvstændigt uden altid at have hundrede procent afstemt deres arbejde med resten af gruppens medlemmer.
-Det har vi forsøgt at modvirke ved at gennemgå hinandens pull requests, eller at forklare ændringer efter Daily Scrum, hvor vi derved sikrede at alle var med i ændringerne og de bagvedliggende overvejelser.
+Det har vi forsøgt at modvirke ved at gennemgå hinandens pull requests - som blev gjort mundtligt, eller at forklare ændringer efter Daily Scrum, hvor vi derved sikrede at alle var med i ændringerne og de bagvedliggende overvejelser.
 
 Ser man på ansvarsfordelingen gennem linsen af vores personprofiler, som beskrives nærmere i @personprofiler, giver fordelingen god mening.
 Det er dog vigtigt at understrege, at ingen ansvarsområder blev fordelt på baggrund af personprofil; drivkraften var i højere grad faglig interesse og kompetence, og profilerne afspejler snarere en naturlig tendens end en bevidst tildeling.

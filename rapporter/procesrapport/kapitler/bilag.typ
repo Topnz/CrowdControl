@@ -38,3 +38,5 @@
 #bilag("G", [Spørgeskemaundersøgelse, resultater (mappe > undermappe > XXX)])
 #bilag("H", [Skriftlige interviews med Smukfest og Roskilde Festival (mappe > undermappe > XXX)])
 #bilag("I", [Personaer: Arrangør, Deltager under 35 og Deltager 35+ (mappe > undermappe > XXX)])
+#bilag("J", [Sprinttidsplan og burnup chart (mappe > undermappe > XXX)])
+#bilag("K", [Balsamiq-skitser af dashboardet, samlet tavle (mappe > undermappe > XXX)])
