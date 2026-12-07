@@ -1,9 +1,10 @@
 @startuml klassediagram-system
-' Class diagram for the whole system, drawn from the code as it is now (checked 2026-12-04).
+' Class diagram for the whole system, drawn from the code as it is now (checked 2026-12-07).
 ' One package per Maven module / .NET project. Only finished stories and sprint 4 are shown;
 ' code for backlog stories (history playback ID-37/38: IHistoryApi, FakeHistoryApi,
 ' UnavailableHistoryApi, HistorySummary, EventHistoryDto; sign-in ID-19: SignIn, AuthLayout)
-' and the demo data behind MainDbSeeder (DemoCatalogue etc.) are left out.
+' and the demo data behind MainDbSeeder (DemoCatalogue etc.) are left out. ID-27 (zone capacity)
+' is drawn although it is not in sprint 4, since it is merged (decided by the user, 2026-12-07).
 ' class-diagram.asta holds the same model in Astah.
 !include ../../styles/class-style.iuml
 left to right direction
@@ -342,7 +343,7 @@ package "processing-server (C#)" {
       + GetEventAsync(eventId : Guid, ct : CancellationToken) : Task<Event>
       + GetAllAsync(ct : CancellationToken) : Task<IReadOnlyList<Event>>
       + GetActiveAsync(ct : CancellationToken) : Task<IReadOnlyList<Event>>
-      + AddZoneAsync(eventId : Guid, name : string, geoPoints, ct) : Task<Zone>
+      + AddZoneAsync(eventId : Guid, name : string, geoPoints, capacity : int?, ct) : Task<Zone>
       + DeleteZoneAsync(eventId : Guid, zoneId : Guid, ct : CancellationToken) : Task
       + DeleteAsync(eventId : Guid, ct : CancellationToken) : Task
       - GetExistingAsync(eventId : Guid) : Task<Event>
@@ -575,6 +576,7 @@ package "processing-server (C#)" {
     }
     class "CreateZoneRequestDto" as ApiCreateZoneRequestDto {
       + Name : string
+      + Capacity : int?
     }
     class "EventDto" as ApiEventDto {
       + EventId : Guid
@@ -586,6 +588,7 @@ package "processing-server (C#)" {
     class "ZoneDto" as ApiZoneDto {
       + ZoneId : Guid
       + Name : string
+      + Capacity : int?
     }
     class "GeoPointDto" as ApiGeoPointDto {
       + Latitude : double
@@ -686,9 +689,11 @@ package "dashboard (C#)" {
     class "ZoneDto" as DashZoneDto {
       + ZoneId : Guid
       + Name : string
+      + Capacity : int?
     }
     class "CreateZoneRequestDto" as DashCreateZoneRequestDto {
       + Name : string
+      + Capacity : int?
     }
     class ValidationProblemDto {
       + Title : string?
@@ -729,7 +734,10 @@ package "dashboard (C#)" {
       + {static} WarningShare : double = 0.9
       + Count : int?
       + Capacity : int?
+      + Percent : int?
+      + Level : ZoneLevel
       + {static} LevelFor(count : int?, capacity : int?) : ZoneLevel
+      + {static} NotifyAt(capacity : int) : int
       + {static} For(e : EventDto, snapshot : HeatmapSnapshotDto?) : IReadOnlyList<ZoneStatus>
       + {static} IsFor(e : EventDto, snapshot : HeatmapSnapshotDto) : bool
       + {static} ZonesDiffer(e : EventDto, snapshot : HeatmapSnapshotDto) : bool
@@ -755,6 +763,28 @@ package "dashboard (C#)" {
     }
     class CurrentDataMode {
       + Mode : DataMode
+    }
+    class EventAreaCount <<static>> {
+      + {static} Participants(snapshot : HeatmapSnapshotDto) : int
+      + {static} Format(participants : int) : string
+      + {static} Label(snapshot : HeatmapSnapshotDto) : string
+    }
+    class ZoneLabel <<record>> {
+      ZoneId : Guid
+      Name : string
+      Count : string?
+      Level : string
+      + {static} For(zoneId, name, count : int?, capacity : int?, level : ZoneLevel) : ZoneLabel
+    }
+    class ZoneWarnings <<record struct>> {
+      NearlyFull : int
+      OverCapacity : int
+      + {static} From(snapshot : HeatmapSnapshotDto) : ZoneWarnings
+    }
+    class CapacityBadges {
+      - _byEventName : Dictionary<string, ZoneWarnings>
+      + Update(snapshot : HeatmapSnapshotDto) : bool
+      + For(e : EventDto) : ZoneWarnings
     }
     class DataRetention <<static>> {
       + {static} Next(events, now : DateTime) : PlannedDeletion?
@@ -832,9 +862,11 @@ package "dashboard (C#)" {
       + RemoveMapAsync() : Task
       + ShowEventAsync(eventToShow : EventDto, clickableZones : bool) : Task
       + SelectZoneAsync(zoneId : Guid) : Task
-      + RenderHeatmapAsync(snapshot : HeatmapSnapshotDto) : Task
-      + ClearHeatmapAsync() : Task
       + UpdateZoneLabelsAsync(labels : IEnumerable<ZoneLabel>) : Task
+      + UpdateAreaLabelAsync(text : string?) : Task
+      + GetLabelsVisibleAsync() : Task<bool>
+      + ApplyLabelsVisibilityAsync() : Task
+      + SetLabelsVisibleAsync(visible : bool) : Task
       + ZoomToAsync(latitude, longitude, zoom : int) : Task
       + StartPolygonDrawingAsync() : Task
       + FinishPolygonDrawingAsync() : Task
@@ -843,10 +875,12 @@ package "dashboard (C#)" {
       + ChangePolygonDrawing(polygon : List<GeoPointDto>) : Task
       + OnPolygonCompleted(coordinates : List<GeoPointDto>) : Task
     }
-    class ZoneLabel <<record>> {
-      ZoneId : Guid
-      Text : string
-      Level : string
+    class CapacityBadgeService {
+      - _badges : CapacityBadges
+      + Changed : event Action
+      + StartAsync() : Task
+      + For(e : EventDto) : ZoneWarnings
+      + Dispose() : void
     }
     class EventListService {
       + Lists : EventLists?
@@ -1081,6 +1115,10 @@ IEventsApi ..> ApiValidationException : <<throws>>
 EventLists --> "0..*" DashEventDto
 ZoneStatus --> "1" DashZoneDto : Zone
 ZoneStatus ..> ZoneLevel
+ZoneLabel ..> ZoneLevel
+EventAreaCount ..> DashSnapshotDto
+CapacityBadges --> "0..*" ZoneWarnings
+ZoneWarnings ..> ZoneStatus : LevelFor
 CurrentDataMode --> DataMode
 DataModes ..> DataMode
 DataRetention ..> PlannedDeletion : <<create>>
@@ -1116,23 +1154,31 @@ EventListService --> EventLists
 DataModeAddress --> CurrentDataMode
 MainLayout --> NavMenu
 NavMenu --> EventListService
+NavMenu --> CapacityBadgeService
+CapacityBadgeService --> IHeatmapFeed
+CapacityBadgeService --> "1" CapacityBadges
 Home --> EventListService
+Home ..> ZoneStatus : WarningShare
 Settings --> EventListService
 Settings ..> DataRetention
 ActiveEvent --> IEventsApi
 ActiveEvent --> IHeatmapFeed
 ActiveEvent --> MapService
 ActiveEvent ..> ZoneStatus
+ActiveEvent ..> ZoneLabel
+ActiveEvent ..> EventAreaCount
 ActiveEvent ..> DeleteEventButton
 ActiveEvent ..> DeleteZoneButton
 EventEditor --> IEventsApi
 EventEditor --> MapService
 EventEditor ..> SendIntervals
+EventEditor ..> ZoneStatus : NotifyAt
 EventEditor ..> PlaceSearch
 EventEditor ..> DeleteEventButton
 EventEditor ..> DeleteZoneButton
 PastEvent --> IEventsApi
 PastEvent --> MapService
+PastEvent ..> ZoneLabel
 PastEvent ..> DeleteEventButton
 PlaceSearch --> MapService
 PlaceSearch ..> DanishPostcodes
