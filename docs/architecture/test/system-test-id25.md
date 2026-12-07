@@ -9,7 +9,7 @@ not by CI. The automatic tests below it are listed in the traceability table at 
 | Story | ID-25 "Som Arrangør, ønsker jeg at kunne oprette zoner til mit event …" (epic ID-8, UC4) |
 | Acceptance criteria | AC1: the organizer can create one or more zones for an event. AC2: each zone can get a name. AC3: the zones are drawn inside the event's area on the map. |
 | Decisions tested | §9.3 in `CLAUDE.md`: 2 (inside = corners inside and no edge crossing out; the edge counts as inside), 3 (zones may overlap), 4 (unique names ignoring case), 10 (edges must not cross) |
-| Diagrams | `analyse/ssd/ssd-opret-zone.puml`, `design/sekvensdiagrammer/sd-opret-zone.puml`, `design/kommunikationsprotokol/protocol-opret-zone.puml`, `design/c4/c4-processing-opret-zone.drawio` |
+| Diagrams | `analyse/ssd/ssd-opret-zone.puml`, `design/sekvensdiagrammer/sd-opret-zone.puml`, `design/kommunikationsprotokol/protocol-opret-zone.puml`, `design/c4/c4-processing-opret-zone.asta` |
 | Out of scope | Zone counts on the live overview (ID-26), capacity (ID-27), editing and deleting zones (ID-34, ID-36) |
 
 ## 1. Setup
