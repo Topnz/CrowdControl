@@ -29,4 +29,6 @@
 // Tilføj bilag med #bilag("bogstav", [beskrivelse og placering]), f.eks.
 // #bilag("A", [Mødereferater (C. Scrum > C.2 Møder)])
 
-#lorem(10)
+#bilag("A", [DISC-profiler (mappe > undermappe > XXX)])
+#bilag("B", [Scrum Møder (mappe > undermappe > XXX)])
+#bilag("C", [Udarbejdelse af fremmødetabel > XXX])
