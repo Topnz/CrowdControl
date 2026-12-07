@@ -1,19 +1,42 @@
 @startuml ssd-send-position
-title SSD: Send position
+!include ../../styles/astah-style.iuml
+title SSD: Send position (ID-14, ID-18, ID-21, ID-28, ID-29, UC2 Del position)
 
 actor "Deltager" as D
-participant ":Ingestion-server" as S
+participant ":CrowdControl" as S
+
+note over D, S
+  Arrangøren sætter sendeintervallet, når eventet
+  oprettes eller redigeres (ID-29).
+  Siden åbnes med linket /?event={eventId}.
+end note
 
 D -> S : hentSide(eventId)
-S --> D : index.html + app.js
+S --> D : side med samtykketekst og samtykkeknap
+
 D -> S : giverSamtykke()
-loop hvert sendeinterval
-    D -> S : sendPosition(sessionId, eventId, lat, lon, accuracy, timestamp)
-    alt godkendt
-        S --> D : 202 "Din position deles."
-    else uden for event / for ofte / ugyldig
-        S --> D : 422 / 429 / 400
+alt eventet findes og er ikke slut
+    S --> D : sendeinterval og sluttid, "Starter deling …"
+else eventet findes ikke eller er afsluttet
+    S --> D : "Eventet findes ikke eller er afsluttet."
+end
+
+loop hvert sendeinterval, indtil deltageren stopper delingen, eller eventet slutter
+    D -> S : sendPosition(sessionId, eventId, latitude, longitude, accuracy, timestamp)
+    alt positionen godkendes
+        S --> D : "Deler position"
+    else uden for eventets område eller tidsrum, eller ukendt event
+        S --> D : "Du er uden for eventets område, eller eventet er ikke aktivt."
+    else sendt for tidligt (ID-28)
+        note right of S : Afvises; deltageren ser ingen ændring.
     end
+end
+
+alt deltageren trykker "Stop deling" (ID-18)
+    D -> S : stopDeling()
+    S --> D : "Du har stoppet delingen."
+else eventet slutter (ID-21)
+    S --> D : "Eventet er slut. Delingen er stoppet."
 end
 
 @enduml

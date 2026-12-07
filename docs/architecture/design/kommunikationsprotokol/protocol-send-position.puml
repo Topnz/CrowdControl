@@ -19,6 +19,6 @@ loop hvert sendIntervalSeconds, indtil deltageren stopper delingen (ID-18), elle
     Ing --> App : 6: HTTP 202 Accepted
 end
 
-note right of Ing : Content-Type: application/json\nTidspunkter er ISO 8601 i UTC
+note right of Ing : Content-Type: application/json\n(fejlsvar 404, 422 og 429: application/problem+json)\nTidspunkter er ISO 8601 i UTC
 
 @enduml
