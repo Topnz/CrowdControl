@@ -26,7 +26,7 @@ public class ZoneEndpointTests : IDisposable
 
     public ZoneEndpointTests()
     {
-        _client = _factory.CreateClient();
+        _client = _factory.CreateSignedInClient();
     }
 
     public void Dispose()

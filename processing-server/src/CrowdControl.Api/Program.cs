@@ -10,6 +10,7 @@ using CrowdControl.Infrastructure.Messaging;
 using CrowdControl.Infrastructure.Persistence;
 using CrowdControl.Infrastructure.Persistence.Seeding;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -95,7 +96,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
     };
     options.MapInboundClaims = false;
 });
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
+});
 // Offline runs without RabbitMQ, and so do the integration tests (environment "Testing",
 // WebApplicationFactory), which also skip main-db below. They get fake messaging, which only
 // logs the event changes that would be sent to ingestion-server (ID-23).

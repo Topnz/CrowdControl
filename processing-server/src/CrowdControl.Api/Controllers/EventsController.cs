@@ -1,6 +1,7 @@
 ﻿using CrowdControl.Api.Contracts;
 using CrowdControl.Application.ManageEvent;
 using CrowdControl.Domain;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 
@@ -232,6 +233,7 @@ public class EventsController(EventService eventService) : ControllerBase
         return suffixStart < 0 ? exception.Message : exception.Message[..suffixStart];
     }
 
+    [AllowAnonymous]
     // Upcoming and running events; ingestion-server must know an event before it starts
     [HttpGet("active")]
     public async Task<ActionResult<List<EventDto>>> GetActiveEvents(CancellationToken ct)

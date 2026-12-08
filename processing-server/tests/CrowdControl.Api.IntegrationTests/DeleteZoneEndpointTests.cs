@@ -21,7 +21,7 @@ public class DeleteZoneEndpointTests : IDisposable
 
     public DeleteZoneEndpointTests()
     {
-        _client = _factory.CreateClient();
+        _client = _factory.CreateSignedInClient();
     }
 
     public void Dispose()
