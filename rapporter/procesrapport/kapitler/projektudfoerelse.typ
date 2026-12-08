@@ -36,7 +36,8 @@ Unified Process har dannet den overordnede ramme om projektets faser, mens Scrum
 
 Kapitlet bevæger sig fra projektets forløb over de metoder, der har båret det, til det, vi har lært af det.
 Først beskrives projektets fremdrift, og hvordan tempoet ændrede sig undervejs (@fremdrift).
-Derefter reflekteres der over de anvendte metoder og værktøjer: Unified Process (@unified-process), Scrum (@scrum), Balsamiq (@balsamiq), Jira (@jira) og Git og GitHub (@git-github).
+Derefter reflekteres der over de anvendte metoder og værktøjer: Unified Process (@unified-process), Scrum (@scrum), Balsamiq (@balsamiq), Jira (@jira), Git og GitHub (@git-github) og kunstig intelligens (@kunstig-intelligens).
+Kunstig-intelligens er desuden brugt som sparring i skrivningen af rapporterne, hvor den har kommet med forslag til opbygning og formuleringer, som vi selv har tilpasset og taget ansvar for.
 Til sidst samles der op på de faglige og sociale læringspunkter, projektet har givet os (@projekt-laeringspunkter).
 
 == Fremdrift <fremdrift>
@@ -203,8 +204,68 @@ Den uformelle gennemgang passede til, at vi sad samlet, men den efterlader ikke 
 I et fremtidigt projekt ville vi kræve en godkendelse på GitHub, før en pull request kan flettes ind, så kvalitetskontrollen ikke afhænger af, at vi husker den.
 Samtidig har vi været pragmatiske, hvor arbejdsgangen ikke gav værdi: rapporterne skrives direkte på hovedgrenen, fordi en pull request for hver tekstændring gav mere besvær end kvalitet.
 
+=== Kunstig intelligens <kunstig-intelligens>
+
+I dette projekt har vi brugt kunstig intelligens som et fast værktøj i udviklingen, i form af kodeassistenten Claude Code @anthropic-claude-code, samt ChatGPT @openai-chatgpt
+Vi har bevidst brugt dem til afgrænsede opgaver, hvor de kunne aflaste os, mens kravene, arkitekturen og beslutningerne om systemet har været vores egne.
+
+Brugen har hovedsageligt ligget inden for fire områder.
+Det første var test, hvor Claude hjalp med at skrive testklasser til unit- og integrationstests og med at udarbejde systemtests ud fra de enkelte user stories' acceptkriterier.
+Det andet var dokumentation i koden, hvor den skrev og gennemgik JavaDoc og tilsvarende kommentarer, så koden var beskrevet ensartet på tværs af systemets dele.
+Et tredje var det visuelle udtryk i dashboardet, hvor den hjalp med at tilpasse et CSS-library, Material Dashboard @creativetim-material-dashboard @bootstrap, så siderne kom til at ligne vores skitser fra Balsamiq (@balsamiq).
+Det fjerde var eftertjek og finpudsning af diagrammer, hvor den sammenlignede diagrammerne med koden og listede de forskelle, den fandt, hvorefter vi selv tog stilling til, hvad der skulle rettes.
+
+Fælles for de fire områder er, at det er opgaver, hvor resultatet kan kontrolleres.
+En test kan køres, en kommentar kan læses op imod koden, et skærmbillede kan sammenlignes med skitsen, og en liste over forskelle mellem diagram og kode kan efterprøves.
+For at sikre, at kodeassistenten fulgte de samme beslutninger som resten af gruppen, samlede vi desuden gruppens regler og beslutninger i en fælles instruktionsfil i vores repository, f.eks. at kommentarer i koden skrives på engelsk, at diagrammer skrives på dansk, og at koden er sandheden, når et diagram og koden er uenige.
+
+Refleksivt set har kunstig intelligens gjort os hurtigere på netop de opgaver, der ellers let bliver nedprioriteret, når tiden er knap.
+Der er skrevet flere tests og mere dokumentation, end vi ville have nået uden, og diagrammerne passer bedre til koden, end de ellers ville have gjort.
+Samtidig har vi erfaret, at hjælpen har en pris.
+En test, som kodeassistenten har skrevet ud fra koden, risikerer at bekræfte det, koden gør, frem for det, kravet siger, og vi har derfor måttet læse testene kritisk og holde dem op imod acceptkriterierne.
+Det samme gælder forståelsen: det, vi ikke selv har skrevet, skal vi stadig kunne forklare, og det kræver, at vi bruger tid på at sætte os ind i resultatet frem for blot at acceptere det.
+
+Samlet set har kunstig intelligens været et nyttigt værktøj, når vi brugte det til afgrænsede opgaver, som vi selv kunne kontrollere.
+Den vigtigste læring er, at ansvaret for resultatet hele tiden har ligget hos os, og at værktøjet kun giver værdi, når vi forstår og kan stå inde for det, det har lavet.
+
 == Projektets læringspunkter <projekt-laeringspunkter>
+
+Gennem projektet har vi opnået en række faglige og sociale læringspunkter, der har haft betydning for både vores proces og det endelige resultat, og som vi tager med os videre.
 
 === Faglige læringspunkter <faglige-laeringspunkter>
 
+Det centrale faglige læringspunkt har været at udvikle et distribueret system, som er hovedessensen i dette semesterprojekt.
+Hvor vi sidste semester arbejdede med et klient-/serversystem, har vi i år skullet få flere selvstændige dele, skrevet i både Java og C\#, til at arbejde sammen gennem forskellige netværksprotokoller, og det har givet os en forståelse af, at den største udfordring i et distribueret system ikke ligger i de enkelte dele, men i grænsefladerne mellem dem.
+
+Det har især vist sig i vores arbejde med kontrakter.
+Ved at beskrive kommunikationen mellem systemets dele i fælles kontrakter, før delene blev implementeret, kunne vi udvikle dem parallelt, og ved at lade hver del arbejde op imod en simuleret udgave af de andre kunne den enkelte udvikle og teste sin del uden at vente på resten.
+Det er den arbejdsform, der gjorde den høje fremdrift i den sidste fase mulig (@fremdrift).
+Samtidig har vi lært, at en kontrakt er dyr at ændre, når den først er i brug.
+Det har gjort os opmærksomme på, at beslutninger om grænseflader bør tages tidligt og med omtanke, fordi de binder flere dele af systemet på én gang.
+
+Derudover har vi fået en dybere forståelse af, hvordan arkitektoniske mønstre kan bruges bevidst.
+Ved at lade koden afhænge af abstraktioner frem for konkrete teknologier har vi kunnet udskifte f.eks. en database eller en beskedkø med en simpel erstatning under udvikling og test, og hver server ejer sin egen database, så de ikke er bundet til hinandens datamodel.
+Det har gjort systemet mere fleksibelt, men også mere omfattende, og vi har flere gange skullet afveje, om en ekstra abstraktion var værd at indføre i et projekt af vores størrelse.
+
+Ligesom sidste semester har projektet også styrket vores forståelse af den røde tråd fra krav til design til implementering, men i et distribueret system er tråden længere.
+En ændring i et krav, som da vi gik fra prikker til antal deltagere pr. zone, kunne berøre kontrakten, begge servere, dashboardet, diagrammerne og testene, og det understregede for os, at ændringer aldrig sker i isolation (@unified-process).
+
+Endelig har projektet givet os erfaring med at omsætte etiske principper til konkrete tekniske krav.
+Privacy by design har betydet, at spørgsmål som, hvad der gemmes, hvor længe, og hvordan deltageren kan stoppe delingen, har påvirket både arkitekturen og datamodellen fra starten (@etik), og vi har erfaret, at det er lettere at overveje og efterfølgende bygge databeskyttelse ind fra begyndelsen end at tilføje den bagefter.
+
 === Sociale læringspunkter <sociale-laeringspunkter>
+
+Det vigtigste sociale læringspunkt fra dette semester har været at skabe en fælles arbejdsform i en gruppe, hvor tre havde arbejdet sammen før, og én var ny (@gruppearbejde).
+Vi har erfaret, at en indarbejdet arbejdsform er en styrke, men også kan gøre det svært for et nyt medlem at finde sin plads, og at det kræver en bevidst indsats fra alle at gøre det, vi plejer, til noget, vi gør sammen.
+
+Vi har desuden lært, hvor meget de fysiske rammer betyder, når arbejdet bliver intensivt.
+Da vi gik på fuld tid, var det ikke fagligheden, men varme og dårlig luft i små grupperum, der først slog igennem i vores retrospektiver, og en enkel ændring som større lokaler gjorde de lange dage mere holdbare (@scrum).
+Det har vist os, at trivsel og produktivitet hænger sammen, og at retrospektivet også er stedet for de praktiske ting, som ellers let bliver overset.
+
+Et tredje læringspunkt har været at dele viden i et system med mange dele.
+Når hver af os havde ansvaret for forskellige dele af systemet, var det let at blive ekspert i sin egen del og have et mindre overblik over de andre (@individuelle-bidrag).
+Det har lært os, at vidensdeling ikke sker af sig selv, selv når man sidder samlet, og at den bør bygges ind i arbejdsgangen, f.eks. gennem gennemgang af hinandens arbejde, frem for at afhænge af, at vi husker den.
+
+Endelig har vi lært noget om roller.
+Rollerne som Scrum Master og Product Owner gav struktur, men vi har også erfaret, at roller mister noget af deres funktion, når de blandes, som da vores Product Owner både udviklede og godkendte de samme stories (@scrum).
+Det er ikke et spørgsmål om tillid, men om, at en uafhængig vurdering kræver en vis afstand til arbejdet, og det er en erfaring, vi tager med os ind i fremtidige projekter.
