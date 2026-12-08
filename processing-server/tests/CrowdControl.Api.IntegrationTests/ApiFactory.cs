@@ -15,5 +15,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("Persistence:Mode", "InMemory");
+        // Test-only key; Program.cs refuses to start without one (ID-19)
+        builder.UseSetting("Jwt:SigningKey", "test-signing-key-for-integration-tests-only-0123456789");
     }
 }

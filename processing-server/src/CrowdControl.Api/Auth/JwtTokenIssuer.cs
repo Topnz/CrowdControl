@@ -1,5 +1,4 @@
 ﻿using System.Security.Claims;
-using System.Text;
 using CrowdControl.Application.SignIn;
 using CrowdControl.Domain;
 using Microsoft.Extensions.Options;
@@ -24,16 +23,7 @@ public class JwtTokenIssuer : ITokenIssuer
         _jwtOptions = options.Value;
         _timeProvider = time ?? TimeProvider.System;
 
-        if (String.IsNullOrEmpty(_jwtOptions.SigningKey))
-        {
-            throw new InvalidOperationException("Jwt:SigningKey is missing; set it in user secrets or as the environment variable Jwt__SigningKey");
-        }
-
-        SymmetricSecurityKey signingKey = new(Encoding.UTF8.GetBytes(_jwtOptions.SigningKey));
-        if (signingKey.KeySize < 256)
-        {
-            throw new InvalidOperationException("Jwt:SigningKey is too short; HMAC-SHA256 needs at least 32 bytes (256 bits)");
-        }
+        SecurityKey signingKey = _jwtOptions.CreateSigningKey();
         _signingCredentials = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256);
     }
 
