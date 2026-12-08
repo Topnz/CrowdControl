@@ -49,6 +49,14 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
+    public static IServiceCollection AddAuthApi(this IServiceCollection services, ApiAddress api)
+    {
+        services.AddScoped<IAuthApi>(serviceProvider => DataModes.UsesApi(Mode(serviceProvider))
+            ? new HttpAuthApi(api, serviceProvider.GetRequiredService<HttpClient>())
+            : new FakeAuthApi());
+        return services;
+    }
+
     /// <summary>
     /// Registers the access to an event's history (ID-37/38): in <see cref="DataMode.AllFake"/>
     /// made-up history for the fake events, otherwise a stand-in that says the Api has no history

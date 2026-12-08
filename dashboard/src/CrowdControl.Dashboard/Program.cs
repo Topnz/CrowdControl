@@ -23,8 +23,11 @@ builder.Services.AddScoped(serviceProvider => new HttpClient { BaseAddress = api
 builder.Services.AddDataMode();
 builder.Services.AddHeatmapFeed(api);
 builder.Services.AddEventsApi(api);
+builder.Services.AddAuthApi(api);
 builder.Services.AddHistoryApi();
 builder.Services.AddSingleton<DataModeAddress>();
+
+builder.Services.AddScoped<AuthService>();
 
 builder.Services.AddScoped<MapService>();
 // The sidebar's and Home's event lists (ID-24), shared so the Api is asked once

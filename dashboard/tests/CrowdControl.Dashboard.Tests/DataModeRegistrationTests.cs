@@ -58,6 +58,7 @@ public class DataModeRegistrationTests
         services.AddDataMode();
         services.AddHeatmapFeed(api);
         services.AddEventsApi(api);
+        services.AddAuthApi(api);
         services.AddHistoryApi();
         ServiceProvider provider = services.BuildServiceProvider();
         // As Program.cs does right after Build(), before any page resolves a source
