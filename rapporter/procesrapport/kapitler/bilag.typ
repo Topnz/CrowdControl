@@ -29,14 +29,16 @@
 // Tilføj bilag med #bilag("bogstav", [beskrivelse og placering]), f.eks.
 // #bilag("A", [Mødereferater (C. Scrum > C.2 Møder)])
 
-#bilag("A", [DISC-profiler (mappe > undermappe > XXX)])
-#bilag("B", [Scrum Møder (mappe > undermappe > XXX)])
-#bilag("C", [Udarbejdelse af fremmødetabel > XXX])
-#bilag("D", [Mail fra Jan der godkender vores projekt XXX])
-#bilag("E", [C2 Diagram Jan skulle godkende i opstartsfasen via mail XXX])
-#bilag("F", [Projekt- og casebeskrivelse (mappe > undermappe > XXX)])
-#bilag("G", [Spørgeskemaundersøgelse, resultater (mappe > undermappe > XXX)])
-#bilag("H", [Skriftlige interviews med Smukfest og Roskilde Festival (mappe > undermappe > XXX)])
-#bilag("I", [Personaer: Arrangør, Deltager under 35 og Deltager 35+ (mappe > undermappe > XXX)])
-#bilag("J", [Sprinttidsplan og burnup chart (mappe > undermappe > XXX)])
-#bilag("K", [Balsamiq-skitser af dashboardet, samlet tavle (mappe > undermappe > XXX)])
+Alle bilag refererer til den afleverede mappe ”Main Project Folder”, hvor f.eks. ”(C. Scrum & Projekt Håndtering > C.2 Scrum Møder & Tidsplaner > Sprint Retrospective)”, refererer til mappen Sprint Retrospective, der ligger i mappen C.2 Scrum Møder & Tidsplaner, som ligger i C. Scrum & Projekt Håndtering, hvor pågældende fil(er) ligger.
+
+#bilag("A", [DISC-profiler (D. Bilag > D.2 DISC-profiler)])
+#bilag("B", [Scrum Møder (C. Scrum & Projekt Håndtering > C.2 Scrum Møder og Tidsplaner)])
+#bilag("C", [Scrum fremmøde tabel lavet i Excel (C. Scrum & Projekt Håndtering > C.2 Scrum Møder og Tidsplaner)])
+#bilag("D", [Godkendelse af projektet af vejleder (D. Bilag > D.3 Korrespondance m. vejleder)])
+#bilag("E", [C2 opstarts-diagram samt godkendelse af vejleder (D. Bilag > D.3 Korrespondance m. vejleder)])
+#bilag("F", [Projekt- og casebeskrivelse (1. Projekt- & Case Beskrivelse)])
+#bilag("G", [Spørgeundersøgelse samt svar (2. Analyse > 2.3 Personaer > 2.3.2 Spørgeskemaundersøgelse)])
+#bilag("H", [Skriftlige interviews med Smukfest og Roskilde Festival (2. Analyse > 2.3 Personaer > 2.3.1 interviews m. festivaller)]) XXX - TOM MAPPE
+#bilag("I", [Personaer: Arrangør, Deltager under 35 og Deltager 35+ (2. Analyse > 2.3 Personaer)]) XXX - TOM MAPPE
+#bilag("J", [Sprinttidsplan og burnup chart (C. Scrum & Projekt Håndtering > C.2 Scrum MØder & Tidsplaner)])
+#bilag("K", [Link til Balsamiq-skitser af dashboardet, samlet tavle (3. Design > 3.1 Balsamiq)])

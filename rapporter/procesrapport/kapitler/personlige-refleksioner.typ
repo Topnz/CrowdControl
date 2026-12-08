@@ -29,18 +29,46 @@
 
 #lorem(10)
 
-== Alexander
+== Alexander <alexander>
 
 #lorem(10)
 
-== Peter
+== Peter <peter>
 
 #lorem(10)
 
-== Oscar
+== Oscar <oscar>
 
 #lorem(10)
 
-== Tobias
+== Tobias <tobias>
 
-#lorem(10)
+Semesterprojektet på 3. semester har været det mest ambitiøse projekt, jeg har været en del af.
+Hvor vi sidste semester byggede et klient-/serversystem, har vi denne gang bygget et distribueret system med flere servere, to programmeringssprog og flere netværksprotokoller, og det har krævet et helt andet overblik over, hvordan delene spiller sammen.
+Samtidig har projektet haft en personlig forankring for mig, fordi casen voksede ud af en snak om trængsel på festivaler, som jeg selv har oplevet flere gange.
+
+Jeg havde igen rollen som Scrum Master, og den passer mig stadig godt.
+Sidste semester skrev jeg, at jeg var bevidst om, at rollen kan trække i retning af at ville styre for meget, og det har også været mit fokus i år.
+Med et nyt medlem i gruppen har det været vigtigt for mig, at vores arbejdsform ikke blot blev videreført, fordi den virkede for de tre af os, der kendte den, men at den blev en, alle kunne se sig selv i.
+Jeg har forsøgt at facilitere frem for at styre, og jeg oplever, at gruppen har taget godt imod det, ikke mindst fordi engagementet kom fra alle, så rollen sjældent handlede om at skubbe på.
+
+Fagligt har jeg holdt fast i at opsøge det, jeg ikke allerede havde styr på.
+Jeg har haft fokus på det visuelle udtryk, skitserne i Balsamiq og frontenden i både mobil-appen og dashboardet, og samtidig arbejdet med den grundlæggende infrastruktur i kommunikationen mellem systemets dele og med Java-delen.
+Det har været en bred vifte, og særligt at få en position fra en telefon hele vejen gennem serverne og frem på et kort i dashboardet til vores minimum viable product var en milepæl, fordi det var første gang, jeg så hele systemet hænge sammen.
+Det har givet mig en forståelse af distribuerede systemer, som jeg ikke tror, jeg kunne have fået ved kun at arbejde i én del.
+
+Ser jeg kritisk på min egen indsats, er der især to ting, jeg tager med mig.
+Den første er, at jeg som Scrum Master selv har været med til at bryde den disciplin, jeg skulle værne om.
+Arbejdet med kapacitet på zoner blev påbegyndt, før det var en del af et sprint, og jeg var en af dem, der arbejdede på det.
+Det føltes som det rigtige at gøre, fordi det lå i forlængelse af det, vi allerede lavede, men det gik uden om planlægningen, og det er netop den slags beslutninger, Scrum Masteren skal hjælpe gruppen med at tage i fællesskab.
+Den anden er balancen mellem kvalitet og fremdrift.
+Min røde profil gør, at jeg er utålmodig efter resultater, men jeg har også selv brugt mere tid på detaljer, særligt i det visuelle udtryk, end de stod mål med, og det har lært mig, at den balance ikke kun er noget, jeg skal holde de andre op på, men også mig selv.
+
+Gruppen har igen fungeret rigtig godt, og det har betydet endnu mere, når arbejdsdagene blev lange og intensive.
+At vi kunne tage noget så praktisk som varme og dårlig luft i grupperummene op i et retrospektiv og finde større lokaler, er et lille eksempel på noget, jeg sætter stor pris på: at ingen ting er for små til at blive sagt højt.
+Det bekræfter det, jeg skrev sidste semester, at et godt arbejdsmiljø ikke er en luksus, men en forudsætning for et resultat, man er stolt af.
+
+Fremadrettet vil jeg fortsætte med at opsøge det, jeg ikke kan endnu, men jeg vil også blive bedre til at udfordre, ikke kun facilitere.
+Dette projekt har vist mig, at en gruppe med stor tillid let kommer til at søge bekræftelse frem for at blive udfordret, og som Scrum Master har jeg et særligt ansvar for at skabe plads til de spørgsmål, der er ubehagelige at stille, også når alt går godt.
+
+Sidst, men ikke mindst, vil jeg takke hele gruppen for endnu et semester, hvor jeg har glædet mig til at møde ind hver dag, og jeg håber, at de har haft lige så meget glæde af samarbejdet med mig, som jeg har haft af samarbejdet med dem.
