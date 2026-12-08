@@ -419,6 +419,19 @@ Sprint 4 (2–7 Dec) was ID-20, ID-26, ID-24, ID-29, ID-35 and ID-36, plus the d
 ---
 
 
+### 9.16 ID-34: edit a zone (sprint 5, branch `feat/id-34-edit-zone`, started 2026-12-08)
+
+The code came to main in `9ace11c` (branch `EditZone`) without a contract or tests. This branch finishes it. **Decided 2026-12-08:** `PUT /events/{eventId}/zones/{zoneId}` with 200 (not `POST` with 201), as §9.3 decision 1 planned. Steps, by Jira subtask:
+
+1. *(done 2026-12-08)* **ID-238 Ret kontrakter:** `EditZoneRequest.v1.json` (name, area, optional capacity, like `CreateZoneRequest.v1`), `put` on the zone path in `processing-api.yaml` (200 `Zone`, 400, 404 "Event not found"/"Zone not found"). `EventUpdated` is unchanged.
+2. **ID-212 Processing-server:** `PUT` + 200; `Event.EditZone` checks the name is free ignoring case (except the zone itself) and throws `ZoneNotFoundException` for an unknown zone (404, as ID-36); correct the DTO's doc comment.
+3. **ID-197 Dashboard:** `HttpEventsApi` sends `PUT`; doc on `IEventsApi.EditZoneAsync`; `FakeEventsApi` with the same rules; `EventEditor.razor`: show validation errors instead of crashing, check the capacity text, keep the redrawn zone in the table and map, fix the nullable warnings; remove the stale "ID-34 not implemented" comments.
+4. **ID-211 Tests:** domain (`EditZone`), `EventService` (saved, `EventUpdated`, live monitor, 404s), integration and contract tests for `PUT` (200/400/404), EF test that a zone's name and corners are updated, `FakeEventsApi`; a written system test `docs/architecture/test/system-test-id34.md`.
+5. **ID-210 SSD / ID-209 SD:** `ssd-rediger-zone.puml`, `sd-rediger-zone.puml`; with the other diagrams (both class diagrams, `c3-dashboard`, C4 processing, `protocol-event-changes.puml`), following the diagram rules.
+6. **ID-222 Tjek use cases:** UC4 in `user-stories.md` covers editing a zone.
+
+Check on the way: Active Event follows a renamed zone (`ZonesDiffer`); history keeps a renamed zone's entries (by `zone_id`).
+
 ---
 
 ## Appendix: setup notes from CLAUDE.md
@@ -456,7 +469,7 @@ CrowdControl/
 │   ├── openapi/
 │   │   ├── ingestion-api.yaml       # POST /positions            (mobil → Java)
 │   │   └── processing-api.yaml      # GET/POST /events, GET /events/active, GET/PUT/DELETE /events/{eventId},
-│   │                                # POST /events/{eventId}/zones, DELETE …/zones/{zoneId}, /heatmap, /history (→ C#)
+│   │                                # POST /events/{eventId}/zones, PUT/DELETE …/zones/{zoneId}, /heatmap, /history (→ C#)
 │   ├── asyncapi/
 │   │   ├── messaging.yaml           # positions-kø + event-exchange
 │   │   └── dashboard.yaml           # SignalR hub /hubs/heatmap (C# → dashboard)
@@ -471,7 +484,8 @@ CrowdControl/
 │       ├── rest/                    # request bodies for the REST APIs
 │       │   ├── CreateEventRequest.v1.json   # POST /events (dashboard → C#, ID-13)
 │       │   ├── CreateZoneRequest.v1.json    # POST /events/{eventId}/zones (dashboard → C#, ID-25)
-│       │   └── EditEventRequest.v1.json     # PUT /events/{eventId} (dashboard → C#, ID-33)
+│       │   ├── EditEventRequest.v1.json     # PUT /events/{eventId} (dashboard → C#, ID-33)
+│       │   └── EditZoneRequest.v1.json      # PUT /events/{eventId}/zones/{zoneId} (dashboard → C#, ID-34)
 │       └── shared/
 │           └── common.v1.json       # GeoPoint, Polygon, Zone, Event (AMQP + REST)
 │
