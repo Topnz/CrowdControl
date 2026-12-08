@@ -1,11 +1,8 @@
-# Manual tests of POST /auth/login (ID-19).
-# Start "Api – lokal" first, with an account in user secrets (Organizer:Accounts) and
-# Jwt:SigningKey set. "password" is a placeholder: put the account's real password in request 1
-# locally, and never commit it. Paste the token from request 1 into jwt.io to see its claims.
+# POST /auth/login (ID-19). "password" is a placeholder: never commit the real one.
 
 @baseUrl = http://localhost:5262
 
-### 1. Valid username and password -> 200 with token, expiresAt and mustChangePassword
+### 1. Valid username and password -> 200
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
@@ -14,7 +11,7 @@ Content-Type: application/json
     "password": "password"
 }
 
-### 2. Wrong password -> 401 "Wrong username or password"
+### 2. Wrong password -> 401
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
@@ -23,7 +20,7 @@ Content-Type: application/json
     "password": "wrong_password"
 }
 
-### 3. Empty password -> 400 that names the field password
+### 3. Empty password -> 400
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
