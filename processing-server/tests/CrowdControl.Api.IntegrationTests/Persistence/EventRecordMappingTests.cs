@@ -112,6 +112,29 @@ public class EventRecordMappingTests
         Assert.Equal(before, record.Zones);
     }
 
+    // ID-34: an edited zone keeps its record (and so its history, by zone_id); name, capacity and
+    // corners are updated in place
+    [Fact]
+    public void CopyFrom_ZoneEdited_UpdatesTheSameZoneRecord()
+    {
+        Event source = CreateEvent(Square(0));
+        source.AssignId(Guid.NewGuid());
+        Zone zone = new Zone(Guid.NewGuid(), "Scene A", ZoneSquare());
+        source.AddZone(zone);
+        EventRecord record = source.ToRecord();
+        ZoneRecord before = Assert.Single(record.Zones);
+
+        Boundary smaller = new Boundary(ZoneSquare().GeoPoints.Take(3));
+        source.EditZone(new Zone(zone.Id, "Arena", smaller, 500));
+        record.CopyFrom(source);
+
+        ZoneRecord after = Assert.Single(record.Zones);
+        Assert.Same(before, after);
+        Assert.Equal("Arena", after.Name);
+        Assert.Equal(500, after.Capacity);
+        Assert.Equal(3, after.Boundary.Count);
+    }
+
     private static Event CreateEvent(Boundary perimeter) =>
         new Event("Roskilde", Start, Start.AddHours(12), 10, perimeter);
 

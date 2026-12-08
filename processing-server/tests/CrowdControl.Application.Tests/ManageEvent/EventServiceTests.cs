@@ -583,6 +583,89 @@ public class EventServiceTests
         Assert.Single(second.Zones);
     }
 
+    // --- EditZoneAsync (ID-34) ---
+
+    [Fact]
+    public async Task EditZoneAsync_ExistingZone_SavesPublishesAndTellsTheLiveOverview()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+        Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Square(), CancellationToken.None);
+        Zone zone = await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), null, CancellationToken.None);
+        int updatesBefore = _repository.UpdateCount;
+        _publisher.Updated.Clear();
+        _liveMonitor.Changed.Clear();
+
+        Zone edited = await _service.EditZoneAsync(created.Id, zone.Id, "Arena", Square(), 500, CancellationToken.None);
+
+        Assert.Equal(zone.Id, edited.Id);
+        Assert.Equal("Arena", edited.Name);
+        Assert.Equal(500, edited.Capacity);
+        Event stored = await _service.GetEventAsync(created.Id, CancellationToken.None);
+        Assert.Equal("Arena", Assert.Single(stored.Zones).Name);
+        Assert.Equal(updatesBefore + 1, _repository.UpdateCount);
+        Assert.Equal("Arena", Assert.Single(Assert.Single(_publisher.Updated).Zones).Name);
+        Assert.Equal("Arena", Assert.Single(Assert.Single(_liveMonitor.Changed).Zones).Name);
+    }
+
+    // Like deleting (ID-36), zones of an ended event can be edited too
+    [Fact]
+    public async Task EditZoneAsync_ZoneOfAnEndedEvent_IsEdited()
+    {
+        Event ended = new Event("Roskilde 2025", DateTime.UtcNow.AddDays(-10), DateTime.UtcNow.AddDays(-9), 10, new Boundary(Square()));
+        await _repository.SaveAsync(ended, CancellationToken.None);
+        Zone zone = new Zone(Guid.NewGuid(), "Orange Scene", new Boundary(Triangle()));
+        ended.AddZone(zone);
+
+        await _service.EditZoneAsync(ended.Id, zone.Id, "Arena", Triangle(), null, CancellationToken.None);
+
+        Assert.Equal("Arena", Assert.Single(ended.Zones).Name);
+    }
+
+    [Fact]
+    public async Task EditZoneAsync_UnknownEvent_ThrowsEventNotFoundAndPublishesNothing()
+    {
+        await Assert.ThrowsAsync<EventNotFoundException>(
+            () => _service.EditZoneAsync(Guid.NewGuid(), Guid.NewGuid(), "Arena", Triangle(), null, CancellationToken.None));
+
+        Assert.Equal(0, _repository.UpdateCount);
+        Assert.Empty(_publisher.Updated);
+    }
+
+    // 404 before the values are checked: an unknown zone with too few points is still "not found"
+    [Fact]
+    public async Task EditZoneAsync_UnknownZoneWithInvalidArea_ThrowsZoneNotFound()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+        Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Square(), CancellationToken.None);
+        Guid unknownZoneId = Guid.NewGuid();
+
+        ZoneNotFoundException exception = await Assert.ThrowsAsync<ZoneNotFoundException>(
+            () => _service.EditZoneAsync(created.Id, unknownZoneId, "Arena", Triangle().Take(2), null, CancellationToken.None));
+
+        Assert.Equal(unknownZoneId, exception.ZoneId);
+        Assert.Empty(_publisher.Updated);
+    }
+
+    [Fact]
+    public async Task EditZoneAsync_NameTaken_ThrowsAndSavesNothing()
+    {
+        DateTime start = DateTime.UtcNow.AddDays(1);
+        Event created = await _service.CreateAsync("Roskilde", start, start.AddHours(12), 10, Square(), CancellationToken.None);
+        Zone zone = await _service.AddZoneAsync(created.Id, "Orange Scene", Triangle(), null, CancellationToken.None);
+        await _service.AddZoneAsync(created.Id, "Arena", Triangle(), null, CancellationToken.None);
+        int updatesBefore = _repository.UpdateCount;
+        _publisher.Updated.Clear();
+        _liveMonitor.Changed.Clear();
+
+        ArgumentException exception = await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.EditZoneAsync(created.Id, zone.Id, "ARENA", Triangle(), null, CancellationToken.None));
+
+        Assert.Equal("name", exception.ParamName);
+        Assert.Equal(updatesBefore, _repository.UpdateCount);
+        Assert.Empty(_publisher.Updated);
+        Assert.Empty(_liveMonitor.Changed);
+    }
+
     private static List<GeoPoint> BowTie(List<GeoPoint> square)
     {
         return [square[0], square[1], square[3], square[2]];

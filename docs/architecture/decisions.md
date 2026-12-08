@@ -426,9 +426,11 @@ The code came to main in `9ace11c` (branch `EditZone`) without a contract or tes
 1. *(done 2026-12-08)* **ID-238 Ret kontrakter:** `EditZoneRequest.v1.json` (name, area, optional capacity, like `CreateZoneRequest.v1`), `put` on the zone path in `processing-api.yaml` (200 `Zone`, 400, 404 "Event not found"/"Zone not found"). `EventUpdated` is unchanged.
 2. *(done 2026-12-08)* **ID-212 Processing-server:** `PUT` + 200; `Event.EditZone` checks the name is free ignoring case (except the zone itself) and throws `ZoneNotFoundException` for an unknown zone (404, as ID-36); correct the DTO's doc comment.
 3. *(done 2026-12-08)* **ID-197 Dashboard:** `HttpEventsApi` sends `PUT`; doc on `IEventsApi.EditZoneAsync`; `FakeEventsApi` with the same rules; `EventEditor.razor`: show validation errors instead of crashing, check the capacity text, keep the redrawn zone in the table and map, fix the nullable warnings; remove the stale "ID-34 not implemented" comments.
-4. **ID-211 Tests:** domain (`EditZone`), `EventService` (saved, `EventUpdated`, live monitor, 404s), integration and contract tests for `PUT` (200/400/404), EF test that a zone's name and corners are updated, `FakeEventsApi`; a written system test `docs/architecture/test/system-test-id34.md`.
+4. *(done 2026-12-08, except running the system test)* **ID-211 Tests:** domain (`EditZone`), `EventService` (saved, `EventUpdated`, live monitor, 404s), integration and contract tests for `PUT` (200/400/404), EF test that a zone's name and corners are updated, `FakeEventsApi`; a written system test `docs/architecture/test/system-test-id34.md`.
 5. **ID-210 SSD / ID-209 SD:** `ssd-rediger-zone.puml`, `sd-rediger-zone.puml`; with the other diagrams (both class diagrams, `c3-dashboard`, C4 processing, `protocol-event-changes.puml`), following the diagram rules.
 6. **ID-222 Tjek use cases:** UC4 in `user-stories.md` covers editing a zone.
+
+**Merge with ID-19:** `EditZoneEndpointTests` uses `_factory.CreateClient()`; whichever of ID-19 and ID-34 is merged second must change it to `CreateSignedInClient()` (the Api is locked on `feat/id-19-sign-in`), or its 10 tests get 401.
 
 Check on the way: Active Event follows a renamed zone (`ZonesDiffer`); history keeps a renamed zone's entries (by `zone_id`).
 
