@@ -1,0 +1,10 @@
+@baseUrl = http://localhost:5262
+
+### 1. Valid event -> 201, Location: /events/{id}, zones: []
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "username": "organizer",
+    "password": "password"
+}
