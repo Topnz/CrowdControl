@@ -16,23 +16,17 @@ public class HttpAuthApi : IAuthApi
         _httpClient = httpClient;
     }
 
-    public async Task<LoginResponseDto> SignInAsync(LoginRequestDto request, CancellationToken cancellationToken = default)
+    public async Task<LoginResponseDto?> SignInAsync(LoginRequestDto request, CancellationToken cancellationToken = default)
     {
-
         using HttpResponseMessage response = await _httpClient.PostAsJsonAsync(_api.Resolve("/auth/login"), request, cancellationToken);
         return await ReadAsync<LoginResponseDto>(response, cancellationToken);
     }
 
-    private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
+    private static async Task<T?> ReadAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
-            throw new UnauthorizedAccessException();
-        }
-
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new HttpRequestException();
+            return default;
         }
 
         response.EnsureSuccessStatusCode();

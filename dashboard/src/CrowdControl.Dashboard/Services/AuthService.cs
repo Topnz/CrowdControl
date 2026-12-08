@@ -1,38 +1,36 @@
 using System.Text.Json;
 using CrowdControl.Dashboard.Core.Contracts;
 using CrowdControl.Dashboard.Core.Ports;
-using CrowdControl.Dashboard.Core.State;
-using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.JSInterop;
 
 namespace CrowdControl.Dashboard.Services;
 
-public class AuthService : IDisposable
+public class AuthService
 {
     private readonly IAuthApi _authApi;
-    private readonly NavigationManager _navigation;
 
     private readonly CancellationTokenSource _disposed = new CancellationTokenSource();
 
     private const string TokenStorageKey = "auth_token";
 
-    //Missing services
     private readonly IJSRuntime _js;
 
-    public AuthService(IAuthApi authApi, NavigationManager navigation, IServiceProvider services)
+    public AuthService(IAuthApi authApi, IJSRuntime js)
     {
         _authApi = authApi;
-        _navigation = navigation;
-        _js = services.GetRequiredService<IJSRuntime>();
+        _js = js;
     }
 
-    public async Task Login(string username, string password)
+    public async Task<bool> Login(string username, string password)
     {
         LoginRequestDto loginRequestDto = new LoginRequestDto { Username = username, Password = password };
-        LoginResponseDto loginResponse = await _authApi.SignInAsync(loginRequestDto);
+        LoginResponseDto? loginResponse = await _authApi.SignInAsync(loginRequestDto);
+
+        if(loginResponse == null)
+            return false;
 
         await _js.InvokeVoidAsync("sessionStorage.setItem", TokenStorageKey, JsonSerializer.Serialize(loginResponse));
+        return true;
     }
 
     public async Task<bool> IsSignedIn()
@@ -48,20 +46,27 @@ public class AuthService : IDisposable
         if (sessionToken.Token == null)
             return false;
 
-        if (sessionToken.ExpiresAt.CompareTo(TimeProvider.System.GetUtcNow().UtcDateTime) < 0)
+        if (sessionToken.ExpiresAt <= TimeProvider.System.GetUtcNow().UtcDateTime)
             return false;
 
         return true;
     }
 
-    public async Task ClearASync()
+    public async Task<string?> getSessionTokenAsync()
     {
-        await _js.InvokeVoidAsync("sessionStorage.removeItem", TokenStorageKey);
+        string? storedData = await _js.InvokeAsync<string?>("sessionStorage.getItem", TokenStorageKey);
+        LoginResponseDto? sessionToken = storedData is null
+            ? null
+            : JsonSerializer.Deserialize<LoginResponseDto>(storedData);
+
+        if(sessionToken == null)
+            return null;
+        
+        return sessionToken.Token;
     }
 
-    public void Dispose()
+    public async Task ClearAsync()
     {
-        _disposed.Cancel();
-        _disposed.Dispose();
+        await _js.InvokeVoidAsync("sessionStorage.removeItem", TokenStorageKey);
     }
 }
