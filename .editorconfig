@@ -1,0 +1,51 @@
+# Shared editor settings, read by Rider, IntelliJ, VS Code and Visual Studio. They follow the
+# style the code already has, so "Reformat Code" keeps it instead of using each IDE's defaults.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+max_line_length = 120
+
+# Trailing spaces can be a line break in Markdown
+[*.md]
+trim_trailing_whitespace = false
+max_line_length = off
+
+[*.{json,yml,yaml,html,svg,xml,csproj,props,targets,puml,drawio}]
+indent_size = 2
+
+# Run configurations and launch settings are written by the IDEs themselves
+[{.run/**,**/.run/**,**/Properties/launchSettings.json}]
+indent_size = unset
+
+# Vendored libraries are never reformatted
+[{**/lib/**,**/dist/**,**/*.min.*}]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+indent_style = unset
+indent_size = unset
+max_line_length = unset
+
+# Java: 2 spaces, as in ingestion-server; its poms use 4
+[*.java]
+indent_size = 2
+
+[pom.xml]
+indent_size = 4
+
+[*.{cs,razor}]
+# Explicit types, as in the rest of the C# code
+csharp_style_var_for_built_in_types = false:suggestion
+csharp_style_var_when_type_is_apparent = false:suggestion
+csharp_style_var_elsewhere = false:suggestion
+# Rider/ReSharper: do not rewrap existing lines or indent the text in /// comments
+resharper_wrap_lines = false
+resharper_keep_existing_linebreaks = true
+resharper_xmldoc_indent_text = zero_indent
