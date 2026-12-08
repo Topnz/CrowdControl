@@ -1,9 +1,8 @@
 namespace CrowdControl.Dashboard.Core.Contracts;
 
 /// <summary>
-/// The body of POST /events/{eventId}/zones (ID-25). Written by hand against
-/// contracts/schemas/rest/CreateZoneRequest.v1.json. The Api decides whether the zone lies
-/// inside the event's area and whether the name is free.
+/// The body of PUT /events/{eventId}/zones/{zoneId} (ID-34). Written by hand against
+/// contracts/schemas/rest/EditZoneRequest.v1.json.
 /// </summary>
 public class EditZoneRequestDto
 {
