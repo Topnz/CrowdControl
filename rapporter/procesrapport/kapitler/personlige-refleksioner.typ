@@ -25,7 +25,7 @@
 // Hvert gruppemedlem skriver sin egen refleksion.
 // Tip: arbejd i hver jeres branch, så I aldrig redigerer samme linjer.
 
-= Personlige refleksioner
+= Personlige refleksioner <personlige-refleksioner>
 
 #lorem(10)
 
