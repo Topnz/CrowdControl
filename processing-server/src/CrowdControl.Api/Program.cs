@@ -49,9 +49,13 @@ builder.Services.AddScoped<DeleteExpiredHistoryService>();
 builder.Services.AddHostedService<ExpiredHistoryCleaner>();
 builder.Services.AddSingleton<IReceivePositionUseCase, ReceivePositionService>();
 builder.Services.AddScoped<EventService>();
-// Organizer accounts (ID-19): the hasher is stateless, so one instance serves every request.
-// SignInService is registered with its token issuer in the next step: in Development the
-// container checks at startup that every registered service can be built.
+// Sign-in (ID-19): Jwt:Issuer, Jwt:Audience and Jwt:LifetimeMinutes come from appsettings.json,
+// Jwt:SigningKey only from user secrets or the environment. The token issuer and the password
+// hasher hold no per-request state, so one instance of each serves every request; SignInService
+// is scoped because it uses the scoped organizer repository.
+builder.Services.AddOptions<JwtOptions>().Bind(builder.Configuration.GetSection(JwtOptions.Section));
+builder.Services.AddSingleton<ITokenIssuer, JwtTokenIssuer>();
+builder.Services.AddScoped<SignInService>();
 builder.Services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
 builder.Services.AddScoped<OrganizerAccountSeeder>();
 // Offline runs without RabbitMQ, and so do the integration tests (environment "Testing",
