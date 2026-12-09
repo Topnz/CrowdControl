@@ -21,7 +21,7 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 > 2. *(done 2026-12-09)* SD `sd-rediger-zone.puml` (ID-209), both class diagrams, both C3, `c4-processing-administrer-event`, `protocol-event-changes.puml` and the new `protocol-rediger-zone.puml`.
 > 3. *(done 2026-12-09)* Check UC4 (ID-222): UC4 already covers editing; no change.
 > 4. *(done 2026-12-09)* `system-test-id34.md` run in Chrome against `lokal`: TC-01–TC-10 OK. Found and fixed on the way: the time fields reset (`HH:mm` format, also on main), and a zone deleted in another tab stayed on the map.
-> 5. Build and test both C# solutions, open the PR naming ID-34; the user merges. ID-238/212/197 to Done.
+> 5. *(PR #77 opened 2026-12-09; both solutions build and pass: processing 291, dashboard 196)* The user merges; then ID-238/212/197 to Done.
 > - **Note for ID-19's merge (decided by the user 2026-12-09):** `EditZoneEndpointTests` uses `_factory.CreateClient()`; when main is merged into `feat/id-19-sign-in` it must use `CreateSignedInClient()` (the Api is locked there), or its 10 tests get 401. Done with ID-19's steps 10–15, when the user asks.
 >
 > **ID-27 zone capacity** (`docs/id-27-close` from main after ID-34; code merged in PR #66/#70, ID-202/208 In Review):
