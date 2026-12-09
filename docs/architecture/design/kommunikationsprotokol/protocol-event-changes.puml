@@ -1,6 +1,6 @@
 @startuml protocol-event-changes
 !include ../../styles/astah-style.iuml
-title Event-ændringer (ID-13, ID-23, ID-25, ID-33, ID-35, ID-36)
+title Event-ændringer (ID-13, ID-23, ID-25, ID-33, ID-34, ID-35, ID-36)
 
 participant "Ingestion-server" as Ing
 participant "RabbitMQ" as MQ
@@ -51,26 +51,37 @@ else ugyldig zone eller eventet findes ikke
     Proc --> Dash : 8: HTTP 400 / 404 (se protocol-opret-zone.puml)
 end
 
-== Slet zone (ID-36, detaljer i protocol-slet-zone.puml) ==
-Dash -> Proc : 9: HTTP DELETE /events/{eventId}/zones/{zoneId}
-alt zonen findes
-    Proc --> Dash : 10: HTTP 204 No Content
-    Proc ->> MQ : 10.1: AMQP basic.publish("event-changes", "event.updated")\nJSON EventUpdated(...) uden den slettede zone
+== Redigér zone (ID-34, detaljer i protocol-rediger-zone.puml) ==
+Dash -> Proc : 9: HTTP PUT /events/{eventId}/zones/{zoneId} JSON EditZoneRequest(name, area, capacity?)
+alt zonen er gyldig
+    Proc --> Dash : 10: HTTP 200 OK JSON Zone(zoneId, name, area, capacity)
+    Proc ->> MQ : 10.1: AMQP basic.publish("event-changes", "event.updated")\nJSON EventUpdated(...) med den rettede zone
     MQ ->> Ing : 10.2: AMQP basic.deliver(deliveryTag) JSON EventUpdated(...)
     Ing ->> MQ : 10.3: AMQP basic.ack(deliveryTag)
+else ugyldig zone, eller eventet eller zonen findes ikke
+    Proc --> Dash : 10: HTTP 400 / 404 (se protocol-rediger-zone.puml)
+end
+
+== Slet zone (ID-36, detaljer i protocol-slet-zone.puml) ==
+Dash -> Proc : 11: HTTP DELETE /events/{eventId}/zones/{zoneId}
+alt zonen findes
+    Proc --> Dash : 12: HTTP 204 No Content
+    Proc ->> MQ : 12.1: AMQP basic.publish("event-changes", "event.updated")\nJSON EventUpdated(...) uden den slettede zone
+    MQ ->> Ing : 12.2: AMQP basic.deliver(deliveryTag) JSON EventUpdated(...)
+    Ing ->> MQ : 12.3: AMQP basic.ack(deliveryTag)
 else eventet eller zonen findes ikke
-    Proc --> Dash : 10: HTTP 404 Not Found JSON ProblemDetails(title: "Event not found" / "Zone not found")
+    Proc --> Dash : 12: HTTP 404 Not Found JSON ProblemDetails(title: "Event not found" / "Zone not found")
 end
 
 == Slet event (ID-35, detaljer i protocol-slet-event.puml) ==
-Dash -> Proc : 11: HTTP DELETE /events/{eventId}
+Dash -> Proc : 13: HTTP DELETE /events/{eventId}
 alt eventet findes
-    Proc --> Dash : 12: HTTP 204 No Content
-    Proc ->> MQ : 12.1: AMQP basic.publish("event-changes", "event.deleted")\nJSON EventDeleted(eventId)
-    MQ ->> Ing : 12.2: AMQP basic.deliver(deliveryTag) JSON EventDeleted(eventId)
-    Ing ->> MQ : 12.3: AMQP basic.ack(deliveryTag)
+    Proc --> Dash : 14: HTTP 204 No Content
+    Proc ->> MQ : 14.1: AMQP basic.publish("event-changes", "event.deleted")\nJSON EventDeleted(eventId)
+    MQ ->> Ing : 14.2: AMQP basic.deliver(deliveryTag) JSON EventDeleted(eventId)
+    Ing ->> MQ : 14.3: AMQP basic.ack(deliveryTag)
 else eventet findes ikke
-    Proc --> Dash : 12: HTTP 404 Not Found JSON ProblemDetails(title: "Event not found")
+    Proc --> Dash : 14: HTTP 404 Not Found JSON ProblemDetails(title: "Event not found")
 end
 
 note over Ing, Dash
