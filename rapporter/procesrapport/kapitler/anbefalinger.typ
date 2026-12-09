@@ -35,7 +35,7 @@ Det kræver, at vi forbereder os med spørgsmål om det, vi er mindst sikre på,
 
 I projektopstarten anbefaler vi at bruge lidt mere tid på metoden.
 En kort sammenligning af flere idéer vil styrke begrundelsen for den valgte case, og risikovurderingen bør dække de tekniske risici i et distribueret system, som et for stort omfang og integrationen mellem systemets dele, og ikke kun risici i processen.
-I vores undersøgelser bør et spørgeskema fortsat altid have en kort introduktion, der fortæller, hvad svarene bruges til, og beholde at besvarelsen er anonym, og skriftlige interviews bør følges op af en kort samtale, så der er plads til opfølgende spørgsmål.
+I vores undersøgelser bør et spørgeskema fortsat være anonymt, og det bør have en kort introduktion, der fortæller, hvad svarene bruges til, og skriftlige interviews bør følges op af en kort samtale, så der er plads til opfølgende spørgsmål.
 
 Når projektet har perioder med få projektdage, anbefaler vi at bruge dem på at afslutte små, hele user stories ved siden af fundamentet.
 Det giver en jævnere fremdrift og et tidligere signal om, hvorvidt planen holder.

@@ -81,7 +81,7 @@ Vi har gennem projektet oplevet, at vi som mennesker passer bemærkelsesværdigt
 Vi brugte bevidst profilerne, da Scrum-rollerne skulle fordeles.
 Rollen som Scrum Master gik til den røde profil, der på en god dag beskrives som målrettet, handlekraftig og resultatorienteret @trendmogensen, hvilket passer til en rolle, der skal holde tempoet i sprintene og sikre, at møderne bliver afholdt.
 På en dårlig dag kan den røde profil dog opleves som dominerende og utålmodig @trendmogensen, hvilket står i kontrast til Scrum Masterens rolle som facilitator frem for leder, og det har derfor været et opmærksomhedspunkt i rollen.
-Rollen som Product Owner gik til en blå/grøn profil, hvis metodiske og systematiske tilgang passer til at prioritere backloggen og vurdere user stories op imod deres acceptkriterier, mens den grønne, hensynsfulde side har gjort det naturligt at afvise en user story på en måde, der ikke opleves som kritik af den, der har lavet den.
+Rollen som Product Owner gik til en blå/grøn profil, hvis metodiske og systematiske tilgang passer til at prioritere backloggen og vurdere user stories op imod deres acceptkriterier.
 Hele gruppen var enige om, at det var gode valg, og fordelingen af rollerne har ikke været til diskussion på noget tidspunkt i projektet.
 
 Dette semester har vi arbejdet meget intensivt med lange arbejdsdage og et stort fokus på høj kvalitet, hvilket afspejler gruppens blå tyngdepunkt, der på en god dag er eksakt, disciplineret og detaljeorienteret @trendmogensen.

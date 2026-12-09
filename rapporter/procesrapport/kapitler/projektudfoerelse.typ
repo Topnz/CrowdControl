@@ -37,7 +37,6 @@ Unified Process har dannet den overordnede ramme om projektets faser, mens Scrum
 Kapitlet bevæger sig fra projektets forløb over de metoder, der har båret det, til det, vi har lært af det.
 Først beskrives projektets fremdrift, og hvordan tempoet ændrede sig undervejs (@fremdrift).
 Derefter reflekteres der over de anvendte metoder og værktøjer: Unified Process (@unified-process), Scrum (@scrum), Balsamiq (@balsamiq), Jira (@jira), Git og GitHub (@git-github) og kunstig intelligens (@kunstig-intelligens).
-Kunstig-intelligens er desuden brugt som sparring i skrivningen af rapporterne, hvor den har kommet med forslag til opbygning og formuleringer, som vi selv har tilpasset og taget ansvar for.
 Til sidst samles der op på de faglige og sociale læringspunkter, projektet har givet os (@projekt-laeringspunkter).
 
 == Fremdrift <fremdrift>
@@ -112,7 +111,7 @@ Analyse og design fortsatte altså gennem hele construction-fasen, som modellen 
 Det var nødvendigt i et distribueret system, hvor en ændring i én del ofte påvirker kontrakterne og dermed de andre dele, men det betød også, at en story først var færdig, når både kode, tests og diagrammer passede sammen.
 
 Testdisciplinen fulgte modellen tættere end sidste semester, hvor de dybdegående tests blev lavet til sidst.
-I dette semester blev unit- og integrationstests skrevet sammen med koden og lavet parallelt ved hver ændring, og systemtests blev skrevet til de enkelte stories, når de var færdige.
+I dette semester blev unit- og integrationstests skrevet sammen med koden og lavet parallelt ved hver ændring, og systemtests blev skrevet til udvalgte stories, når de var færdige.
 Til at teste hele systemet under realistiske forhold udviklede vi desuden en simulator, der lader et stort antal deltagere dele deres position på samme tid.
 
 Transition-fasen fik ligesom sidste semester en anden karakter, da vi ikke havde en ekstern kunde at overdrage systemet til.
@@ -131,7 +130,7 @@ Product Owner havde ansvaret for at prioritere backloggen, mens Scrum Master fac
 Fordi systemet består af flere selvstændige dele, var en vigtig del af planlægningen at finde stories, der kunne udvikles parallelt uden at vente på hinanden, og her gjorde de fælles kontrakter mellem delene det muligt at arbejde på hver sin side af en grænseflade samtidig.
 
 Sprint Review skulle give os mulighed for at vurdere det færdige arbejde op imod de enkelte user stories' acceptkriterier.
-I praksis udviklede vi en fælles forståelse af, at en story først var færdig, når koden var gennemgået og godkendt, tests og diagrammer var på plads, og den var testet mod acceptkriterierne i en systemtest.
+I praksis udviklede vi en fælles forståelse af, at en story først var færdig, når koden var gennemgået og godkendt, tests og diagrammer var på plads, og den var testet dens acceptkriterier.
 
 En udfordring viste sig i, at Scrum-disciplinen ikke altid blev holdt.
 En user story om kapacitet på zoner blev påbegyndt og færdiggjort, før den var en del af et sprint, fordi den lå i naturlig forlængelse af arbejdet med zoner, og fordi der var tid til den.
@@ -209,7 +208,9 @@ Samtidig har vi været pragmatiske, hvor arbejdsgangen ikke gav værdi: rapporte
 I dette projekt har vi brugt kunstig intelligens som et fast værktøj i udviklingen, i form af kodeassistenten Claude Code @anthropic-claude-code, samt ChatGPT @openai-chatgpt
 Vi har bevidst brugt dem til afgrænsede opgaver, hvor de kunne aflaste os, mens kravene, arkitekturen og beslutningerne om systemet har været vores egne.
 
-Brugen har hovedsageligt ligget inden for fire områder.
+Kunstig intelligens er desuden brugt som sparring i skrivningen af rapporterne, hvor den har kommet med forslag til opbygning og formuleringer, som vi selv har tilpasset og taget ansvar for.
+
+Brugen har ellers hovedsageligt ligget inden for fire områder.
 Det første var test, hvor Claude hjalp med at skrive testklasser til unit- og integrationstests og med at udarbejde systemtests ud fra de enkelte user stories' acceptkriterier.
 Det andet var dokumentation i koden, hvor den skrev og gennemgik JavaDoc og tilsvarende kommentarer, så koden var beskrevet ensartet på tværs af systemets dele.
 Et tredje var det visuelle udtryk i dashboardet, hvor den hjalp med at tilpasse et CSS-library, Material Dashboard @creativetim-material-dashboard @bootstrap, så siderne kom til at ligne vores skitser fra Balsamiq (@balsamiq).
