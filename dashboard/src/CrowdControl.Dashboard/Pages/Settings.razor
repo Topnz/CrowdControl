@@ -1,5 +1,6 @@
 @page "/settings"
 @using System.Globalization
+@using CrowdControl.Dashboard.Core.Ports
 @using CrowdControl.Dashboard.Core.State
 @using CrowdControl.Dashboard.Services
 @implements IDisposable
@@ -10,7 +11,7 @@
 @* Settings after the Balsamiq screen "Settings" (CLAUDE.md §1.5). Most values are fixed rules of
    the system (ID-27, ID-40, ID-41, ID-28, ID-39) and are only shown; they must match the code.
    There is no default send interval: the interval is only set per event, in the event form (ID-29).
-   Changing the password needs sign-in (ID-30), so its button says so instead of sending anything. *@
+   Change password (ID-30) checks the fields here, then sends them to the Api and keeps the new token. *@
 
 <PageTitle>Settings · CrowdControl</PageTitle>
 
@@ -164,10 +165,10 @@
                 </div>
                 @if (passwordNotice is not null)
                 {
-                    <div class="cc-alert cc-alert--info" role="status">@passwordNotice</div>
+                    <div class="cc-alert @(passwordChanged ? "cc-alert--success" : "cc-alert--danger")" role="status">@passwordNotice</div>
                 }
                 <div class="cc-actions cc-settings-actions">
-                    <button type="submit" class="cc-btn cc-btn--secondary">Change password</button>
+                    <button type="submit" class="cc-btn cc-btn--secondary" disabled="@changingPassword">Change password</button>
                 </div>
             </form>
         </div>
@@ -177,7 +178,7 @@
 @code {
     // The Api's fixed rules, shown read-only; keep them equal to the code (CLAUDE.md §1.5)
     private const int MaxAccuracyMeters = 50;    // ReceivePositionService.MaxAccuracyMeters (ID-40)
-    private const int MinPasswordLength = 10;    // Balsamiq's rule for ID-30
+    private const int MinPasswordLength = 10;    // Organizer.MinPasswordLength (ID-30)
 
     private string currentPassword = "";
     private string newPassword = "";
@@ -186,6 +187,9 @@
     private string? newPasswordError;
     private string? repeatPasswordError;
     private string? passwordNotice;
+    // Whether passwordNotice reports a change (green) or a failure (red)
+    private bool passwordChanged;
+    private bool changingPassword;
     // The signed-in organizer (ID-19); the layout only shows this page to someone signed in
     private string username = "";
 
@@ -244,18 +248,53 @@
         }
     }
 
-    // Checks the fields like the finished page will, but sends nothing: there is no sign-in yet (ID-30)
-    private void ChangePassword()
+    // ID-30: checks the fields first, so the Api only gets a request that can succeed, then sends
+    // it; the Api's 400 keys get the page's own texts (CLAUDE.md §9.3)
+    private async Task ChangePassword()
     {
+        if (changingPassword)
+        {
+            return;
+        }
+
         passwordNotice = null;
+        passwordChanged = false;
         currentPasswordError = currentPassword.Length == 0 ? "Enter your current password" : null;
         newPasswordError = newPassword.Length < MinPasswordLength ? $"At least {MinPasswordLength} characters" : null;
         repeatPasswordError = repeatPassword != newPassword ? "The passwords do not match" : null;
 
-        if (currentPasswordError is null && newPasswordError is null && repeatPasswordError is null)
+        if (currentPasswordError is not null || newPasswordError is not null || repeatPasswordError is not null)
         {
-            currentPassword = newPassword = repeatPassword = "";
-            passwordNotice = "The password cannot be changed yet: sign-in is not built (ID-30). Nothing was sent.";
+            return;
+        }
+
+        changingPassword = true;
+        try
+        {
+            // False: the session has ended, and the Api client is already opening Sign In
+            if (await Auth.ChangePasswordAsync(currentPassword, newPassword))
+            {
+                currentPassword = newPassword = repeatPassword = "";
+                passwordChanged = true;
+                passwordNotice = "Your password has been changed";
+            }
+        }
+        catch (ApiValidationException exception)
+        {
+            currentPasswordError = exception.For("currentPassword").Count > 0 ? "The current password is wrong" : null;
+            newPasswordError = exception.For("newPassword").Count > 0 ? $"At least {MinPasswordLength} characters" : null;
+            if (currentPasswordError is null && newPasswordError is null)
+            {
+                passwordNotice = "Could not change the password.";
+            }
+        }
+        catch (HttpRequestException)
+        {
+            passwordNotice = "Could not change the password. Is the Api running?";
+        }
+        finally
+        {
+            changingPassword = false;
         }
     }
 
