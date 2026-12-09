@@ -1,0 +1,72 @@
+@startuml sd-log-ud
+!include ../../styles/astah-style.iuml
+title SD: Log ud (ID-32, UC7 Log ind & administrér konto)
+
+actor "Arrangør" as A
+box "Dashboard (Blazor WebAssembly)" #FFFFFF
+    participant "NavMenu.razor" as Nav
+    participant "ConfirmDialog" as Dialog
+    participant "AuthService" as Auth
+    participant "SessionStore\n(ITokenSource)" as Store
+    participant "CapacityBadgeService" as Svc
+    participant "CapacityBadges" as Badges
+    participant "SignalRHeatmapFeed\n(IHeatmapFeed)" as Feed
+    participant "MainLayout" as Layout
+end box
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "HeatmapHub" as Hub
+end box
+
+note over A, Nav
+  Forudsætning: arrangøren er logget ind (ID-19),
+  og sidemenuen har startet feedet (sd-zonekapacitet).
+end note
+
+A -> Nav : klikker "Sign Out"
+Nav -> Dialog : Open = true
+Dialog --> A : "Sign Out?" / "Are you sure, that you wish to sign out?"
+alt arrangøren klikker "Cancel"
+    A -> Dialog : "Cancel"
+    Dialog -> Nav : OnCancel
+    Nav --> A : den samme side (stadig logget ind)
+else arrangøren klikker "Sign Out"
+    A -> Dialog : "Sign Out"
+    Dialog -> Nav : OnConfirm: SignOutAsync()
+    Nav --> A : "Signing out…"
+    Nav -> Auth : SignOutAsync()
+    Auth -> Store : ClearAsync()
+    Store -> Store : sessionStorage.removeItem("cc-session")
+    Store -> Svc : Cleared
+    Svc -> Feed : SnapshotReceived -= OnSnapshotAsync
+    Svc -> Badges : Clear()
+    Svc -> Feed : StopAsync()
+    Feed -> Hub : forbindelsen lukkes
+    note right of Svc
+      Intet live når frem til siden efter log ud.
+      Api'et kaldes ikke: tokenet er en JWT,
+      som Api'et ikke gemmer.
+    end note
+    Nav -> Nav : NavigateTo("sign-in")
+    Nav --> A : siden "Sign in" (uden returnUrl)
+end
+
+== Senere: en side åbnes uden at logge ind ==
+A -> Layout : åbner fx /settings
+Layout -> Auth : IsSignedIn()
+Auth -> Store : GetAsync()
+Store --> Auth : null
+Auth --> Layout : false
+Layout --> A : siden "Sign in" med returnUrl
+
+== Arrangøren logger ind igen (sd-log-ind) ==
+Nav -> Svc : StartAsync()
+Svc -> Feed : SnapshotReceived += OnSnapshotAsync
+Svc -> Feed : StartAsync()
+Feed -> Hub : ny forbindelse med det nye token
+
+note over Store, Feed
+  Når Api'et svarer 401 på et kald med token, rydder SessionExpirationNotifier
+  sessionen med SessionStore.ClearAsync() (sd-log-ind); feedet stopper på samme måde.
+end note
+
+@enduml
