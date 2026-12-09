@@ -40,12 +40,13 @@ Text in quotes is the exact English text the page shows.
 | TC-01 Rename a zone | In the row `Orange Scene` click **Edit**, change the name to `Orange Stage`, click **Confirm**. | "Zone "Orange Stage" is saved." The row and the map label show `Orange Stage`; reloading the page shows it too. | AC1 | |
 | TC-02 Change the capacity | **Edit** on `Orange Stage`, set max capacity to `1000`, **Confirm**. | The row shows `1,000` and "Notify at" `900 participants`. | AC1 | |
 | TC-03 Remove the capacity | **Edit**, empty the capacity field, **Confirm**. | The row shows `–` for capacity and notify at. | AC1 | |
-| TC-04 Redraw the area | **Redraw** on `Arena`, move a corner inside the event's area, **Confirm**. | "Zone "Arena" is saved." The zone is drawn with the new corner; reloading the page shows the same shape. | AC1 | |
+| TC-04 Redraw the area | **Redraw** on `Arena`, move a corner inside the event's area, **Confirm**. | "Zone "Arena" is saved." The zone is drawn with the new corner and no corner handles are left on the map; reloading the page shows the same shape. | AC1 | |
 | TC-05 Name of another zone | **Edit** on `Arena`, type `orange stage`, **Confirm**. | "The name is missing, or the event already has a zone with that name." The row stays in edit mode; nothing is saved. | AC1 | |
 | TC-06 Area outside the event | **Redraw** on `Arena`, move a corner outside the grey area, **Confirm**. | "The zone must lie inside the event's saved area, and its edges must not cross." The drawing stays open to be corrected; nothing is saved. | AC1 | |
 | TC-07 The overview follows at once | With the simulator running, open Active Event in a second tab. In Edit Event, rename `Arena` to `Arena Nord` and redraw it smaller. | Within the next snapshot (a few seconds) Active Event's zone list and map show `Arena Nord` with a count for the new area, without reloading. | AC2 | |
-| TC-08 Zone deleted meanwhile | Open Edit Event in two tabs. Delete `Arena Nord` in tab 1. In tab 2, **Edit** it and **Confirm**. | "Zone "Arena Nord" no longer exists." The row disappears in tab 2. | – | |
+| TC-08 Zone deleted meanwhile | Open Edit Event in two tabs. Delete `Arena Nord` in tab 1. In tab 2, **Edit** it and **Confirm**. | "Zone "Arena Nord" no longer exists." The row and the zone on the map disappear in tab 2. | – | |
 | TC-09 Ingestion-server sees the change | Run request **8** (`GET /events/active`) in `Events.http`. | The event's `zones` has the new names, areas and capacities (sent to ingestion as `event.updated`). | AC2 | |
+| TC-10 Redrawn zone deleted meanwhile | Create a zone `Temp` inside the area. Open Edit Event in two tabs. In tab 2 click **Redraw** on `Temp` and move a corner. In tab 1 delete `Temp`. In tab 2 click **Confirm**. | "Zone "Temp" no longer exists." The row and the zone on the map disappear in tab 2, no corner handles are left, and the drawing is not opened again. | – | |
 
 Tested by: · Date: · Commit:
 
@@ -62,6 +63,6 @@ Where each rule is also tested automatically. The page itself has no automatic t
 | Inside the event's area (decision 2) | TC-06 | `EditZone_AreaOutsideTheEvent_Returns400WithArea` | `EventTests.EditZone_AreaOutsideTheEvent_*` |
 | Capacity at least 1 | – | `EditZone_CapacityZero_Returns400WithCapacity` | `EventContractTests.EditZoneRequestWithCapacityZero_*` |
 | The live overview and ingestion get the change (AC2) | TC-07, TC-09 | – | `EventServiceTests.EditZoneAsync_ExistingZone_SavesPublishesAndTellsTheLiveOverview` |
-| Unknown zone or event gives 404 | TC-08 | `EditZone_UnknownZone_*`, `EditZone_ZoneOfAnotherEvent_*`, `EditZone_UnknownEvent_*` | `EventServiceTests.EditZoneAsync_Unknown*`, `HttpEventsApiTests.EditZoneAsync_404*` |
+| Unknown zone or event gives 404 | TC-08, TC-10 | `EditZone_UnknownZone_*`, `EditZone_ZoneOfAnotherEvent_*`, `EditZone_UnknownEvent_*` | `EventServiceTests.EditZoneAsync_Unknown*`, `HttpEventsApiTests.EditZoneAsync_404*` |
 | `PUT`, not `POST` (decision 1) | – | `EditZone_WithPost_Returns405` | `HttpEventsApiTests.EditZoneAsync_200_SendsPutForTheZoneAndReturnsIt` |
 | The request matches the contract | – | – | `EventContractTests.EditZoneRequest_*` |
