@@ -1038,6 +1038,11 @@ else
             zoneError = $"Zone \"{zone.Name}\" no longer exists.";
             editZoneId = null;
             redrawZoneId = null;
+            if (mapReady)
+            {
+                // Without this the deleted zone stays drawn on the map
+                await MapService.ShowEventAsync(WithArea(currentEvent, area ?? currentEvent.Area));
+            }
         }
         catch (EventNotFoundException)
         {
