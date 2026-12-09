@@ -6,7 +6,7 @@ actor "Arrangør" as A
 participant ":CrowdControl" as S
 
 note over A, S
-  Login (ID-19) er ikke lavet endnu.
+  Arrangøren er logget ind (ID-19).
   Listen er en del af sidepanelet og ses på alle sider.
 end note
 

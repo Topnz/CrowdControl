@@ -8,7 +8,7 @@ participant ":CrowdControl" as S
 note over A, S
   Forudsætning: eventet er oprettet (ID-13).
   Kommende, igangværende og afsluttede events kan slettes.
-  Login (ID-19) er ikke lavet endnu.
+  Arrangøren er logget ind (ID-19).
 end note
 
 A -> S : vælgSletEvent(eventId)

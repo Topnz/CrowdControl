@@ -1,6 +1,7 @@
 using CrowdControl.Dashboard.Core.Contracts;
 using CrowdControl.Dashboard.Core.Ports;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.Options;
 
 namespace CrowdControl.Dashboard.Adapters;
 
@@ -18,14 +19,17 @@ public class SignalRHeatmapFeed : IHeatmapFeed
     public static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(5);
 
     private readonly ApiAddress _api;
+
+    private readonly ITokenSource _tokenSource;
     private HubConnection? _hub;
     private CancellationTokenSource? _running;
 
     public event Func<HeatmapSnapshotDto, Task>? SnapshotReceived;
 
-    public SignalRHeatmapFeed(ApiAddress api)
+    public SignalRHeatmapFeed(ApiAddress api, ITokenSource tokenSource)
     {
         _api = api;
+        _tokenSource = tokenSource;
     }
 
     public bool IsConnected => _hub?.State == HubConnectionState.Connected;
@@ -39,7 +43,10 @@ public class SignalRHeatmapFeed : IHeatmapFeed
         }
 
         HubConnection hub = new HubConnectionBuilder()
-            .WithUrl(_api.Resolve("/hubs/heatmap"))
+            .WithUrl(_api.Resolve("/hubs/heatmap"), options =>
+            {
+                options.AccessTokenProvider = () => _tokenSource.GetTokenAsync();
+            })
             .WithAutomaticReconnect()
             .Build();
 

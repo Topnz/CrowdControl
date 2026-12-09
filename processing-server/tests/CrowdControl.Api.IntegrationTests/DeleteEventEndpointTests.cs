@@ -15,7 +15,7 @@ public class DeleteEventEndpointTests : IDisposable
 
     public DeleteEventEndpointTests()
     {
-        _client = _factory.CreateClient();
+        _client = _factory.CreateSignedInClient();
     }
 
     public void Dispose()

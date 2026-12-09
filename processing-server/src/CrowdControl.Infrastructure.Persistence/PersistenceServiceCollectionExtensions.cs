@@ -1,5 +1,6 @@
 using CrowdControl.Application.ManageEvent;
 using CrowdControl.Application.RecordHistory;
+using CrowdControl.Application.SignIn;
 using CrowdControl.Infrastructure.Persistence.Database;
 using CrowdControl.Infrastructure.Persistence.InMemory;
 using Microsoft.EntityFrameworkCore;
@@ -47,6 +48,7 @@ public static class PersistenceServiceCollectionExtensions
     {
         services.AddScoped<IEventRepository, EfEventRepository>();
         services.AddScoped<IHistoryRepository, EfHistoryRepository>();
+        services.AddScoped<IOrganizerRepository, EfOrganizerRepository>();
     }
 
     // Kept in memory for the lifetime of the Api, so data is lost on restart. The event repository
@@ -57,5 +59,6 @@ public static class PersistenceServiceCollectionExtensions
         services.AddSingleton<IHistoryRepository>(sp => sp.GetRequiredService<InMemoryHistoryRepository>());
         services.AddSingleton<IEventRepository>(sp =>
             new InMemoryEventRepository(sp.GetRequiredService<InMemoryHistoryRepository>()));
+        services.AddSingleton<IOrganizerRepository, InMemoryOrganizerRepository>();
     }
 }

@@ -1,0 +1,54 @@
+# POST /auth/login (ID-19). "password" is a placeholder: never commit the real one.
+
+@baseUrl = http://localhost:5262
+
+### 1. Valid username and password -> 200
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "username": "organizer",
+    "password": "password"
+}
+
+> {% client.global.set("token", response.body.token); %}
+
+### 2. Wrong password -> 401
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "username": "organizer",
+    "password": "wrong_password"
+}
+
+### 3. Empty password -> 400
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "username": "organizer",
+    "password": ""
+}
+
+### 4. Events without a header -> 401
+GET {{baseUrl}}/events
+Accept: application/json
+
+### 5. Events with a token -> 200
+GET {{baseUrl}}/events
+Accept: application/json
+Authorization: Bearer {{token}}
+
+### 6. Events active without a header -> 200
+GET {{baseUrl}}/events/active
+Accept: application/json
+
+### 7. Hub without a token -> 401
+POST {{baseUrl}}/hubs/heatmap/negotiate?negotiateVersion=1
+Accept: application/json
+
+### 8. Hub with token -> 200
+POST {{baseUrl}}/hubs/heatmap/negotiate?negotiateVersion=1&access_token={{token}}
+Accept: application/json
+

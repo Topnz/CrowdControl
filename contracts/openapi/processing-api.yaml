@@ -2,10 +2,39 @@ openapi: 3.1.0
 info:
   title: CrowdControl Processing API
   version: 0.1.0
-  description: Ingestion-server og Dashboard -> processing-server (C#).
+  description: Ingestion-server and dashboard -> processing-server (C#). All endpoints except POST /auth/login and GET /events/active require a JWT (Authorization Bearer) and respond with 401 without a valid one.
 servers:
   - url: http://localhost:5262
+security: 
+  - bearerAuth: []
 paths:
+  /auth/login:
+    post:
+      summary: Sign in with username and password; returns a JWT
+      operationId: signIn
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/rest/LoginRequest.v1.json'
+      responses:
+        '200':
+          description: Successfully logged in
+          content:
+            application/json:
+              schema:
+                $ref: '../schemas/rest/LoginResponse.v1.json'
+        '400':
+          description: "The body is missing, not valid JSON, or username or password is missing or empty"
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                description: ProblemDetails
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /events:
     get:
       summary: List every event with its zones (called by the dashboard)
@@ -56,11 +85,13 @@ paths:
                 description: ProblemDetails
   /events/active:
     get:
-      summary: Hent aktive events (kaldes af ingestion-server ved opstart)
+      security: []
+      summary: Get the active events (called by ingestion-server at startup)
+      description: Open without a token, because ingestion-server calls it at startup without a user (ID-19).
       operationId: getActiveEvents
       responses:
         '200':
-          description: Liste over aktive events
+          description: The active events (upcoming and running)
           content:
             application/json:
               schema:
@@ -222,7 +253,7 @@ paths:
           description: No snapshot yet (the first one is taken 3 seconds after startup)
   /history:
     get:
-      summary: Hent heatmap-historik (kaldes af dashboardet)
+      summary: Get the heatmap history (called by the dashboard)
       operationId: getHistory
       responses:
         '200':
@@ -257,13 +288,25 @@ components:
           schema:
             type: object
             description: ProblemDetails
+    Unauthorized:
+      description: Missing, expired or invalid token, or wrong username or password (the answer does not say which)
+      content: 
+        application/problem+json:
+          schema:
+            type: object
+            description: ProblemDetails
   schemas:
     ActiveEvent:
-      description: Kommende og aktive events inkl. zoner (samme form som EventCreated/EventUpdated).
+      description: Upcoming and running events with their zones (the same shape as EventCreated/EventUpdated).
       $ref: '../schemas/shared/common.v1.json#/$defs/Event'
     HeatmapSnapshot:
       $ref: '../schemas/signalr/HeatmapSnapshot.v1.json'
     HeatmapHistory:
       type: object
-      description: TODO – felter aftales i holdet
+      description: TODO – the fields are to be agreed in the team
       properties: {}
+  securitySchemes: 
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

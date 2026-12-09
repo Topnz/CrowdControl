@@ -1,13 +1,19 @@
 using CrowdControl.Api;
+using CrowdControl.Api.Auth;
 using CrowdControl.Api.Hubs;
 using CrowdControl.Application;
 using CrowdControl.Application.ManageEvent;
 using CrowdControl.Application.MonitorEvent;
 using CrowdControl.Application.RecordHistory;
+using CrowdControl.Application.SignIn;
 using CrowdControl.Infrastructure.Messaging;
 using CrowdControl.Infrastructure.Persistence;
 using CrowdControl.Infrastructure.Persistence.Seeding;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -47,6 +53,53 @@ builder.Services.AddScoped<DeleteExpiredHistoryService>();
 builder.Services.AddHostedService<ExpiredHistoryCleaner>();
 builder.Services.AddSingleton<IReceivePositionUseCase, ReceivePositionService>();
 builder.Services.AddScoped<EventService>();
+// Sign-in (ID-19): Jwt:Issuer, Jwt:Audience and Jwt:LifetimeMinutes come from appsettings.json,
+// Jwt:SigningKey only from user secrets or the environment. The token issuer and the password
+// hasher hold no per-request state, so one instance of each serves every request; SignInService
+// is scoped because it uses the scoped organizer repository.
+builder.Services.AddOptions<JwtOptions>().Bind(builder.Configuration.GetSection(JwtOptions.Section));
+builder.Services.AddSingleton<ITokenIssuer, JwtTokenIssuer>();
+builder.Services.AddScoped<SignInService>();
+builder.Services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
+builder.Services.AddScoped<OrganizerAccountSeeder>();
+// Token validation (ID-19): same issuer, audience and key as JwtTokenIssuer; the key is checked at startup
+JwtOptions jwtOptions = builder.Configuration.GetSection(JwtOptions.Section).Get<JwtOptions>()
+                        ?? throw new InvalidOperationException("The Jwt section is missing");
+SecurityKey signingKey = jwtOptions.CreateSigningKey();
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
+{
+    options.TokenValidationParameters = new TokenValidationParameters()
+    {
+        ValidIssuer = jwtOptions.Issuer,
+        ValidAudience = jwtOptions.Audience,
+        IssuerSigningKey = signingKey,
+        ValidateIssuer = true,
+        ValidateAudience = true,
+        ValidateLifetime = true,
+        ValidateIssuerSigningKey = true,
+        ClockSkew = TimeSpan.Zero,
+        NameClaimType = JwtRegisteredClaimNames.Sub
+    };
+    // WebSockets cannot send headers, so the hub gets the token as ?access_token=
+    options.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = context =>
+        {
+            string accessToken = context.Request.Query["access_token"].ToString();
+            if (!String.IsNullOrEmpty(accessToken) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+            {
+                context.Token = accessToken;
+            }
+
+            return Task.CompletedTask;
+        }
+    };
+    options.MapInboundClaims = false;
+});
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
+});
 // Offline runs without RabbitMQ, and so do the integration tests (environment "Testing",
 // WebApplicationFactory), which also skip main-db below. They get fake messaging, which only
 // logs the event changes that would be sent to ingestion-server (ID-23).
@@ -77,7 +130,14 @@ if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Offline"))
     }
 }
 
+// Organizer accounts from configuration (Organizer:Accounts in user secrets). Outside the block
+// above, so it also runs in InMemory mode and in the integration tests; after it, so the
+// organizers table exists.
+await OrganizerAccountStartup.CreateMissingAccountsAsync(app, CancellationToken.None);
+
 app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapControllers();
 app.MapHub<HeatmapHub>("/hubs/heatmap");

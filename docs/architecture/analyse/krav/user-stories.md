@@ -84,6 +84,7 @@ ID-11 Log ind & administrér konto
 •	ID-19. Som Arrangør, ønsker jeg at kunne logge ind på en konto, så kun autoriserede personer har adgang til det visuelle overblik.
 o	Beskrivelse: Dashboardet kræver login med brugernavn og kodeord. Systemet leveres med én præoprettet arrangørkonto. Uden login er der ingen adgang til dashboard eller API.
 o	Acceptkriterier: Dashboardet kræver login. Systemet leveres med én præoprettet arrangørkonto. Uden login er der ingen adgang til dashboardet eller API'et.
+o	Note: To kald kræver ikke login: POST /auth/login (man kan ikke være logget ind, før man logger ind) og GET /events/active, som ingestion-serveren henter de aktive events med ved opstart.
 •	ID-30. Som Arrangør, ønsker jeg at kunne ændre kodeordet til min konto, så jeg kan beskytte min konto med mit eget personlige kodeord.
 o	Beskrivelse: Når arrangøren er logget ind, kan vedkommende skifte kodeord ved at angive det nuværende og et nyt kodeord.
 o	Acceptkriterier: Arrangøren skal være logget ind. Arrangøren kan skifte kodeord. Skiftet kræver det nuværende og et nyt kodeord.
@@ -123,4 +124,5 @@ UC6 – Se historik (ID-10)
 UC7 – Log ind & administrér konto (ID-11)
 •	Aktør: Arrangør
 •	Summary: Systemet leveres med én præoprettet arrangørkonto. Arrangøren logger ind for at få adgang til dashboardet og skal skifte det udleverede kodeord ved første login. Bagefter kan arrangøren selv ændre kodeordet og logge ud, så uvedkommende ikke får adgang fra den samme computer.
+•	Note: Der er én arrangørkonto. Organizer:Accounts i koden kan rumme flere konti, men det er besluttet, at systemet kun har én.
 •	Stories: ID-19, ID-30, ID-31, ID-32

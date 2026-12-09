@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Json.Schema;
 
 namespace CrowdControl.Api.IntegrationTests;
@@ -15,7 +16,7 @@ internal static class ContractSchemas
 
     private static readonly Lazy<JsonSchema> CommonSchema = new Lazy<JsonSchema>(() =>
     {
-        JsonSchema common = JsonSchema.FromText(File.ReadAllText(Path.Combine(Folder, "common.v1.json")));
+        JsonSchema common = JsonSchema.FromText(System.IO.File.ReadAllText(Path.Combine(Folder, "common.v1.json")));
         SchemaRegistry.Global.Register(common);
         return common;
     });
@@ -24,6 +25,18 @@ internal static class ContractSchemas
     public static void EnsureCommonRegistered()
     {
         _ = CommonSchema.Value;
+    }
+
+    // Loaded once per file: a schema with an $id is registered globally when it is read, and
+    // reading it a second time (from another test class) throws
+    private static readonly ConcurrentDictionary<string, Lazy<JsonSchema>> FileSchemas = new();
+
+    /// <summary>A schema file in contracts/, e.g. "LoginResponse.v1.json", read once and shared.</summary>
+    public static JsonSchema File(string fileName)
+    {
+        EnsureCommonRegistered();
+        return FileSchemas.GetOrAdd(fileName, name => new Lazy<JsonSchema>(() =>
+            JsonSchema.FromText(System.IO.File.ReadAllText(Path.Combine(Folder, name))))).Value;
     }
 
     /// <summary>A schema for one definition in common.v1.json, e.g. "Event" or "Zone".</summary>

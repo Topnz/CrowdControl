@@ -1,5 +1,9 @@
+using System.Net.Http.Headers;
+using CrowdControl.Application.SignIn;
+using CrowdControl.Domain;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace CrowdControl.Api.IntegrationTests;
 
@@ -15,5 +19,17 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("Persistence:Mode", "InMemory");
+        // Test-only key; Program.cs refuses to start without one (ID-19)
+        builder.UseSetting("Jwt:SigningKey", "test-signing-key-for-integration-tests-only-0123456789");
+    }
+
+    /// <summary>A client with a valid bearer token, since every endpoint but two requires one (ID-19).</summary>
+    public HttpClient CreateSignedInClient()
+    {
+        HttpClient client = CreateClient();
+        Organizer organizer = new() { Username = "test-organizer", PasswordHash = "unused" };
+        string token = Services.GetRequiredService<ITokenIssuer>().Issue(organizer).Token;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return client;
     }
 }

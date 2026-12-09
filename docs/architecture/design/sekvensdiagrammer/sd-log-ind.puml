@@ -1,0 +1,101 @@
+@startuml sd-log-ind
+!include ../../styles/astah-style.iuml
+title SD: Log ind (ID-19)
+
+actor "Arrangør" as A
+box "Dashboard (Blazor WebAssembly)" #FFFFFF
+    participant "MainLayout.razor" as Layout
+    participant "SignIn.razor" as Page
+    participant "AuthService" as Auth
+    participant "HttpAuthApi\n(IAuthApi)" as AuthApi
+    participant "SessionStore\n(ITokenSource)" as Store
+    participant "AuthorizationMessageHandler" as Handler
+end box
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "AuthController" as Ctrl
+    participant "SignInService" as Svc
+    participant "EfOrganizerRepository\n(IOrganizerRepository)" as Repo
+    participant "AspNetPasswordHasher\n(IPasswordHasher)" as Hasher
+    participant "JwtTokenIssuer\n(ITokenIssuer)" as Issuer
+    participant "JwtBearer\n(fallback policy)" as Bearer
+end box
+
+== Arrangøren åbner en side uden at være logget ind ==
+A -> Layout : åbner fx /events/{eventId}
+Layout -> Auth : IsSignedIn()
+Auth -> Store : GetAsync()
+Store --> Auth : null (ingen session, eller den er udløbet)
+Auth --> Layout : false
+Layout -> Layout : NavigateTo("sign-in?returnUrl=%2Fevents%2F...")\n(SignInAddress.For)
+Layout --> A : siden "Sign in"
+
+== Log ind ==
+A -> Page : udfylder "Username" og "Password",\nklikker "Sign in"
+alt et felt er tomt
+    Page --> A : "Enter your username" / "Enter your password"
+else begge felter er udfyldt
+    Page -> Auth : Login(username, password)
+    Auth -> AuthApi : SignInAsync(LoginRequestDto)
+    alt Api'en svarer
+        AuthApi -> Ctrl : POST /auth/login\n(AllowAnonymous)
+        Ctrl -> Svc : SignInAsync(username, password)
+        Svc -> Repo : GetByUsernameAsync(username)
+        note right of Repo
+          Brugernavnet sammenlignes
+          uden forskel på store og små bogstaver.
+        end note
+        alt kontoen findes og kodeordet passer
+            Repo --> Svc : organizer
+            Svc -> Hasher : Verify(organizer.PasswordHash, password)
+            Hasher --> Svc : true
+            Svc -> Issuer : Issue(organizer)
+            Issuer --> Svc : IssuedToken(token, expiresAt)\nJWT: sub, must_change_password, exp
+            Svc --> Ctrl : SignedIn(token, expiresAt, mustChangePassword)
+            Ctrl --> AuthApi : 200 LoginResponse
+            AuthApi --> Auth : LoginResponseDto
+            Auth -> Store : SaveAsync(SignInSession)
+            Store -> Store : sessionStorage["cc-session"]
+            Auth --> Page : true
+            Page -> Page : NavigateTo(ReturnUrls.AfterSignIn(returnUrl))
+            Page --> A : den side, arrangøren ville åbne
+        else forkert kodeord eller ukendt brugernavn
+            Repo --> Svc : organizer eller null
+            Svc -> Hasher : Verify(hash, password)
+            note right of Hasher
+              Ved et ukendt brugernavn tjekkes kodeordet
+              mod en tilfældig hash, så svartiden ikke
+              afslører, hvilke brugernavne der findes.
+            end note
+            Hasher --> Svc : false
+            Svc --> Ctrl : null
+            Ctrl --> AuthApi : 401 ProblemDetails\n("Wrong username or password")
+            AuthApi --> Auth : null
+            Auth --> Page : false
+            Page --> A : "Wrong username or password"
+        end
+    else Api'en kan ikke nås
+        AuthApi -->x Page : HttpRequestException
+        Page --> A : "Could not sign in. Is the Api running?"
+    end
+    Page -> Page : kodeordsfeltet tømmes
+end
+
+== Senere kald sender tokenet ==
+Handler -> Store : GetTokenAsync()
+Store --> Handler : token
+Handler -> Bearer : fx GET /events\nAuthorization: Bearer <token>
+alt tokenet er gyldigt
+    Bearer --> Handler : svaret fra controlleren
+else tokenet er udløbet eller ugyldigt
+    Bearer --> Handler : 401
+    Handler -> Store : ClearAsync()\n(via SessionExpirationNotifier)
+    Handler --> A : siden "Sign in" med returnUrl
+end
+
+note over Layout, Handler
+  Med ?feed=fake bruges FakeAuthApi i stedet for HttpAuthApi:
+  brugernavnet "organizer" med et vilkårligt kodeord logger ind.
+  SignalR-hubben får tokenet som access_token (SignalRHeatmapFeed).
+end note
+
+@enduml

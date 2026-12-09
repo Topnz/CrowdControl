@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://crowdcontrol.dk/schemas/rest/LoginResponse.v1.json",
+  "title": "LoginResponse",
+  "description": "A response from the API when logging in",
+  "type": "object",
+  "properties": {
+    "token": {
+      "type": "string",
+      "description": "JWT; send it as Authorization: Bearer <token>, and to the SignalR hub as access_token",
+      "minLength": 1
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC; the same moment as the token's exp claim"
+    },
+    "mustChangePassword": {
+      "type": "boolean",
+      "description": "True until the first password change"
+    }
+  },
+  "required": [
+    "token",
+    "expiresAt",
+    "mustChangePassword"
+  ],
+  "additionalProperties": false
+}

@@ -13,7 +13,27 @@ builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
 ApiAddress api = ApiAddress.From(builder.Configuration["ApiBaseUrl"], new Uri(builder.HostEnvironment.BaseAddress));
-builder.Services.AddScoped(serviceProvider => new HttpClient { BaseAddress = api.BaseUrl });
+
+// Signing in (ID-19): the session lives in sessionStorage (SessionStore), and every request to
+// the Api carries its token (AuthorizationMessageHandler). The handler depends on the store, not
+// on AuthService, which itself needs the HttpClient through IAuthApi.
+builder.Services.AddScoped<SessionStore>();
+builder.Services.AddScoped<ITokenSource>(serviceProvider => serviceProvider.GetRequiredService<SessionStore>());
+builder.Services.AddScoped<ISessionExpirationNotifier, SessionExpirationNotifier>();
+builder.Services.AddScoped<AuthService>();
+
+builder.Services.AddScoped(serviceProvider =>
+{
+    AuthorizationMessageHandler handler = new(
+        serviceProvider.GetRequiredService<ITokenSource>(),
+        serviceProvider.GetRequiredService<ISessionExpirationNotifier>())
+    {
+        // A DelegatingHandler must be given the handler that really sends; in WebAssembly
+        // HttpClientHandler sends through the browser's fetch
+        InnerHandler = new HttpClientHandler()
+    };
+    return new HttpClient(handler) { BaseAddress = api.BaseUrl };
+});
 
 // Where the data comes from (DataMode): ?feed=real|sim|fake in the address, remembered in the
 // browser, so it survives navigating (the "offline" launch profile opens ?feed=fake, "lokal"
@@ -23,6 +43,7 @@ builder.Services.AddScoped(serviceProvider => new HttpClient { BaseAddress = api
 builder.Services.AddDataMode();
 builder.Services.AddHeatmapFeed(api);
 builder.Services.AddEventsApi(api);
+builder.Services.AddAuthApi(api);
 builder.Services.AddHistoryApi();
 builder.Services.AddSingleton<DataModeAddress>();
 

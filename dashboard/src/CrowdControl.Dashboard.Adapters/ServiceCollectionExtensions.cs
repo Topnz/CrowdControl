@@ -30,7 +30,7 @@ public static class ServiceCollectionExtensions
         {
             DataMode.SimulatedPositions => new SimulatedHeatmapFeed(serviceProvider.GetRequiredService<IEventsApi>()),
             DataMode.AllFake => new FakeHeatmapFeed(serviceProvider.GetRequiredService<IEventsApi>()),
-            _ => new SignalRHeatmapFeed(api)
+            _ => new SignalRHeatmapFeed(api, serviceProvider.GetRequiredService<ITokenSource>())
         });
         return services;
     }
@@ -46,6 +46,14 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEventsApi>(serviceProvider => DataModes.UsesApi(Mode(serviceProvider))
             ? new HttpEventsApi(api, serviceProvider.GetRequiredService<HttpClient>())
             : new FakeEventsApi());
+        return services;
+    }
+
+    public static IServiceCollection AddAuthApi(this IServiceCollection services, ApiAddress api)
+    {
+        services.AddScoped<IAuthApi>(serviceProvider => DataModes.UsesApi(Mode(serviceProvider))
+            ? new HttpAuthApi(api, serviceProvider.GetRequiredService<HttpClient>())
+            : new FakeAuthApi());
         return services;
     }
 

@@ -1,11 +1,13 @@
 @page "/sign-in"
 @layout CrowdControl.Dashboard.Layout.AuthLayout
+@using CrowdControl.Dashboard.Core.State
+@using CrowdControl.Dashboard.Services
+@inject AuthService Auth
 @inject NavigationManager Navigation
 
-@* Sign In after the Balsamiq screen "Sign In" (CLAUDE.md §1.5). Only the look: there is no login
-   yet (ID-19; JWT bearer is the plan, §9.1), so nothing is checked against an account. Both fields
-   must be filled in, then the page opens Home and says so on the card. The error state
-   "Wrong username or password" is shown once the Api can answer it. *@
+@* Sign In after the Balsamiq screen "Sign In" (CLAUDE.md §1.5), ID-19. Both fields must be filled
+   in; the Api checks them (POST /auth/login, or FakeAuthApi with ?feed=fake: username "organizer",
+   any password). Afterwards the page that sent the organizer here opens (?returnUrl=…), or Home. *@
 
 <PageTitle>Sign in · CrowdControl</PageTitle>
 
@@ -16,9 +18,10 @@
     </div>
     <h1 class="cc-auth__title">Sign in</h1>
 
-    <div class="cc-alert cc-alert--info cc-auth__notice" role="note">
-        Sign-in is not built yet (ID-19): any username and password opens the dashboard.
-    </div>
+    @if (loginError is not null)
+    {
+        <div class="cc-alert cc-alert--danger" role="alert">@loginError</div>
+    }
 
     <form @onsubmit="Submit" novalidate>
         <div class="cc-field">
@@ -39,25 +42,50 @@
                 <span class="cc-field-error">@passwordError</span>
             }
         </div>
-        <button type="submit" class="cc-btn cc-btn--primary cc-btn--block">Sign in</button>
+        <button type="submit" class="cc-btn cc-btn--primary cc-btn--block" disabled="@signingIn">Sign in</button>
     </form>
 </div>
 
 @code {
+    [SupplyParameterFromQuery]
+    public string? ReturnUrl { get; set; }
+
     private string username = "";
     private string password = "";
+    private string? loginError;
     private string? usernameError;
     private string? passwordError;
+    private bool signingIn;
 
-    private void Submit()
+    private async Task Submit()
     {
+        loginError = null;
         usernameError = string.IsNullOrWhiteSpace(username) ? "Enter your username" : null;
         passwordError = password.Length == 0 ? "Enter your password" : null;
-        if (usernameError is null && passwordError is null)
+        if (usernameError is not null || passwordError is not null || signingIn)
         {
-            // Nothing to check yet: the password is not kept or sent anywhere
+            return;
+        }
+
+        signingIn = true;
+        try
+        {
+            if (await Auth.Login(username, password))
+            {
+                Navigation.NavigateTo(ReturnUrls.AfterSignIn(ReturnUrl));
+                return;
+            }
+            loginError = "Wrong username or password";
+        }
+        catch (HttpRequestException)
+        {
+            loginError = "Could not sign in. Is the Api running?";
+        }
+        finally
+        {
+            // The password is never kept on the page longer than needed
             password = "";
-            Navigation.NavigateTo("");
+            signingIn = false;
         }
     }
 }

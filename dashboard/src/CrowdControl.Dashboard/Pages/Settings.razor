@@ -4,6 +4,7 @@
 @using CrowdControl.Dashboard.Services
 @implements IDisposable
 @inject EventListService EventList
+@inject AuthService Auth
 @inject IJSRuntime JS
 
 @* Settings after the Balsamiq screen "Settings" (CLAUDE.md §1.5). Most values are fixed rules of
@@ -122,7 +123,7 @@
                             <label class="cc-label" for="username">Username</label>
                             <div class="cc-hint">The system comes with one pre-created organizer account</div>
                         </div>
-                        <input id="username" class="cc-input" readonly value="organizer" autocomplete="username" />
+                        <input id="username" class="cc-input" readonly value="@username" autocomplete="username" />
                     </div>
                     <div class="cc-setting">
                         <label class="cc-label" for="current-password">Current password</label>
@@ -185,6 +186,8 @@
     private string? newPasswordError;
     private string? repeatPasswordError;
     private string? passwordNotice;
+    // The signed-in organizer (ID-19); the layout only shows this page to someone signed in
+    private string username = "";
 
     // The values js/theme.js knows; null until it has been asked, so the switch shows off until then
     private const string LightTheme = "light";
@@ -194,6 +197,7 @@
     protected override async Task OnInitializedAsync()
     {
         EventList.Changed += OnListsChanged;
+        username = await Auth.GetUsernameAsync() ?? "";
         await EventList.StartAsync();
     }
 

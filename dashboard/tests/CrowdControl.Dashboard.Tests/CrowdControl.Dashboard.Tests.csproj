@@ -30,6 +30,8 @@
     <!-- Events and zones (ID-25, see EventsContractTests); common.v1.json holds Polygon, Zone and Event -->
     <None Include="..\..\..\contracts\schemas\rest\CreateZoneRequest.v1.json" Link="contracts\CreateZoneRequest.v1.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\contracts\schemas\rest\EditEventRequest.v1.json" Link="contracts\EditEventRequest.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\contracts\schemas\rest\LoginRequest.v1.json" Link="contracts\LoginRequest.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\contracts\schemas\rest\LoginResponse.v1.json" Link="contracts\LoginResponse.v1.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\contracts\schemas\shared\common.v1.json" Link="contracts\common.v1.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

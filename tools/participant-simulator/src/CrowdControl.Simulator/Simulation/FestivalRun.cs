@@ -29,6 +29,8 @@ public class FestivalRun(SimulatorOptions options, TextWriter output)
         try
         {
             await WaitUntilUpAsync("the Api", options.Api, client.ApiIsUpAsync, "Api – lokal or LAN", stop);
+            await client.SignInAsync(options.Username, options.Password, stop);
+            output.WriteLine($"Signed in to the Api as {options.Username}.");
             // Before the festival is created, so the 30 s for ingestion to know it measures ID-23
             await WaitUntilUpAsync("ingestion", options.Ingestion, client.IngestionIsUpAsync, "Ingestion – lokal or LAN", stop);
             if (options.EventId is { } eventId)

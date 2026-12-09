@@ -9,7 +9,7 @@ note over A, S
   Forudsætning: eventet har mindst én zone (ID-25).
   Zoner redigeres på Edit event; "Edit" ved en zone på
   Active Event åbner Edit event.
-  Login (ID-19) er ikke lavet endnu.
+  Arrangøren er logget ind (ID-19).
 end note
 
 A -> S : redigérEvent(eventId)
