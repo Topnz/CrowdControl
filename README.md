@@ -64,9 +64,11 @@ dotnet run --project tools/participant-simulator/src/CrowdControl.Simulator
 
 In VS Code, the compound **Alt – simuleret festival** starts docker, ingestion, the Api and the dashboard in `lokal` and the simulator with its defaults (`Simulator – festival` alone starts only the simulator). In Rider, run the command above in a terminal, or add options after `--`, e.g. `-- --participants 500 --duration 30m`.
 
+The Api needs a signed-in organizer (ID-19), so the simulator signs in first: with `organizer` (or `--username <name>`) and the password from the environment variable `CROWDCONTROL_PASSWORD`, or typed when it asks (not shown). The password is never a command-line option, so it does not end up in the shell's history.
+
 What it does:
 
-1. Waits up to 3 minutes for the Api and ingestion to answer, so it can be started together with them.
+1. Waits up to 3 minutes for the Api and ingestion to answer, so it can be started together with them, then signs in.
 2. Creates a festival, "Simuleret festival <date> <time>": the made-up Smukfest in Skanderborg Dyrehave also used by the dashboard's fake data, with its five stages as zones (no capacity yet, ID-27). It started a minute ago and lasts `--duration`.
 3. Waits until ingestion knows the event (`event.created` over RabbitMQ, ID-23), and reads the send interval and end time from ingestion like the mobile app does.
 4. Lets the participants walk between the stages and send at the event's interval, each with its own `sessionId`. A status line every 10 s shows, per kind, how many answers were the expected ones.
@@ -126,6 +128,21 @@ Both PCs must be on the same network. School and public networks often block tra
 2. **Delete old, local configurations**, so only the shared ones are left. For example `IngestionServerApplication`, `ingestion-server [-pl,bootstrap...]`, `CrowdControl.Api: http/https/local` or `CrowdControl.Dashboard: http/https`. Do it under *Edit Configurations…*: the shared ones have *Store as project file* ticked, so delete those that do not.
 3. **VS Code:** install the recommended extensions (C# and Docker) when VS Code suggests them. Java extensions are not needed, because ingestion runs through Maven.
 4. **Windows firewall:** the first time you run `Api – LAN` or `Dashboard – LAN`, Windows asks whether the program may use the network. Allow it for private networks, otherwise others cannot open the dashboard.
+
+### Sign-in (ID-19)
+
+The dashboard and the Api need a signed-in organizer; only ingestion's `GET /events/active` and `POST /auth/login` are open. There is no sign-up: the account is created when the Api starts, from configuration that must **never** go into `appsettings.json` or git. Each developer sets it once in user secrets (in their own terminal, from the repository root):
+
+```bash
+dotnet user-secrets set "Organizer:Accounts:0:Username" "organizer" --project processing-server/src/CrowdControl.Api
+dotnet user-secrets set "Organizer:Accounts:0:InitialPassword" "<a password of your own>" --project processing-server/src/CrowdControl.Api
+dotnet user-secrets set "Jwt:SigningKey" "<at least 32 random characters>" --project processing-server/src/CrowdControl.Api
+```
+
+- The account is created with a hashed password the first time the Api starts against a database without it; an existing account is never changed, so changing `InitialPassword` later has no effect on it.
+- Without `Jwt:SigningKey` (or with one under 32 bytes) the Api does not start. Tokens last `Jwt:LifetimeMinutes` (120, in `appsettings.json`).
+- The dashboard keeps the token in the tab's `sessionStorage`, so closing the tab signs out. With `?feed=fake` it does not ask the Api: the username `organizer` with any password signs in.
+- Manual requests: `processing-server/src/CrowdControl.Api/Auth.http` signs in and keeps the token for `Events.http`.
 
 ### Hosted main-db (Neon)
 

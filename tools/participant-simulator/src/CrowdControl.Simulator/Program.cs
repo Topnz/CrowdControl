@@ -24,10 +24,25 @@ if (parsed.Error is not null)
 }
 
 SimulatorOptions options = parsed.Options!;
+
+// The Api needs a signed-in organizer (ID-19): the password comes from the environment, or is
+// typed without being shown
+string? password = Environment.GetEnvironmentVariable(SimulatorOptions.PasswordVariable);
+if (string.IsNullOrEmpty(password))
+{
+    if (Console.IsInputRedirected)
+    {
+        Console.Error.WriteLine($"Set the organizer's password in the environment variable {SimulatorOptions.PasswordVariable}.");
+        return 2;
+    }
+    password = ReadHidden($"Password for {options.Username}: ");
+}
+options = options with { Password = password };
 Console.WriteLine("CrowdControl participant simulator");
 Console.WriteLine($"  Api:            {options.Api}");
 Console.WriteLine($"  Ingestion:      {options.Ingestion}");
 Console.WriteLine($"  Participants:   {options.Participants}");
+Console.WriteLine($"  Signed in as:   {options.Username}");
 if (options.EventId is { } eventId)
 {
     Console.WriteLine($"  Event:          {eventId} (existing, not deleted)");
@@ -53,3 +68,30 @@ Console.CancelKeyPress += (_, e) =>
 };
 
 return await new FestivalRun(options, Console.Out).RunAsync(stop.Token);
+
+// Reads a line from the console without echoing it
+static string ReadHidden(string prompt)
+{
+    Console.Write(prompt);
+    System.Text.StringBuilder typed = new();
+    while (true)
+    {
+        ConsoleKeyInfo key = Console.ReadKey(intercept: true);
+        if (key.Key == ConsoleKey.Enter)
+        {
+            Console.WriteLine();
+            return typed.ToString();
+        }
+        if (key.Key == ConsoleKey.Backspace)
+        {
+            if (typed.Length > 0)
+            {
+                typed.Length--;
+            }
+        }
+        else if (!char.IsControl(key.KeyChar))
+        {
+            typed.Append(key.KeyChar);
+        }
+    }
+}

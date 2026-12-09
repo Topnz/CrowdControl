@@ -7,8 +7,12 @@
 
 @baseUrl = http://localhost:5262
 
+# The Api needs a signed-in organizer (ID-19): run request 1 in Auth.http first (with the account's
+# real password, never committed); it keeps the token as {{token}} for the requests below.
+
 ### 1. Valid event -> 201, Location: /events/{id}, zones: []
 POST {{baseUrl}}/events
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -26,6 +30,7 @@ Content-Type: application/json
 
 ### 2. End before start -> 400, key "endTime" (domain)
 POST {{baseUrl}}/events
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -42,6 +47,7 @@ Content-Type: application/json
 
 ### 3. End in the past -> 400, key "endTime" (EventService)
 POST {{baseUrl}}/events
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -58,6 +64,7 @@ Content-Type: application/json
 
 ### 4. Only 2 points -> 400, key "Area" ([MinLength(3)] on the DTO)
 POST {{baseUrl}}/events
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -73,6 +80,7 @@ Content-Type: application/json
 
 ### 5. Empty name -> 400, key "Name" ([Required] on the DTO)
 POST {{baseUrl}}/events
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -89,6 +97,7 @@ Content-Type: application/json
 
 ### 6. Latitude 500 on the second point -> 400, key "Area[1].Latitude" ([Range] on GeoPointDto)
 POST {{baseUrl}}/events
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -105,6 +114,7 @@ Content-Type: application/json
 
 ### 6b. Send interval 0 -> 400, key "SendIntervalSeconds" ([Range] on the DTO)
 POST {{baseUrl}}/events
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -122,6 +132,7 @@ Content-Type: application/json
 ### 7. Danish time (+01:00) -> 201, the times come back one hour earlier with "Z"
 #    (startTime 2026-12-05T09:00:00Z, endTime 2026-12-05T21:00:00Z)
 POST {{baseUrl}}/events
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -142,6 +153,7 @@ Accept: application/json
 
 ### 8b. Every event, also ended ones (the dashboard's Active Events and Past Events, ID-24) -> 200
 GET {{baseUrl}}/events
+Authorization: Bearer {{token}}
 Accept: application/json
 
 # ---------------------------------------------------------------------------------------------
@@ -152,10 +164,12 @@ Accept: application/json
 
 ### 9. One event with its zones -> 200 (or 404 with the placeholder ID above)
 GET {{baseUrl}}/events/{{eventId}}
+Authorization: Bearer {{token}}
 Accept: application/json
 
 ### 10. Zone inside the event from request 1 -> 201, Location: /events/{eventId}/zones/{zoneId}
 POST {{baseUrl}}/events/{{eventId}}/zones
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -170,6 +184,7 @@ Content-Type: application/json
 
 ### 11. Same name in other letters -> 400, key "name" (names are unique ignoring case)
 POST {{baseUrl}}/events/{{eventId}}/zones
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -183,6 +198,7 @@ Content-Type: application/json
 
 ### 12. Zone sticking out of the event (latitude 55.6250 is north of it) -> 400, key "area"
 POST {{baseUrl}}/events/{{eventId}}/zones
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -196,6 +212,7 @@ Content-Type: application/json
 
 ### 13. The whole event area as a zone -> 201 (touching the edge counts as inside)
 POST {{baseUrl}}/events/{{eventId}}/zones
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -210,6 +227,7 @@ Content-Type: application/json
 
 ### 14. Unknown event -> 404 (ProblemDetails, title "Event not found")
 POST {{baseUrl}}/events/3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90/zones
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -225,6 +243,7 @@ Content-Type: application/json
 # The same four corners as "Hele pladsen", with the last two swapped. An event's area is
 # checked the same way (POST/PUT /events).
 POST {{baseUrl}}/events/{{eventId}}/zones
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -244,28 +263,36 @@ Content-Type: application/json
 ### 20. Delete the zone -> 204 without a body. Its history goes with it; the event and its own
 # history are kept. event.updated is published with the remaining zones.
 DELETE {{baseUrl}}/events/{{eventId}}/zones/{{zoneId}}
+Authorization: Bearer {{token}}
 
 ### 21. The event again -> 200, the deleted zone is no longer in "zones"
 GET {{baseUrl}}/events/{{eventId}}
+Authorization: Bearer {{token}}
 Accept: application/json
 
 ### 22. Delete the same zone again (or an unknown zone) -> 404 (ProblemDetails, title "Zone not found")
 DELETE {{baseUrl}}/events/{{eventId}}/zones/{{zoneId}}
+Authorization: Bearer {{token}}
 
 ### 23. A zone in an unknown event -> 404 (ProblemDetails, title "Event not found")
 DELETE {{baseUrl}}/events/3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90/zones/{{zoneId}}
+Authorization: Bearer {{token}}
 
 # ---------------------------------------------------------------------------------------------
 ### 16. Delete the event (ID-35) -> 204 without a body. Its zones and history go with it, and
 # event.deleted is published, so ingestion-server stops accepting positions for it.
 # Run it last: requests 9-15 need the event. Check the Api's log for a docker host, not neon.tech.
 DELETE {{baseUrl}}/events/{{eventId}}
+Authorization: Bearer {{token}}
 
 ### 17. The deleted event -> 404 (ProblemDetails, title "Event not found"); deleting it again also gives 404
 GET {{baseUrl}}/events/{{eventId}}
+Authorization: Bearer {{token}}
 
 ### 18. Delete an unknown event -> 404 (ProblemDetails, title "Event not found")
 DELETE {{baseUrl}}/events/3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90
+Authorization: Bearer {{token}}
 
 ### 19. Delete with an ID that is not a GUID -> 404 (the route has :guid)
 DELETE {{baseUrl}}/events/not-a-guid
+Authorization: Bearer {{token}}

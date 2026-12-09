@@ -20,6 +20,8 @@ public class ContractTests
     private static readonly JsonSchema CreateEventSchema;
     private static readonly JsonSchema CreateZoneSchema;
     private static readonly JsonSchema EventSchema;
+    private static readonly JsonSchema LoginRequestSchema;
+    private static readonly JsonSchema LoginResponseSchema;
 
     static ContractTests()
     {
@@ -31,6 +33,21 @@ public class ContractTests
         CreateEventSchema = JsonSchema.FromText(File.ReadAllText(Path.Combine(ContractsFolder, "CreateEventRequest.v1.json")));
         CreateZoneSchema = JsonSchema.FromText(File.ReadAllText(Path.Combine(ContractsFolder, "CreateZoneRequest.v1.json")));
         EventSchema = JsonSchema.FromText("""{ "$ref": "https://crowdcontrol.dk/schemas/shared/common.v1.json#/$defs/Event" }""");
+        LoginRequestSchema = JsonSchema.FromText(File.ReadAllText(Path.Combine(ContractsFolder, "LoginRequest.v1.json")));
+        LoginResponseSchema = JsonSchema.FromText(File.ReadAllText(Path.Combine(ContractsFolder, "LoginResponse.v1.json")));
+    }
+
+    // ID-19: the simulator signs in before it creates the festival
+    [Fact]
+    public void LoginRequest_MatchesContract()
+    {
+        AssertValid(LoginRequestSchema, new LoginRequestDto("organizer", "secret-password"));
+    }
+
+    [Fact]
+    public void LoginResponse_MatchesContract()
+    {
+        AssertValid(LoginResponseSchema, new LoginResponseDto("abc", DateTimeOffset.UtcNow.AddHours(2), true));
     }
 
     [Fact]

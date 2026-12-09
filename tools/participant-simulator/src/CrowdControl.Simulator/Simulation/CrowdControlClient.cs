@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using CrowdControl.Simulator.Contracts;
 
@@ -37,6 +38,22 @@ public sealed class CrowdControlClient : IDisposable
         {
             return false;
         }
+    }
+
+    /// <summary>
+    /// Signs in with POST /auth/login (ID-19) and sends the token with every later call to the Api;
+    /// the Api answers 401 to everything but GET /events/active and /auth/login without it.
+    /// </summary>
+    public async Task SignInAsync(string username, string password, CancellationToken ct)
+    {
+        using HttpResponseMessage response = await _api.PostAsJsonAsync("auth/login", new LoginRequestDto(username, password), ct);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new SimulatorException($"Wrong username or password for \"{username}\". Set the password in {SimulatorOptions.PasswordVariable}, or type it when asked.");
+        }
+        await EnsureSuccessAsync(response, "POST /auth/login", ct);
+        LoginResponseDto login = (await response.Content.ReadFromJsonAsync<LoginResponseDto>(ct))!;
+        _api.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.Token);
     }
 
     /// <summary>

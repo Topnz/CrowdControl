@@ -33,6 +33,8 @@
     <None Include="..\..\..\contracts\schemas\rabbitMQ\EventUpdated.v1.json" Link="contracts\EventUpdated.v1.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\contracts\schemas\rabbitMQ\EventDeleted.v1.json" Link="contracts\EventDeleted.v1.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\contracts\schemas\shared\common.v1.json" Link="contracts\common.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\contracts\schemas\rest\LoginRequest.v1.json" Link="contracts\LoginRequest.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\contracts\schemas\rest\LoginResponse.v1.json" Link="contracts\LoginResponse.v1.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

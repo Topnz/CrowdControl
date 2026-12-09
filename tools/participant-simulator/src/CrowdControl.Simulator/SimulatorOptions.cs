@@ -22,6 +22,14 @@ public record SimulatorOptions
     public Guid? EventId { get; init; }
     // Keep the created festival when the simulator stops
     public bool Keep { get; init; }
+    // The organizer account the simulator signs in with (ID-19)
+    public string Username { get; init; } = "organizer";
+    // Never an option, so it does not end up in the shell's history: Program.cs reads it from
+    // PasswordVariable or asks for it
+    public string Password { get; init; } = "";
+
+    /// <summary>The environment variable with the organizer's password.</summary>
+    public const string PasswordVariable = "CROWDCONTROL_PASSWORD";
 
     public const int MaxParticipants = 10_000;
 
@@ -43,7 +51,11 @@ public record SimulatorOptions
                                    outside the area, repeated at once, 80 m accuracy, before the start
           --event <id>             send to an existing event instead; it is not deleted
           --keep                   keep the created festival when the simulator stops
+          --username <name>        the organizer account to sign in with (default organizer)
           --help                   show this text
+
+        The Api needs a signed-in organizer (ID-19). The password is read from the environment
+        variable CROWDCONTROL_PASSWORD, or asked for when the simulator starts.
         """;
 
     /// <summary>
@@ -107,6 +119,9 @@ public record SimulatorOptions
                 "--duration" => ParseDuration(value, options),
                 "--send-interval" => ParseSendInterval(value, options),
                 "--bad-share" => ParseBadShare(value, options),
+                "--username" => string.IsNullOrWhiteSpace(value)
+                    ? (options, "--username needs a name.")
+                    : (options with { Username = value.Trim() }, null),
                 "--event" => Guid.TryParse(value, out Guid eventId)
                     ? (options with { EventId = eventId }, null)
                     : (options, $"--event must be an event ID (a UUID), not \"{value}\"."),

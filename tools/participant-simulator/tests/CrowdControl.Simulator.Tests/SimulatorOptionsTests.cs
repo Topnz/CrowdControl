@@ -128,6 +128,22 @@ public class SimulatorOptionsTests
         Assert.Contains("--keep only applies to a festival", result.Error);
     }
 
+    // ID-19: the simulator signs in; the account defaults to the pre-created organizer
+    [Fact]
+    public void Parse_Username_DefaultsToOrganizerAndCanBeGiven()
+    {
+        Assert.Equal("organizer", Parsed().Username);
+        Assert.Equal("test-organizer", Parsed("--username", " test-organizer ").Username);
+    }
+
+    // The password is never an option, so it cannot end up in the shell's history
+    [Fact]
+    public void Parse_Password_IsNotAnOption()
+    {
+        Assert.NotNull(SimulatorOptions.Parse(["--password", "secret"]).Error);
+        Assert.Equal("", Parsed().Password);
+    }
+
     private static SimulatorOptions Parsed(params string[] args)
     {
         ParseResult result = SimulatorOptions.Parse(args);
