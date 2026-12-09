@@ -7,7 +7,7 @@ participant ":CrowdControl" as S
 
 note over A, S
   Forudsætning: eventet er i gang (ID-13), og deltagere deler deres position (ID-16).
-  Login (ID-19) er ikke lavet endnu.
+  Arrangøren er logget ind (ID-19).
 end note
 
 A -> S : åbnEvent(eventId)
