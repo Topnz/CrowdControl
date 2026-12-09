@@ -10,27 +10,61 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 >
 > **Hands off `feat/id-19-sign-in` (decided by the user 2026-12-09):** a teammate is building the dashboard's part of ID-19 there (steps 5–9; step 5 and `AuthService` with `sessionStorage` are pushed, steps 7–9 are not). Claude does not commit, merge, push or rebase on that branch, and does not edit the files it changes (Auth*, both `Program.cs`, `ServiceCollectionExtensions.cs`, `contracts/openapi/processing-api.yaml`, `ApiFactory.cs` and the endpoint tests), unless the user asks. Steps 10–15 of ID-19 still start only when the user asks (`decisions.md` §9.15 on that branch). The tutor-mode rules for that branch are in its own CLAUDE.md: when merging main into it, keep that branch's Login paragraph.
 >
-> **Branches:** code goes on its own branch per story from `main` (§9.1: do not stack them; to try two together, merge them into a local branch that is never pushed). Diagrams for a story go on the same branch as its code, or on their own docs branch if the code is merged. The PR names the story.
+> **Branches:** code goes on its own branch per story from `main` (§9.1: do not stack them; to try two together, merge them into a local branch that is never pushed). Diagrams for a story go on the same branch as its code, or on their own docs branch if the code is merged. The PR names the story. **Exception for the login stories (decided by the user 2026-12-09):** ID-30 and ID-32 are stacked on `feat/id-19-sign-in`, ID-31 on ID-30. Merge `origin/feat/id-19-sign-in` into them to catch up, never the other way; their PRs stay drafts with the parent as base until ID-19 is on main, then they are retargeted to `main` (never merged into their parent, the PR #22/#23 mistake).
 >
 > **Diagram rules (decided by the user 2026-12-03, still apply):** diagrams show only finished stories and the current sprint, nothing dashed for backlog stories. For each diagram, read the code it describes, list every difference, show the list to the user, then fix step by step; the code is the truth (if the code looks wrong, say so and leave the diagram). Danish text with code names in code spelling, quoted UI text in English (§10). Render every changed PlantUML file (`java -DPLANTUML_LIMIT_SIZE=16384 -jar <plantuml.jar> -tpng -o <scratchpad> <file>.puml`; without the flag the class diagram is cut off at 4096 px; the jar comes with the PlantUML plugin of Rider or IntelliJ) and drawio file (draw.io's `-x -f png` export) into the scratchpad and look at the PNG; commit PNGs only where the folder already has them. **Astah files (`.asta`) are edited with the Astah API** of an installed Astah Professional (a small Java program run with Astah's JRE: `ProjectAccessor.open`, `TransactionManager`, `BasicModelEditor`, `save`; delete the `.asta.bak` it leaves) and rendered with `astah-command -image all`. **C4 level 4 (code) is drawn in Astah as UML class diagrams** (decided 2026-12-04). **Both class diagrams are kept and must match** (decided 2026-12-04): `klassediagram-system.puml` and `class-diagram.asta`. **The EER and GR diagrams follow the team's notation standards** (natural keys `{PK}`/`{PPK}` in the EER, keys and `{FK}` as constraints in the GR) and mirror main-db, not the code: change only what the database has changed, never the notation, and ask the user before anything that touches keys, weak entities or multiplicities. Login (ID-19/30/31/32) adds to `organizers`, so check both before changing them.
 >
-> **Sprint 5 plan (agreed with the user 2026-12-09): ID-34, then ID-27, then the login stories without touching ID-19's work.**
+> **Sprint 5 plan, step by step per story (approved by the user 2026-12-09; Jira subtask IDs in brackets). Order: ID-34 → ID-27 → ID-30 + ID-32 → ID-31.** Tick steps off here as they are done.
 >
-> 1. **ID-34, finish and merge first** (`feat/id-34-edit-zone`, `decisions.md` §9.16). Steps 1–4 are done and pushed (contract ID-238, processing-server ID-212, dashboard ID-197, tests ID-211; green on 2026-12-08). Left:
->    - Step 5, diagrams (ID-210 SSD `ssd-rediger-zone.puml`, ID-209 SD `sd-rediger-zone.puml`, then both class diagrams, `c3-dashboard`, C4 processing, `protocol-event-changes.puml`, which still draws editing a zone as planned): read each, list the differences for the user first.
->    - Step 6 (ID-222): UC4 in `user-stories.md` covers editing a zone.
->    - Try Edit/Redraw in a browser and run `docs/architecture/test/system-test-id34.md`. Check that Active Event follows a renamed zone (`ZonesDiffer`); history keeps a renamed zone's entries (by `zone_id`).
->    - Build and test both C# solutions, open the PR (names ID-34); the user merges. Jira ID-212/ID-197 stand as In Review (assigned ND).
->    - **Merging it before ID-19 leaves the fix-up with ID-19:** when main is merged into `feat/id-19-sign-in`, `EditZoneEndpointTests` must use `CreateSignedInClient()` instead of `CreateClient()` (else its 10 tests get 401), and `CLAUDE.md` conflicts. Tell the teammate; it is done in ID-19's step 10–15 when the user asks, not before.
-> 2. **ID-27, close it** (code merged in PR #66/#70; diagrams updated 2026-12-07). Its own branch from main after ID-34 is merged, docs only if possible:
->    - Done already: the quick guide on Home now says the sidebar counts zones at 90 % (`ZoneStatus.WarningShare`).
->    - Ask the user/team: is the sidebar's orange circle "en notifikation i dashboardet"? If more is needed (a toast or banner on every page), it lands in `MainLayout`/`NavMenu`, which ID-19's step 9 (page guard) may touch: wait for ID-19 or agree on it with the teammate.
->    - Write and run `docs/architecture/test/system-test-id27.md` (as for ID-20/ID-25); SSD/SD only if the team wants them (capacity is already in `ssd-opret-zone`/`sd-opret-zone`).
->    - Team: where the 90 % rule lives (§9.13), and that ID-27 was started outside the sprint. Then Jira to Done.
-> 3. **Login stories: design now, code after ID-19 is merged.** ID-30/31/32 build on ID-19's `SignInService`, `IOrganizerRepository`, token claims and the dashboard's `AuthService`, which only exist on `feat/id-19-sign-in`; a branch from it would stack (§9.1), so no code before ID-19 is on main.
->    - **Now (own docs branch, new files only):** SSDs for ID-19, ID-30, ID-31 and ID-32, and decisions to take with the team: `POST /auth/change-password` (body `currentPassword`, `newPassword`; 200 with a new `LoginResponse` so the `must_change_password` claim is cleared; 400 for a rule broken, e.g. under 10 characters or equal to the old one; 401 for a wrong current password), how ID-31 is enforced (an Api policy that answers 403 on everything but `/auth/*` while the claim is `true`, plus a dashboard guard), where ID-31's form lives (no Balsamiq screen: Settings' form or a page under `AuthLayout`), and sign-out as client-only (clear `sessionStorage`, stop the SignalR connection). Do not edit `processing-api.yaml` yet (ID-19 changes it).
->    - **After ID-19 is merged, one branch per story from main, in this order:** **ID-32** (10 pts, smallest: the sidebar's "Sign Out?" dialog calls `AuthService.ClearAsync`, stops the heatmap feed, opens Sign In), **ID-30** (15 pts: contract first, `ChangePasswordService` in `Application/SignIn/` with an update method on `IOrganizerRepository`, `AuthController.ChangePassword`, `IAuthApi.ChangePasswordAsync` with `HttpAuthApi`/`FakeAuthApi`, Settings' form wired, username from the token instead of "organizer"), **ID-31** (10 pts: the policy and guard above; `OrganizerAccountSeeder` on ID-19 already sets `MustChangePassword = true`). Each with tests, its diagrams (C1/C2 "Logger ind", `c3-dashboard` Sign In/Settings, both class diagrams, EER/GR only if `organizers` changes) and a written system test.
-> 4. **Sprint end (10 Dec):** if ID-19 is not on main by the morning of 10 Dec, ID-30/31/32 cannot be finished in the sprint: tell the team and suggest moving them (with the unfinished part of ID-19) to the next sprint instead of rushing them.
+> **ID-34 edit a zone** (`feat/id-34-edit-zone`; steps 1–4 of `decisions.md` §9.16 done: contract ID-238, server ID-212, dashboard ID-197, code tests ID-211; all In Review):
+> 1. SSD `ssd-rediger-zone.puml` (ID-210).
+> 2. SD `sd-rediger-zone.puml` (ID-209), then both class diagrams, `c3-dashboard`, C4 processing and `protocol-event-changes.puml` (list the differences for the user first).
+> 3. Check UC4 (ID-222).
+> 4. Run `docs/architecture/test/system-test-id34.md` in a browser (ID-211; Edit/Redraw, a renamed zone followed by Active Event).
+> 5. Build and test both C# solutions, open the PR naming ID-34; the user merges. ID-238/212/197 to Done.
+> - **Note for ID-19's merge (decided by the user 2026-12-09):** `EditZoneEndpointTests` uses `_factory.CreateClient()`; when main is merged into `feat/id-19-sign-in` it must use `CreateSignedInClient()` (the Api is locked there), or its 10 tests get 401. Done with ID-19's steps 10–15, when the user asks.
+>
+> **ID-27 zone capacity** (`docs/id-27-close` from main after ID-34; code merged in PR #66/#70, ID-202/208 In Review):
+> 1. Check the contracts (ID-205): `capacity` is already in `CreateZoneRequest.v1`, `EditZoneRequest.v1` and `common.v1.json`; probably no change.
+> 2. SSD `ssd-zonekapacitet.puml` (ID-206).
+> 3. SD `sd-zonekapacitet.puml` (ID-203): `HeatmapUpdated` → `ZoneStatus`/`CapacityBadges` → sidebar circles and amber/red labels; setting the capacity refers to `ssd-opret-zone`/`sd-opret-zone`.
+> 4. Tests (ID-207): fill gaps next to `CapacityBadgesTests`, `ZoneStatusTests`, `ZoneTests` (exactly 90 %, over capacity, no capacity); write and run `system-test-id27.md` with the simulator.
+> 5. Check UC4 (ID-221); ask the team whether the sidebar circle is "en notifikation i dashboardet" and where the 90 % rule lives (§9.13). (The Home quick guide already says 90 %.)
+> 6. PR; ID-202/208 to Done.
+>
+> **ID-30 change password** (`feat/id-30-change-password`, stacked on ID-19):
+> 1. SSD `ssd-skift-kodeord.puml` (ID-227).
+> 2. Contract: `ChangePasswordRequest.v1.json` (`currentPassword`, `newPassword`) and `POST /auth/change-password` (200 with a new `LoginResponse` so `must_change_password` is cleared, 400 rule broken, 401 wrong current password).
+> 3. Domain: `Organizer.ChangePassword(newHash)` (clears `MustChangePassword`) and the password rule (at least 10 characters, as Settings' `MinPasswordLength`).
+> 4. Database (ID-232): `IOrganizerRepository.UpdateAsync` with `EfOrganizerRepository` and `InMemoryOrganizerRepository` (no migration).
+> 5. Processing server (ID-225): `ChangePasswordService` in `Application/SignIn/` (reuses `IPasswordHasher`, `ITokenIssuer`), `AuthController.ChangePassword`, a request in `Auth.http`.
+> 6. Dashboard (ID-200): `IAuthApi.ChangePasswordAsync` with `HttpAuthApi`/`FakeAuthApi`; wire `Settings.razor`'s `ChangePassword()`; the username from the token instead of "organizer".
+> 7. Tests (ID-228): domain, `ChangePasswordServiceTests`, endpoint (200/400/401), contract, `FakeAuthApi`; `system-test-id30.md`.
+> 8. SD (ID-226), class diagrams; check UC7.
+> 9. Draft PR.
+>
+> **ID-32 sign out** (`feat/id-32-sign-out`, stacked on ID-19):
+> 1. SSD `ssd-log-ud.puml` (ID-234).
+> 2. Dashboard (ID-201): `NavMenu.SignOut` (the "Sign Out?" dialog exists) → `AuthService.ClearAsync`, stop the heatmap feed, open `/sign-in`.
+> 3. ID-230 (JWT auth in the dashboard): agree with the teammate what is left after ID-19's steps 7 and 9 (bearer handler, guard), and do only that.
+> 4. Tests (ID-235) and `system-test-id32.md`.
+> 5. SD (ID-233); check UC7 (ID-236).
+> 6. Draft PR.
+>
+> **ID-31 change the password at first login** (`feat/id-31-first-login`, stacked on ID-30):
+> 1. SSD `ssd-foerste-login.puml` (ID-219).
+> 2. Api: a policy that answers 403 on everything but `/auth/*` while the token's `must_change_password` is true (`OrganizerAccountSeeder` on ID-19 already sets `MustChangePassword = true`).
+> 3. Dashboard (ID-199): after signing in, a message that sends the user to Settings until the password is changed (needs the teammate's `SignIn.razor`, ID-19 step 8).
+> 4. Tests (ID-220) and `system-test-id31.md`.
+> 5. SD (ID-218); check UC7 (ID-224).
+> 6. Draft PR.
+>
+> **ID-19 sign in** (teammate's branch; ID-237 In Progress, ID-198/231/213 In Review):
+> 1. The teammate finishes the dashboard's steps 7–9.
+> 2. When the user asks: Claude does steps 10–15 (tests ID-216, SSD ID-215, SD ID-214, use cases ID-223) and the `CreateSignedInClient` fix above.
+> 3. After ID-19 is merged: retarget the stacked PRs to `main` and merge them in order (ID-30 and ID-32, then ID-31).
+>
+> **Every branch:** `dotnet build` + `dotnet test` in `processing-server/` and `dashboard/` (check the counts went up), render each changed `.puml`, run the story's system test in a browser. If ID-19 is not on main at the sprint's end (10 Dec), the stacked branches wait as draft PRs: tell the team which stories are done but blocked by ID-19.
 >
 > **ID-19 notes from before it started** (the plan and progress are in `decisions.md` §9.15 on `feat/id-19-sign-in`): the dashboard keeps the token in `sessionStorage` (§9.1); ingestion's `GET /events/active` stays open (`[AllowAnonymous]`); the mobile app talks to ingestion only and is not affected. Diagrams to come for login: C1/C2 ("Logger ind" on the Arrangør edge was removed from C1 on 2026-12-07 until login exists), `c3-dashboard` (Sign In and Settings left out until coded, decided 2026-12-07), the class diagrams, the EER/GR only if `organizers` changes, plus SSD/SD/protocols for signing in.
 >
