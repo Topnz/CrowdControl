@@ -21,4 +21,15 @@ public class EfOrganizerRepository(MainDbContext db) : IOrganizerRepository
         db.Organizers.Add(organizer);
         await db.SaveChangesAsync(ct);
     }
+
+    public async Task UpdateAsync(Organizer organizer, CancellationToken ct)
+    {
+        // GetByUsernameAsync does not track, so load the stored row and copy the values onto it;
+        // this also works if the context already tracks an account with that username (the key)
+        Organizer stored = await db.Organizers.SingleOrDefaultAsync(o => o.Username == organizer.Username, ct)
+            ?? throw new InvalidOperationException($"The organizer '{organizer.Username}' does not exist.");
+
+        db.Entry(stored).CurrentValues.SetValues(organizer);
+        await db.SaveChangesAsync(ct);
+    }
 }
