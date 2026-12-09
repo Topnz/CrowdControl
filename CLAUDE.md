@@ -17,8 +17,8 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 > **Sprint 5 plan, step by step per story (approved by the user 2026-12-09; Jira subtask IDs in brackets). Order: ID-34 → ID-27 → ID-30 + ID-32 → ID-31.** Tick steps off here as they are done.
 >
 > **ID-34 edit a zone** (`feat/id-34-edit-zone`; steps 1–4 of `decisions.md` §9.16 done: contract ID-238, server ID-212, dashboard ID-197, code tests ID-211; all In Review):
-> 1. SSD `ssd-rediger-zone.puml` (ID-210).
-> 2. SD `sd-rediger-zone.puml` (ID-209), then both class diagrams, `c3-dashboard`, C4 processing and `protocol-event-changes.puml` (list the differences for the user first).
+> 1. *(done 2026-12-09, `0e7a600`)* SSD `ssd-rediger-zone.puml` (ID-210).
+> 2. SD `sd-rediger-zone.puml` (ID-209) *(SD done 2026-12-09)*, then both class diagrams, `c3-dashboard`, C4 processing and `protocol-event-changes.puml` (list the differences for the user first).
 > 3. Check UC4 (ID-222).
 > 4. Run `docs/architecture/test/system-test-id34.md` in a browser (ID-211; Edit/Redraw, a renamed zone followed by Active Event).
 > 5. Build and test both C# solutions, open the PR naming ID-34; the user merges. ID-238/212/197 to Done.
