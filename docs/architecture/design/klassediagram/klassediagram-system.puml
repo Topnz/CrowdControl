@@ -6,7 +6,8 @@
 ' is drawn although it is not in sprint 4, since it is merged (decided by the user, 2026-12-07).
 ' Sign-in (ID-19, sprint 5) is drawn from feat/id-19-sign-in (2026-12-09), and changing the
 ' password (ID-30, sprint 5) from feat/id-30-change-password (2026-12-09), and signing out
-' (ID-32, sprint 5) from feat/id-32-sign-out (2026-12-09).
+' (ID-32, sprint 5) from feat/id-32-sign-out (2026-12-09); the first sign-in (ID-31, sprint 5)
+' from feat/id-31-first-login (2026-12-10).
 ' class-diagram.asta holds the same model in Astah.
 !include ../../styles/class-style.iuml
 left to right direction
@@ -851,7 +852,9 @@ package "dashboard (C#)" {
     }
     class ReturnUrls <<static>> {
       + {static} SignInFor(relativePath : string) : string
+      + {static} SettingsPage : string = "settings"
       + {static} AfterSignIn(returnUrl : string?) : string
+      + {static} AfterSignIn(returnUrl : string?, mustChangePassword : bool) : string
     }
     class EventLists {
       + Active : IReadOnlyList<EventDto>
@@ -1073,11 +1076,13 @@ package "dashboard (C#)" {
     }
     class AuthLayout <<razor>>
     class AuthService {
+      + SessionChanged : event Action
       + Login(username : string, password : string) : Task<bool>
       + ChangePasswordAsync(currentPassword : string, newPassword : string) : Task<bool>
       + IsSignedIn() : Task<bool>
       + GetUsernameAsync() : Task<string?>
       + SignOutAsync() : Task
+      + MustChangePasswordAsync() : Task<bool>
     }
     class SessionStore {
       + Cleared : event Func<Task>
@@ -1377,10 +1382,10 @@ SessionExpirationNotifier --> SessionStore
 SessionExpirationNotifier ..> SignInAddress
 SignInAddress ..> ReturnUrls : SignInFor()
 Home --> AuthService : brugernavn
-Settings --> AuthService : brugernavn, ChangePasswordAsync()
+Settings --> AuthService : brugernavn, ChangePasswordAsync(), MustChangePasswordAsync()
 NavMenu --> EventListService
 NavMenu --> CapacityBadgeService
-NavMenu --> AuthService : SignOutAsync()
+NavMenu --> AuthService : SignOutAsync(), MustChangePasswordAsync(), SessionChanged
 CapacityBadgeService --> SessionStore : Cleared
 CapacityBadgeService --> IHeatmapFeed
 CapacityBadgeService --> "1" CapacityBadges

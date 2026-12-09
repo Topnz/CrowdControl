@@ -56,8 +56,10 @@ else begge felter er udfyldt
             Auth -> Store : SaveAsync(SignInSession)
             Store -> Store : sessionStorage["cc-session"]
             Auth --> Page : true
-            Page -> Page : NavigateTo(ReturnUrls.AfterSignIn(returnUrl))
-            Page --> A : den side, arrangøren ville åbne
+            Page -> Auth : MustChangePasswordAsync()
+            Auth --> Page : mustChangePassword
+            Page -> Page : NavigateTo(ReturnUrls.AfterSignIn(returnUrl, mustChangePassword))
+            Page --> A : den side, arrangøren ville åbne, eller "Settings",\nhvis det udleverede kodeord ikke er skiftet (sd-foerste-login)
         else forkert kodeord eller ukendt brugernavn
             Repo --> Svc : organizer eller null
             Svc -> Hasher : Verify(hash, password)
