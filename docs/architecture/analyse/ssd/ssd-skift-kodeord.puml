@@ -1,0 +1,37 @@
+@startuml ssd-skift-kodeord
+!include ../../styles/astah-style.iuml
+title SSD: Skift kodeord (ID-30, UC7 Log ind & administrér konto)
+
+actor "Arrangør" as A
+participant ":CrowdControl" as S
+
+note over A, S
+  Forudsætning: arrangøren er logget ind (ID-19).
+end note
+
+A -> S : åbnSide("Settings")
+S --> A : siden "Settings" med "Change password"
+
+A -> S : skiftKodeord(nuværendeKodeord, nytKodeord, gentagetKodeord)
+alt et felt er udfyldt forkert
+    S --> A : "Enter your current password" / "At least 10 characters" / "The passwords do not match"
+else det nuværende kodeord passer ikke
+    S --> A : "The current password is wrong"
+else kodeordet er skiftet
+    S --> A : "Your password has been changed"
+    note right of S
+      Arrangøren forbliver logget ind.
+      Næste login kræver det nye kodeord.
+    end note
+else logind-perioden er udløbet
+    S --> A : siden "Sign in"
+else systemet kan ikke nås
+    S --> A : "Could not change the password. Is the Api running?"
+end
+
+note right of S
+  Kodeordet skal have mindst 10 tegn.
+  Skift af kodeord ved første login er ID-31.
+end note
+
+@enduml
