@@ -112,6 +112,23 @@ public class GridAggregatorTests
         Assert.Null(zone.Capacity);
     }
 
+    // ID-27: the capacity travels in the snapshot, so the dashboard can colour the zone and show the circles
+    [Fact]
+    public void GetSnapshot_ZoneWithCapacity_GivesItsCapacityAndCount()
+    {
+        Event testEvent = CreateTestEvent(capacity: 2);
+        GridAggregator aggregator = new GridAggregator(testEvent);
+        aggregator.Add(0.001, 0.001);
+        aggregator.Add(0.002, 0.002);
+        aggregator.Add(0.003, 0.003);
+
+        HeatmapSnapshot snapshot = aggregator.GetSnapshot();
+
+        ZoneCount zone = Assert.Single(snapshot.Zones);
+        Assert.Equal(2, zone.Capacity);
+        Assert.Equal(3, zone.Count);   // over the capacity: counted as it is, the dashboard marks it
+    }
+
     // Event from (0, 0) to (0.01, 0.01) with one zone in the lower-left corner
     private static Event CreateTestEvent(int? capacity = 10)
     {
