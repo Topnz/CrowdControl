@@ -48,9 +48,14 @@ public class HttpEventsApi : IEventsApi
         using HttpResponseMessage response = await _httpClient.PostAsJsonAsync(_api.Resolve($"/events/{eventId}/zones"), request, cancellationToken);
         return await ReadAsync<ZoneDto>(response, eventId, cancellationToken);
     }
+
     public async Task<ZoneDto> EditZoneAsync(Guid eventId, Guid zoneId, EditZoneRequestDto request, CancellationToken cancellationToken = default)
     {
-        using HttpResponseMessage response = await _httpClient.PostAsJsonAsync(_api.Resolve($"/events/{eventId}/zones/{zoneId}"), request, cancellationToken);
+        using HttpResponseMessage response = await _httpClient.PutAsJsonAsync(_api.Resolve($"/events/{eventId}/zones/{zoneId}"), request, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            await ThrowNotFoundAsync(response, eventId, zoneId, cancellationToken);
+        }
         return await ReadAsync<ZoneDto>(response, eventId, cancellationToken);
     }
 
@@ -77,18 +82,23 @@ public class HttpEventsApi : IEventsApi
         using HttpResponseMessage response = await _httpClient.DeleteAsync(_api.Resolve($"/events/{eventId}/zones/{zoneId}"), cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
-            // Both 404s are ProblemDetails; only the title tells a deleted zone from a deleted event.
-            // Without a readable title (e.g. a wrong ApiBaseUrl) it is treated as the event.
-            ValidationProblemDto? problem = await ReadProblemAsync(response, cancellationToken);
-            if (problem?.Title == ZoneNotFoundTitle)
-            {
-                throw new ZoneNotFoundException(eventId, zoneId);
-            }
-            throw new EventNotFoundException(eventId);
+            await ThrowNotFoundAsync(response, eventId, zoneId, cancellationToken);
         }
 
         // 204 without a body
         response.EnsureSuccessStatusCode();
+    }
+
+    // Both 404s are ProblemDetails; only the title tells a deleted zone from a deleted event.
+    // Without a readable title (e.g. a wrong ApiBaseUrl) it is treated as the event.
+    private static async Task ThrowNotFoundAsync(HttpResponseMessage response, Guid eventId, Guid zoneId, CancellationToken cancellationToken)
+    {
+        ValidationProblemDto? problem = await ReadProblemAsync(response, cancellationToken);
+        if (problem?.Title == ZoneNotFoundTitle)
+        {
+            throw new ZoneNotFoundException(eventId, zoneId);
+        }
+        throw new EventNotFoundException(eventId);
     }
 
     /// <summary>The title of the Api's 404 for a missing zone (EventsController.ZoneNotFound).</summary>

@@ -419,6 +419,21 @@ Sprint 4 (2–7 Dec) was ID-20, ID-26, ID-24, ID-29, ID-35 and ID-36, plus the d
 ---
 
 
+### 9.16 ID-34: edit a zone (sprint 5, branch `feat/id-34-edit-zone`, started 2026-12-08)
+
+The code came to main in `9ace11c` (branch `EditZone`) without a contract or tests. This branch finishes it. **Decided 2026-12-08:** `PUT /events/{eventId}/zones/{zoneId}` with 200 (not `POST` with 201), as §9.3 decision 1 planned. Steps, by Jira subtask:
+
+1. *(done 2026-12-08)* **ID-238 Ret kontrakter:** `EditZoneRequest.v1.json` (name, area, optional capacity, like `CreateZoneRequest.v1`), `put` on the zone path in `processing-api.yaml` (200 `Zone`, 400, 404 "Event not found"/"Zone not found"). `EventUpdated` is unchanged.
+2. *(done 2026-12-08)* **ID-212 Processing-server:** `PUT` + 200; `Event.EditZone` checks the name is free ignoring case (except the zone itself) and throws `ZoneNotFoundException` for an unknown zone (404, as ID-36); correct the DTO's doc comment.
+3. *(done 2026-12-08)* **ID-197 Dashboard:** `HttpEventsApi` sends `PUT`; doc on `IEventsApi.EditZoneAsync`; `FakeEventsApi` with the same rules; `EventEditor.razor`: show validation errors instead of crashing, check the capacity text, keep the redrawn zone in the table and map, fix the nullable warnings; remove the stale "ID-34 not implemented" comments.
+4. *(done 2026-12-08, except running the system test)* **ID-211 Tests:** domain (`EditZone`), `EventService` (saved, `EventUpdated`, live monitor, 404s), integration and contract tests for `PUT` (200/400/404), EF test that a zone's name and corners are updated, `FakeEventsApi`; a written system test `docs/architecture/test/system-test-id34.md`.
+5. *(done 2026-12-09)* **ID-210 SSD / ID-209 SD:** `ssd-rediger-zone.puml`, `sd-rediger-zone.puml`; with the other diagrams, following the diagram rules: both class diagrams (`EditZone`, `EditZoneAsync`, the two `EditZoneRequestDto`s, the notes), both C3 diagrams, `c4-processing-administrer-event.asta` (now ID-24, ID-34, ID-35, ID-36), `protocol-event-changes.puml` (later steps renumbered) and the new `protocol-rediger-zone.puml`. Found while drawing the SD and fixed (`83f14c1`): a failed "Redraw" reopened the drawing even when the zone had been deleted meanwhile.
+6. **ID-222 Tjek use cases:** UC4 in `user-stories.md` covers editing a zone.
+
+**Merge with ID-19:** `EditZoneEndpointTests` uses `_factory.CreateClient()`; whichever of ID-19 and ID-34 is merged second must change it to `CreateSignedInClient()` (the Api is locked on `feat/id-19-sign-in`), or its 10 tests get 401.
+
+Check on the way: Active Event follows a renamed zone (`ZonesDiffer`); history keeps a renamed zone's entries (by `zone_id`).
+
 ---
 
 ## Appendix: setup notes from CLAUDE.md
@@ -456,7 +471,7 @@ CrowdControl/
 │   ├── openapi/
 │   │   ├── ingestion-api.yaml       # POST /positions            (mobil → Java)
 │   │   └── processing-api.yaml      # GET/POST /events, GET /events/active, GET/PUT/DELETE /events/{eventId},
-│   │                                # POST /events/{eventId}/zones, DELETE …/zones/{zoneId}, /heatmap, /history (→ C#)
+│   │                                # POST /events/{eventId}/zones, PUT/DELETE …/zones/{zoneId}, /heatmap, /history (→ C#)
 │   ├── asyncapi/
 │   │   ├── messaging.yaml           # positions-kø + event-exchange
 │   │   └── dashboard.yaml           # SignalR hub /hubs/heatmap (C# → dashboard)
@@ -471,7 +486,8 @@ CrowdControl/
 │       ├── rest/                    # request bodies for the REST APIs
 │       │   ├── CreateEventRequest.v1.json   # POST /events (dashboard → C#, ID-13)
 │       │   ├── CreateZoneRequest.v1.json    # POST /events/{eventId}/zones (dashboard → C#, ID-25)
-│       │   └── EditEventRequest.v1.json     # PUT /events/{eventId} (dashboard → C#, ID-33)
+│       │   ├── EditEventRequest.v1.json     # PUT /events/{eventId} (dashboard → C#, ID-33)
+│       │   └── EditZoneRequest.v1.json      # PUT /events/{eventId}/zones/{zoneId} (dashboard → C#, ID-34)
 │       └── shared/
 │           └── common.v1.json       # GeoPoint, Polygon, Zone, Event (AMQP + REST)
 │

@@ -8,7 +8,7 @@ namespace CrowdControl.Api.Controllers;
 
 /// <summary>
 /// Creates events (ID-13), gets, edits (ID-33) and deletes (ID-35) one event, creates zones in an
-/// event (ID-25) and deletes them (ID-36), lists every event for the dashboard (ID-24) and lists
+/// event (ID-25), edits (ID-34) and deletes them (ID-36), lists every event for the dashboard (ID-24) and lists
 /// the events that have not ended yet, which ingestion-server fetches at startup. Follows
 /// contracts/openapi/processing-api.yaml. ArgumentException (invalid input) becomes a 400, and
 /// EventNotFoundException and ZoneNotFoundException a 404.
@@ -153,7 +153,11 @@ public class EventsController(EventService eventService) : ControllerBase
         }
     }
 
-    [HttpPost("{eventId:Guid}/zones/{zoneId:Guid}")]
+    /// <summary>
+    /// Edits a zone (ID-34). 200 with the zone; 400 as for creating one; 404 "Event not found" or
+    /// "Zone not found".
+    /// </summary>
+    [HttpPut("{eventId:guid}/zones/{zoneId:guid}")]
     public async Task<ActionResult<ZoneDto>> EditZone(Guid eventId, Guid zoneId, EditZoneRequestDto request, CancellationToken ct)
     {
         try
@@ -166,11 +170,15 @@ public class EventsController(EventService eventService) : ControllerBase
                 request.Capacity,
                 ct);
 
-            return Created($"/events/{eventId}/zones/{editedZone.Id}", editedZone.ToDto());
+            return Ok(editedZone.ToDto());
         }
         catch (EventNotFoundException exception)
         {
             return EventNotFound(exception);
+        }
+        catch (ZoneNotFoundException exception)
+        {
+            return ZoneNotFound(exception);
         }
         catch (ArgumentException exception)
         {
@@ -202,7 +210,6 @@ public class EventsController(EventService eventService) : ControllerBase
             return ZoneNotFound(exception);
         }
     }
-
 
     // A 404 as ProblemDetails (application/problem+json), like the 400s, so the dashboard can
     // read every error the same way

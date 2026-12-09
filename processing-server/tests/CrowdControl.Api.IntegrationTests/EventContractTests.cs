@@ -6,9 +6,10 @@ using Json.Schema;
 namespace CrowdControl.Api.IntegrationTests;
 
 /// <summary>
-/// Checks the DTOs of POST /events (ID-13), PUT /events/{eventId} (ID-33) and POST /events/{eventId}/zones (ID-25) against
+/// Checks the DTOs of POST /events (ID-13), PUT /events/{eventId} (ID-33), POST /events/{eventId}/zones (ID-25) and
+/// PUT /events/{eventId}/zones/{zoneId} (ID-34) against
 /// contracts/: the request bodies against schemas/rest/CreateEventRequest.v1.json,
-/// EditEventRequest.v1.json and CreateZoneRequest.v1.json, and the responses against Event and Zone in
+/// EditEventRequest.v1.json, CreateZoneRequest.v1.json and EditZoneRequest.v1.json, and the responses against Event and Zone in
 /// schemas/shared/common.v1.json. Fails if a property is renamed or changes type in the DTOs
 /// without the contract being updated (or the other way round).
 /// </summary>
@@ -24,6 +25,7 @@ public class EventContractTests
     private static readonly JsonSchema ZoneRequestSchema;
     private static readonly JsonSchema ZoneSchema;
     private static readonly JsonSchema EditRequestSchema;
+    private static readonly JsonSchema EditZoneRequestSchema;
 
     static EventContractTests()
     {
@@ -40,6 +42,40 @@ public class EventContractTests
 
         // PUT /events/{eventId} (ID-33): the request; the 200 response is Event
         EditRequestSchema = JsonSchema.FromText(File.ReadAllText(Path.Combine(ContractsFolder, "EditEventRequest.v1.json")));
+
+        // PUT /events/{eventId}/zones/{zoneId} (ID-34): the request; the 200 response is Zone
+        EditZoneRequestSchema = JsonSchema.FromText(File.ReadAllText(Path.Combine(ContractsFolder, "EditZoneRequest.v1.json")));
+    }
+
+    [Fact]
+    public void EditZoneRequest_MatchesContract()
+    {
+        AssertValid(EditZoneRequestSchema, ValidEditZoneRequest(), "EditZoneRequest.v1.json");
+    }
+
+    // Guards against a schema that accepts anything, e.g. a $ref that resolves to nothing
+    [Fact]
+    public void EditZoneRequestWithTwoPoints_IsRejectedByContract()
+    {
+        EditZoneRequestDto request = ValidEditZoneRequest();
+        request.Area.RemoveAt(2);
+
+        Assert.False(Evaluate(EditZoneRequestSchema, request).IsValid, "The contract should require at least 3 points in area");
+    }
+
+    [Fact]
+    public void EditZoneRequestWithCapacityZero_IsRejectedByContract()
+    {
+        EditZoneRequestDto request = ValidEditZoneRequest();
+        request.Capacity = 0;
+
+        Assert.False(Evaluate(EditZoneRequestSchema, request).IsValid, "The contract should require a capacity of at least 1");
+    }
+
+    private static EditZoneRequestDto ValidEditZoneRequest()
+    {
+        CreateZoneRequestDto request = ValidZoneRequest();
+        return new EditZoneRequestDto { Name = request.Name, Area = request.Area, Capacity = 500 };
     }
 
     [Fact]

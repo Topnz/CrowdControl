@@ -136,7 +136,7 @@ paths:
           description: The zone created. It is also part of the event in GET /events/{eventId} and GET /events/active from now on.
           headers:
             Location:
-              description: The link to the new zone, /events/{eventId}/zones/{zoneId}. Editing and deleting it (ID-34, ID-36) will use this path.
+              description: The link to the new zone, /events/{eventId}/zones/{zoneId}. Editing and deleting it (ID-34, ID-36) use this path.
               schema:
                 type: string
                 format: uri
@@ -157,6 +157,37 @@ paths:
     parameters:
       - $ref: '#/components/parameters/EventId'
       - $ref: '#/components/parameters/ZoneId'
+    put:
+      summary: Edit a zone (ID-34)
+      description: "Replaces the zone's name, area and capacity; its ID is kept, and so is its history, also after a rename. Works in ended events too. Afterwards EventUpdated (the whole event with the changed zone) is published on the event-changes exchange, and the live counts use the new zone at once."
+      operationId: editZone
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/rest/EditZoneRequest.v1.json'
+      responses:
+        '200':
+          description: The zone as it was stored.
+          content:
+            application/json:
+              schema:
+                $ref: '../schemas/shared/common.v1.json#/$defs/Zone'
+        '400':
+          description: "Name empty, fewer than 3 points, capacity below 1, the zone does not lie inside the event's area (every corner inside and no edge crossing the area's edges), or another zone in the event already has that name (ignoring case)."
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                description: ProblemDetails
+        '404':
+          description: "No event with that ID (title \"Event not found\"), or the event has no zone with that ID (title \"Zone not found\"), also when the zone belongs to another event."
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                description: ProblemDetails
     delete:
       summary: Delete a zone (ID-36)
       description: "Deletes the zone with its history, also in an ended event. The event and its own history are kept, so participants in the zone's area still count in the event area's total. It cannot be undone; the dashboard asks the organizer to confirm first. Afterwards EventUpdated (the whole event without the zone) is published on the event-changes exchange."

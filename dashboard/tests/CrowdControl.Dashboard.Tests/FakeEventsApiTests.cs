@@ -156,6 +156,54 @@ public class FakeEventsApiTests
         Assert.Equal(["The zone must lie inside the event's area"], exception.For("area"));
     }
 
+    // --- EditZoneAsync (ID-34): the same rules as the Api ---
+
+    [Fact]
+    public async Task EditZoneAsync_NewNameAndCapacity_ReplacesTheZoneKeepingItsId()
+    {
+        ZoneDto zone = await _api.CreateZoneAsync(FakeEventsApi.DemoEventId, Request("Bar", InsideTheDemoEvent()));
+
+        ZoneDto edited = await _api.EditZoneAsync(FakeEventsApi.DemoEventId, zone.ZoneId,
+            new EditZoneRequestDto { Name = "Cocktailbar", Area = InsideTheDemoEvent(), Capacity = 80 });
+
+        Assert.Equal(zone.ZoneId, edited.ZoneId);
+        EventDto demo = await _api.GetEventAsync(FakeEventsApi.DemoEventId);
+        ZoneDto stored = demo.Zones.Single(existing => existing.ZoneId == zone.ZoneId);
+        Assert.Equal("Cocktailbar", stored.Name);
+        Assert.Equal(80, stored.Capacity);
+    }
+
+    [Fact]
+    public async Task EditZoneAsync_OwnNameInOtherCase_IsAllowed()
+    {
+        ZoneDto zone = await _api.CreateZoneAsync(FakeEventsApi.DemoEventId, Request("Bar", InsideTheDemoEvent()));
+
+        ZoneDto edited = await _api.EditZoneAsync(FakeEventsApi.DemoEventId, zone.ZoneId,
+            new EditZoneRequestDto { Name = "BAR", Area = InsideTheDemoEvent() });
+
+        Assert.Equal("BAR", edited.Name);
+    }
+
+    [Fact]
+    public async Task EditZoneAsync_NameOfAnotherZone_ThrowsWithName()
+    {
+        ZoneDto zone = await _api.CreateZoneAsync(FakeEventsApi.DemoEventId, Request("Bar", InsideTheDemoEvent()));
+
+        ApiValidationException exception = await Assert.ThrowsAsync<ApiValidationException>(
+            () => _api.EditZoneAsync(FakeEventsApi.DemoEventId, zone.ZoneId,
+                new EditZoneRequestDto { Name = "BØGESCENERNE", Area = InsideTheDemoEvent() }));
+
+        Assert.Single(exception.For("name"));
+    }
+
+    [Fact]
+    public async Task EditZoneAsync_UnknownZone_ThrowsZoneNotFound()
+    {
+        await Assert.ThrowsAsync<ZoneNotFoundException>(
+            () => _api.EditZoneAsync(FakeEventsApi.DemoEventId, Guid.NewGuid(),
+                new EditZoneRequestDto { Name = "Bar", Area = InsideTheDemoEvent() }));
+    }
+
     // A page that changes a returned DTO must not change the fake's data
     [Fact]
     public async Task GetEventAsync_ReturnsACopy()

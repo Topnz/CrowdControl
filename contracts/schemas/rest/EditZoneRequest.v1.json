@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://crowdcontrol.dk/schemas/rest/EditZoneRequest.v1.json",
+  "title": "EditZoneRequest",
+  "description": "A request to the API for editing a zone (ID-34), PUT /events/{eventId}/zones/{zoneId}. The zone is identified by the path only. Replaces the zone's name, area and capacity; the same rules as CreateZoneRequest apply: the zone must lie inside the event's area, and its name must be unique within the event, ignoring case (the zone's own current name is allowed). capacity is optional; left out or null removes it.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The zone's name, e.g. \"Bøgescenen Sektion A\""
+    },
+    "area": {
+      "$ref": "../shared/common.v1.json#/$defs/Polygon"
+    },
+    "capacity": {
+      "type": ["integer", "null"],
+      "minimum": 1,
+      "description": "Maximum number of participants in the zone (ID-27). Left out or null: the zone has no capacity."
+    }
+  },
+  "required": [
+    "name",
+    "area"
+  ],
+  "additionalProperties": false
+}

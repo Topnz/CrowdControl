@@ -1397,6 +1397,10 @@ body {
     border-radius: var(--cc-radius-lg);
     background: var(--cc-surface);
     box-shadow: var(--cc-shadow-lg);
+    /* The dialog can sit inside a table cell (a zone's Delete): do not inherit its
+       right alignment or nowrap, or the text runs out of the dialog */
+    white-space: normal;
+    text-align: start;
 }
 
 .cc-dialog__title {

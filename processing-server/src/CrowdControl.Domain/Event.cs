@@ -94,26 +94,33 @@ public class Event
         _zones.Add(zone);
     }
 
-    public void EditZone(Zone zone)
+    /// <summary>
+    /// Replaces the zone with the same ID (ID-34), with the same rules as <see cref="AddZone"/>;
+    /// the zone may keep its own name.
+    /// </summary>
+    /// <returns>False if the event has no zone with that ID.</returns>
+    public bool EditZone(Zone zone)
     {
         ArgumentNullException.ThrowIfNull(zone);
+
+        int index = _zones.FindIndex(existing => existing.Id == zone.Id);
+        if (index < 0)
+        {
+            return false;
+        }
 
         if (!Perimeter.Contains(zone.Boundary))
         {
             throw new ArgumentException("The zone must lie inside the event's area", "area");
         }
-        // The snapshot identifies zones by name (ZoneCount.Name), so two zones with the same name
-        // could not be told apart on the dashboard
-
-        Zone? editedZone = _zones.FirstOrDefault(z => z.Id == zone.Id);
-
-        if (editedZone is null)
+        if (_zones.Any(existing => existing.Id != zone.Id
+                                   && string.Equals(existing.Name, zone.Name, StringComparison.OrdinalIgnoreCase)))
         {
-            throw new ArgumentException("Zone not found", nameof(zone));
+            throw new ArgumentException($"The event already has a zone named \"{zone.Name}\"", "name");
         }
 
-        int index = _zones.IndexOf(editedZone);
         _zones[index] = zone;
+        return true;
     }
 
     /// <summary>

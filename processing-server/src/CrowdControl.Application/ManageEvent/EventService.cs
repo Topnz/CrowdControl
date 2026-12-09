@@ -88,17 +88,28 @@ public class EventService(IEventRepository eventRepository, IEventChangePublishe
         return zone;
     }
 
+    /// <summary>
+    /// Edits a zone's name, area and capacity (ID-34, PUT /events/{eventId}/zones/{zoneId}); the
+    /// ID and history are kept. Invalid values throw ArgumentException, as in AddZoneAsync.
+    /// </summary>
+    /// <exception cref="EventNotFoundException">No event has that ID.</exception>
+    /// <exception cref="ZoneNotFoundException">The event has no zone with that ID.</exception>
     public async Task<Zone> EditZoneAsync(Guid eventId, Guid zoneId, string name, IEnumerable<GeoPoint> geoPoints, int? capacity, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
 
         Event existingEvent = await GetExistingAsync(eventId);
 
+        // 404 before the values are checked, as for a missing event
+        if (existingEvent.Zones.All(existing => existing.Id != zoneId))
+        {
+            throw new ZoneNotFoundException(eventId, zoneId);
+        }
+
         Zone zone = new Zone(zoneId, name, new Boundary(geoPoints), capacity);
         existingEvent.EditZone(zone);
         await eventRepository.UpdateAsync(existingEvent, ct);
 
-        // A new zone is sent as EventUpdated with the whole zone list (contract)
         await eventChangePublisher.PublishUpdatedAsync(existingEvent, ct);
         liveMonitor.EventChanged(existingEvent);
 
