@@ -11,7 +11,7 @@ public class FakeAuthApi : IAuthApi
     {
         if (request.Username != "organizer")
         {
-            return null;
+            return Task.FromResult<LoginResponseDto?>(null);
         }
 
         return Task.FromResult(new LoginResponseDto{Token = "fake-token", ExpiresAt= DateTime.UtcNow.AddHours(2), MustChangePassword=false});

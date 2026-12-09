@@ -13,7 +13,19 @@ builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
 ApiAddress api = ApiAddress.From(builder.Configuration["ApiBaseUrl"], new Uri(builder.HostEnvironment.BaseAddress));
-builder.Services.AddScoped(serviceProvider => new HttpClient { BaseAddress = api.BaseUrl });
+
+builder.Services.AddScoped<AuthorizationMessageHandler>();
+
+builder.Services.AddScoped(serviceProvider =>
+{
+    AuthorizationMessageHandler handler =
+        serviceProvider.GetRequiredService<AuthorizationMessageHandler>();
+
+    return new HttpClient(handler)
+    {
+        BaseAddress = api.BaseUrl
+    };
+});
 
 // Where the data comes from (DataMode): ?feed=real|sim|fake in the address, remembered in the
 // browser, so it survives navigating (the "offline" launch profile opens ?feed=fake, "lokal"
@@ -28,6 +40,13 @@ builder.Services.AddHistoryApi();
 builder.Services.AddSingleton<DataModeAddress>();
 
 builder.Services.AddScoped<AuthService>();
+
+builder.Services.AddScoped<ITokenSource>(
+    serviceProvider => serviceProvider.GetRequiredService<AuthService>());
+    
+builder.Services.AddScoped<SessionExpirationNotifier>();
+builder.Services.AddScoped<ISessionExpirationNotifier>(
+    serviceProvider => serviceProvider.GetRequiredService<SessionExpirationNotifier>());
 
 builder.Services.AddScoped<MapService>();
 // The sidebar's and Home's event lists (ID-24), shared so the Api is asked once

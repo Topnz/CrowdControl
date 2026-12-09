@@ -30,7 +30,7 @@ public static class ServiceCollectionExtensions
         {
             DataMode.SimulatedPositions => new SimulatedHeatmapFeed(serviceProvider.GetRequiredService<IEventsApi>()),
             DataMode.AllFake => new FakeHeatmapFeed(serviceProvider.GetRequiredService<IEventsApi>()),
-            _ => new SignalRHeatmapFeed(api)
+            _ => new SignalRHeatmapFeed(api, serviceProvider.GetRequiredService<ITokenSource>())
         });
         return services;
     }

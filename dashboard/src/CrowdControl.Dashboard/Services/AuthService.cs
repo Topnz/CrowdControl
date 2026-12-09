@@ -5,7 +5,7 @@ using Microsoft.JSInterop;
 
 namespace CrowdControl.Dashboard.Services;
 
-public class AuthService
+public class AuthService : ITokenSource
 {
     private readonly IAuthApi _authApi;
 
@@ -52,14 +52,20 @@ public class AuthService
         return true;
     }
 
-    public async Task<string?> getSessionTokenAsync()
+    public async Task<string?> GetTokenAsync()
     {
         string? storedData = await _js.InvokeAsync<string?>("sessionStorage.getItem", TokenStorageKey);
         LoginResponseDto? sessionToken = storedData is null
             ? null
             : JsonSerializer.Deserialize<LoginResponseDto>(storedData);
-
+            
         if(sessionToken == null)
+            return null;
+
+        if(sessionToken.Token == null)
+            return null;
+        
+        if (sessionToken.ExpiresAt <= TimeProvider.System.GetUtcNow().UtcDateTime)
             return null;
         
         return sessionToken.Token;

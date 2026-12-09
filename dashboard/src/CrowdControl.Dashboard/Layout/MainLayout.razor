@@ -1,4 +1,9 @@
+@using CrowdControl.Dashboard.Services
 @inherits LayoutComponentBase
+
+@inject AuthService Auth
+@inject NavigationManager Navigation
+
 @* The frame of every page (Balsamiq "Templates"): the floating sidebar and the main area (CLAUDE.md §1.5, §1.6). *@
 <div class="cc-app cc-layout">
     <aside class="cc-sidebar">
@@ -9,3 +14,17 @@
         @Body
     </main>
 </div>
+
+@code
+{
+    protected override async Task OnInitializedAsync()
+    {
+        bool isSignedIn = await Auth.IsSignedIn();
+
+        if(!isSignedIn)
+        {
+            string returnUrl = Navigation.ToBaseRelativePath(Navigation.Uri);
+            Navigation.NavigateTo($"/sign-in?returnUrl={Uri.EscapeDataString(returnUrl)}");
+        }
+    }
+}
