@@ -4,7 +4,8 @@
 ' code for backlog stories (history playback ID-37/38: IHistoryApi, FakeHistoryApi,
 ' UnavailableHistoryApi, HistorySummary, EventHistoryDto) and the demo data behind MainDbSeeder (DemoCatalogue etc.) are left out. ID-27 (zone capacity)
 ' is drawn although it is not in sprint 4, since it is merged (decided by the user, 2026-12-07).
-' Sign-in (ID-19, sprint 5) is drawn from feat/id-19-sign-in (2026-12-09).
+' Sign-in (ID-19, sprint 5) is drawn from feat/id-19-sign-in (2026-12-09), and changing the
+' password (ID-30, sprint 5) from feat/id-30-change-password (2026-12-09).
 ' class-diagram.asta holds the same model in Astah.
 !include ../../styles/class-style.iuml
 left to right direction
@@ -312,9 +313,11 @@ package "processing-server (C#)" {
       + ParticipantCount : int
     }
     class Organizer {
+      + {static} MinPasswordLength : int = 10
       + Username : string
       + PasswordHash : string
       + MustChangePassword : bool
+      + ChangePassword(newPassword : string, hash : Func<string, string>) : void
     }
     class Participant {
       + HasConsented : bool
@@ -443,12 +446,16 @@ package "processing-server (C#)" {
     class SignInService {
       + SignInAsync(username : string, password : string, ct) : Task<SignedIn?>
     }
+    class ChangePasswordService {
+      + ChangePasswordAsync(username : string, currentPassword : string, newPassword : string, ct) : Task<SignedIn?>
+    }
     class OrganizerAccountSeeder {
       + CreateMissingAsync(accounts : IEnumerable<InitialAccount>, ct) : Task<int>
     }
     interface IOrganizerRepository {
       + GetByUsernameAsync(username : string, ct) : Task<Organizer?>
       + AddAsync(organizer : Organizer, ct) : Task
+      + UpdateAsync(organizer : Organizer, ct) : Task
     }
     interface IPasswordHasher {
       + Hash(password : string) : string
@@ -675,6 +682,7 @@ package "processing-server (C#)" {
     }
     class AuthController {
       + Login(request : LoginRequestDto, ct) : Task<ActionResult<LoginResponseDto>>
+      + ChangePassword(request : ChangePasswordRequestDto, ct) : Task<ActionResult<LoginResponseDto>>
     }
     class "LoginRequestDto" as ApiLoginRequestDto {
       + Username : string
@@ -684,6 +692,10 @@ package "processing-server (C#)" {
       + Token : string
       + ExpiresAt : DateTime
       + MustChangePassword : bool
+    }
+    class "ChangePasswordRequestDto" as ApiChangePasswordRequestDto {
+      + CurrentPassword : string
+      + NewPassword : string
     }
     class LoginMapping <<static>> {
       + {static} ToDto(signedIn : SignedIn) : LoginResponseDto
@@ -806,6 +818,7 @@ package "dashboard (C#)" {
     }
     interface IAuthApi {
       + SignInAsync(request : LoginRequestDto, ct) : Task<LoginResponseDto?>
+      + ChangePasswordAsync(request : ChangePasswordRequestDto, ct) : Task<LoginResponseDto?>
     }
     interface ITokenSource {
       + GetTokenAsync() : Task<string?>
@@ -821,6 +834,10 @@ package "dashboard (C#)" {
       + Token : string
       + ExpiresAt : DateTime
       + MustChangePassword : bool
+    }
+    class "ChangePasswordRequestDto" as DashChangePasswordRequestDto {
+      + CurrentPassword : string
+      + NewPassword : string
     }
     class SignInSession <<record>> {
       Username : string
@@ -966,6 +983,8 @@ package "dashboard (C#)" {
     }
     class FakeAuthApi {
       + {static} Username : string = "organizer"
+      + {static} MinPasswordLength : int = 10
+      - _password : string?
     }
     class AuthorizationMessageHandler {
       # SendAsync(request, ct) : Task<HttpResponseMessage>
@@ -1052,6 +1071,7 @@ package "dashboard (C#)" {
     class AuthLayout <<razor>>
     class AuthService {
       + Login(username : string, password : string) : Task<bool>
+      + ChangePasswordAsync(currentPassword : string, newPassword : string) : Task<bool>
       + IsSignedIn() : Task<bool>
       + GetUsernameAsync() : Task<string?>
       + ClearAsync() : Task
@@ -1220,6 +1240,13 @@ EventsController ..> GeoPointMapping : ToDomain()
 EventsController ..> CEventNotFound : 404
 EventsController ..> CZoneNotFound : 404
 AuthController --> SignInService
+AuthController --> ChangePasswordService
+AuthController ..> ApiChangePasswordRequestDto
+ChangePasswordService --> IOrganizerRepository
+ChangePasswordService --> IPasswordHasher
+ChangePasswordService --> ITokenIssuer
+ChangePasswordService ..> SignedIn : <<create>>
+ChangePasswordService ..> Organizer : ChangePassword()
 AuthController ..> ApiLoginRequestDto
 AuthController ..> LoginMapping : ToDto()
 LoginMapping ..> ApiLoginResponseDto : <<create>>
@@ -1319,6 +1346,8 @@ HttpAuthApi --> ApiAddress
 FakeAuthApi ..|> IAuthApi
 IAuthApi ..> DashLoginRequestDto
 IAuthApi ..> DashLoginResponseDto
+IAuthApi ..> DashChangePasswordRequestDto
+IAuthApi ..> ApiValidationException : <<throws>>
 AuthorizationMessageHandler --> ITokenSource
 AuthorizationMessageHandler --> ISessionExpirationNotifier : 401
 SignalRHeatmapFeed --> ITokenSource : access_token
@@ -1344,7 +1373,7 @@ SessionExpirationNotifier --> SessionStore
 SessionExpirationNotifier ..> SignInAddress
 SignInAddress ..> ReturnUrls : SignInFor()
 Home --> AuthService : brugernavn
-Settings --> AuthService : brugernavn
+Settings --> AuthService : brugernavn, ChangePasswordAsync()
 NavMenu --> EventListService
 NavMenu --> CapacityBadgeService
 CapacityBadgeService --> IHeatmapFeed
@@ -1395,7 +1424,7 @@ note "Api -> SignalR/REST -> dashboard: de to sæt DTO'er\ner adskilte kopier ud
 ApiSnapshotDto .. N2
 N2 .. DashSnapshotDto
 
-note "Dashboard -> REST -> Api: EventDto, CreateEventRequestDto,\nEditEventRequestDto, CreateZoneRequestDto, EditZoneRequestDto,\nLoginRequestDto og LoginResponseDto findes på begge sider\nuden kodeafhængighed. Kontrakterne er contracts/schemas/rest/\nog Event/Zone i contracts/schemas/shared/common.v1.json" as N3
+note "Dashboard -> REST -> Api: EventDto, CreateEventRequestDto,\nEditEventRequestDto, CreateZoneRequestDto, EditZoneRequestDto,\nLoginRequestDto, LoginResponseDto og ChangePasswordRequestDto\nfindes på begge sider\nuden kodeafhængighed. Kontrakterne er contracts/schemas/rest/\nog Event/Zone i contracts/schemas/shared/common.v1.json" as N3
 DashEventDto .. N3
 N3 .. ApiEventDto
 
