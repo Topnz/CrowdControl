@@ -38,12 +38,12 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 > 6. ✔ Draft PR #81, merged 2026-12-09.
 >
 > **ID-31 change the password at first login** (`feat/id-31-first-login` from `main`, started 2026-12-09):
-> 1. SSD `ssd-foerste-login.puml` (ID-219).
-> 2. Api: a policy that answers 403 on everything but `/auth/*` while the token's `must_change_password` is true (`OrganizerAccountSeeder` on ID-19 already sets `MustChangePassword = true`).
-> 3. Dashboard (ID-199): after signing in, a message that sends the user to Settings until the password is changed (after `SignIn.razor`'s sign-in, from ID-19).
-> 4. Tests (ID-220) and `system-test-id31.md`.
-> 5. SD (ID-218); check UC7 (ID-224).
-> 6. Draft PR.
+> **Decided by the user 2026-12-10:** nothing is locked. The password is changed on Settings, and a notification (like the 90 % circles) shows until it is; the Api gets no 403 policy and the contract does not change. This breaks ID-31's AC2 ("Kodeordet skal skiftes, før resten af dashboardet kan bruges"): reword it with the team (`user-stories.md` is not changed until then).
+> 1. ✔ SSD `ssd-foerste-login.puml` (ID-219), 2026-12-10 (its UI texts are proposals until the user approves them).
+> 2. Dashboard (ID-199): after signing in with `MustChangePassword`, open Settings (AC1); a notification in the sidebar and on Settings until the password is changed (`OrganizerAccountSeeder` already sets `MustChangePassword = true`; ID-30's change clears it).
+> 3. Tests (ID-220) and `system-test-id31.md`.
+> 4. SD (ID-218); check UC7 (ID-224).
+> 5. Draft PR.
 >
 > **ID-19 sign in: done, PR #78 merged 2026-12-09** (what was built and decided: `decisions.md` §9.15, summary in §9.15 below). ID-237/198/231/213 can go to Done in Jira.
 >
