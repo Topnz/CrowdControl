@@ -27,7 +27,7 @@ every page (`CapacityBadgeService`, `NavMenu.razor`).
    `Dashboard – lokal` (preferably against the local main-db, not Neon).
 2. Start the participant simulator with its own festival and 200 participants, in your own
    terminal (it asks for the organizer's password, or reads `CROWDCONTROL_PASSWORD`):
-   `dotnet run --project tools/participant-simulator/src/CrowdControl.Simulator -- --duration 1h --bad-share 0`.
+   `dotnet run --project tools/participant-simulator/src/CrowdControl.Simulator -- --duration 15m --bad-share 0`.
    It creates "Simuleret festival …" with five stages whose capacities are a share of the
    participants (`Simulation/Festival.cs`); with 200 participants:
 
