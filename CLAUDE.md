@@ -21,7 +21,7 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 > **ID-30 change password** (`feat/id-30-change-password` from `main`, started 2026-12-09):
 > 1. ✔ SSD `ssd-skift-kodeord.puml` (ID-227), 2026-12-09.
 > 2. ✔ Contract: `ChangePasswordRequest.v1.json` (`currentPassword` min 1, `newPassword` min 10; the repeat is checked only in the dashboard) and `POST /auth/change-password` (200 with a new `LoginResponse` so `must_change_password` is cleared; 400 for a broken rule **and for a wrong current password**, keyed `currentPassword`; 401 only for a missing or expired token). **Decided by the user 2026-12-09:** a wrong current password is a 400, not a 401, because `AuthorizationMessageHandler` signs the organizer out on a 401 to a request with a token.
-> 3. Domain: `Organizer.ChangePassword(newHash)` (clears `MustChangePassword`) and the password rule (at least 10 characters, as Settings' `MinPasswordLength`).
+> 3. ✔ Domain: `Organizer.ChangePassword(newPassword, hash)` checks the rule (`Organizer.MinPasswordLength = 10`, ArgumentException with ParamName `newPassword`), stores `hash(newPassword)` and clears `MustChangePassword`; it takes the password, not a hash, so the rule lives in the domain without depending on `IPasswordHasher`. `OrganizerTests` (7 tests).
 > 4. Database (ID-232): `IOrganizerRepository.UpdateAsync` with `EfOrganizerRepository` and `InMemoryOrganizerRepository` (no migration).
 > 5. Processing server (ID-225): `ChangePasswordService` in `Application/SignIn/` (reuses `IPasswordHasher`, `ITokenIssuer`), `AuthController.ChangePassword`, a request in `Auth.http`.
 > 6. Dashboard (ID-200): `IAuthApi.ChangePasswordAsync` with `HttpAuthApi`/`FakeAuthApi`; wire `Settings.razor`'s `ChangePassword()`.
