@@ -1,4 +1,4 @@
-# POST /auth/login (ID-19). "password" is a placeholder: never commit the real one.
+# POST /auth/login (ID-19) and POST /auth/change-password (ID-30). "password" is a placeholder: never commit the real one.
 
 @baseUrl = http://localhost:5262
 
@@ -52,3 +52,47 @@ Accept: application/json
 POST {{baseUrl}}/hubs/heatmap/negotiate?negotiateVersion=1&access_token={{token}}
 Accept: application/json
 
+
+# POST /auth/change-password (ID-30). Run request 1 first for the token. Request 9 really changes
+# the password: afterwards, sign in with the new one (the new token replaces the old in "token").
+
+### 9. Change the password -> 200 with a new token, mustChangePassword false
+POST {{baseUrl}}/auth/change-password
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+    "currentPassword": "password",
+    "newPassword": "a-new-password"
+}
+
+> {% client.global.set("token", response.body.token); %}
+
+### 10. Wrong current password -> 400 keyed currentPassword (not 401)
+POST {{baseUrl}}/auth/change-password
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+    "currentPassword": "wrong_password",
+    "newPassword": "a-new-password"
+}
+
+### 11. New password shorter than 10 characters -> 400 keyed newPassword
+POST {{baseUrl}}/auth/change-password
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+    "currentPassword": "a-new-password",
+    "newPassword": "short"
+}
+
+### 12. Without a token -> 401
+POST {{baseUrl}}/auth/change-password
+Content-Type: application/json
+
+{
+    "currentPassword": "password",
+    "newPassword": "a-new-password"
+}
