@@ -26,9 +26,9 @@ note right of Ing : Gælder alle HTTP-kald
 
 Ing -> Proc : 9: HTTP GET /events/active
 Proc --> Ing : 10: HTTP 200 JSON List<Event(eventId, name, startTime, endTime,\nsendIntervalSeconds, area, zones)>
-note right of Ing : 9–10 at startup
+note right of Ing : 9–10 ved opstart. Kræver intet token ([AllowAnonymous], ID-19)
 Proc ->> MQ : 11: AMQP basic.publish("event-changes", "event.<type>") JSON Event / EventDeleted(eventId)
 MQ ->> Ing : 11.1: AMQP basic.deliver(deliveryTag) JSON Event / EventDeleted(eventId)
-note over Ing, Proc : 11–11.1: event.created/event.updated (ID-23) og event.deleted (ID-35).\nDashboardets kald står i protocol-event-changes og protocol-slet-event.
+note over Ing, Proc : 11–11.1: event.created/event.updated (ID-23) og event.deleted (ID-35).\nDashboardets kald står i protocol-log-ind, protocol-event-changes og protocol-slet-event.\nAlle dashboardets kald til Processing-server undtagen POST /auth/login sender\nAuthorization: Bearer <token> (SignalR: ?access_token=<token>); uden gyldigt token 401 (ID-19).
 
 @enduml
