@@ -1,0 +1,40 @@
+@startuml ssd-log-ind
+!include ../../styles/astah-style.iuml
+title SSD: Log ind (ID-19, UC7 Log ind & administrér konto)
+
+actor "Arrangør" as A
+participant ":CrowdControl" as S
+
+note over A, S
+  Forudsætning: udviklerne har oprettet arrangørens konto
+  (brugernavn og første kodeord). Der er ingen tilmelding.
+end note
+
+A -> S : åbnSide(side)
+alt arrangøren er ikke logget ind
+    S --> A : siden "Sign in"
+    A -> S : logInd(brugernavn, kodeord)
+    alt brugernavn eller kodeord mangler
+        S --> A : "Enter your username" / "Enter your password"
+    else brugernavn og kodeord passer
+        S --> A : den side, arrangøren ville åbne
+        note right of S
+          Arrangøren er logget ind, indtil fanen lukkes
+          eller logind-perioden (2 timer) udløber.
+        end note
+    else forkert brugernavn eller kodeord
+        S --> A : "Wrong username or password"
+    else systemet kan ikke nås
+        S --> A : "Could not sign in. Is the Api running?"
+    end
+else arrangøren er logget ind
+    S --> A : siden
+end
+
+note right of S
+  Uden login giver systemet ingen adgang
+  til dashboardet eller dets data.
+  Skift af kodeord ved første login er ID-31.
+end note
+
+@enduml
