@@ -14,17 +14,25 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 
 ApiAddress api = ApiAddress.From(builder.Configuration["ApiBaseUrl"], new Uri(builder.HostEnvironment.BaseAddress));
 
-builder.Services.AddScoped<AuthorizationMessageHandler>();
+// Signing in (ID-19): the session lives in sessionStorage (SessionStore), and every request to
+// the Api carries its token (AuthorizationMessageHandler). The handler depends on the store, not
+// on AuthService, which itself needs the HttpClient through IAuthApi.
+builder.Services.AddScoped<SessionStore>();
+builder.Services.AddScoped<ITokenSource>(serviceProvider => serviceProvider.GetRequiredService<SessionStore>());
+builder.Services.AddScoped<ISessionExpirationNotifier, SessionExpirationNotifier>();
+builder.Services.AddScoped<AuthService>();
 
 builder.Services.AddScoped(serviceProvider =>
 {
-    AuthorizationMessageHandler handler =
-        serviceProvider.GetRequiredService<AuthorizationMessageHandler>();
-
-    return new HttpClient(handler)
+    AuthorizationMessageHandler handler = new(
+        serviceProvider.GetRequiredService<ITokenSource>(),
+        serviceProvider.GetRequiredService<ISessionExpirationNotifier>())
     {
-        BaseAddress = api.BaseUrl
+        // A DelegatingHandler must be given the handler that really sends; in WebAssembly
+        // HttpClientHandler sends through the browser's fetch
+        InnerHandler = new HttpClientHandler()
     };
+    return new HttpClient(handler) { BaseAddress = api.BaseUrl };
 });
 
 // Where the data comes from (DataMode): ?feed=real|sim|fake in the address, remembered in the
@@ -38,15 +46,6 @@ builder.Services.AddEventsApi(api);
 builder.Services.AddAuthApi(api);
 builder.Services.AddHistoryApi();
 builder.Services.AddSingleton<DataModeAddress>();
-
-builder.Services.AddScoped<AuthService>();
-
-builder.Services.AddScoped<ITokenSource>(
-    serviceProvider => serviceProvider.GetRequiredService<AuthService>());
-    
-builder.Services.AddScoped<SessionExpirationNotifier>();
-builder.Services.AddScoped<ISessionExpirationNotifier>(
-    serviceProvider => serviceProvider.GetRequiredService<SessionExpirationNotifier>());
 
 builder.Services.AddScoped<MapService>();
 // The sidebar's and Home's event lists (ID-24), shared so the Api is asked once

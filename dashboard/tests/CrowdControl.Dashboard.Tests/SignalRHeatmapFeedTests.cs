@@ -14,7 +14,7 @@ public class SignalRHeatmapFeedTests
     [Fact]
     public async Task StartAsync_ApiDown_DoesNotThrow_AndIsNotConnected()
     {
-        SignalRHeatmapFeed feed = new SignalRHeatmapFeed(Unreachable);
+        SignalRHeatmapFeed feed = new SignalRHeatmapFeed(Unreachable, new NoToken());
 
         await feed.StartAsync();
         // Give the background attempt time to fail
@@ -27,7 +27,7 @@ public class SignalRHeatmapFeedTests
     [Fact]
     public async Task StartAsync_Twice_AndAgainAfterDispose_DoesNotThrow()
     {
-        SignalRHeatmapFeed feed = new SignalRHeatmapFeed(Unreachable);
+        SignalRHeatmapFeed feed = new SignalRHeatmapFeed(Unreachable, new NoToken());
 
         await feed.StartAsync();
         await feed.StartAsync();
@@ -45,5 +45,10 @@ public class SignalRHeatmapFeedTests
         await using FakeHeatmapFeed feed = new FakeHeatmapFeed();
 
         Assert.True(feed.IsConnected);
+    }
+
+    private sealed class NoToken : CrowdControl.Dashboard.Core.Ports.ITokenSource
+    {
+        public Task<string?> GetTokenAsync() => Task.FromResult<string?>(null);
     }
 }

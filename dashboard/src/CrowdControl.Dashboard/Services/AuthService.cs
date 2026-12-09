@@ -1,78 +1,41 @@
-using System.Text.Json;
 using CrowdControl.Dashboard.Core.Contracts;
 using CrowdControl.Dashboard.Core.Ports;
-using Microsoft.JSInterop;
+using CrowdControl.Dashboard.Core.State;
 
 namespace CrowdControl.Dashboard.Services;
 
-public class AuthService : ITokenSource
+/// <summary>
+/// Signing in (ID-19): asks <see cref="IAuthApi"/> and keeps the result in
+/// <see cref="SessionStore"/>. Pages use this; the HttpClient's handler only uses the store.
+/// </summary>
+public class AuthService
 {
     private readonly IAuthApi _authApi;
+    private readonly SessionStore _sessions;
 
-    private readonly CancellationTokenSource _disposed = new CancellationTokenSource();
-
-    private const string TokenStorageKey = "auth_token";
-
-    private readonly IJSRuntime _js;
-
-    public AuthService(IAuthApi authApi, IJSRuntime js)
+    public AuthService(IAuthApi authApi, SessionStore sessions)
     {
         _authApi = authApi;
-        _js = js;
+        _sessions = sessions;
     }
 
+    /// <summary>Signs in and keeps the token; false for a wrong username or password.</summary>
     public async Task<bool> Login(string username, string password)
     {
-        LoginRequestDto loginRequestDto = new LoginRequestDto { Username = username, Password = password };
-        LoginResponseDto? loginResponse = await _authApi.SignInAsync(loginRequestDto);
-
-        if(loginResponse == null)
+        LoginResponseDto? response = await _authApi.SignInAsync(new LoginRequestDto { Username = username.Trim(), Password = password });
+        if (response is null)
+        {
             return false;
+        }
 
-        await _js.InvokeVoidAsync("sessionStorage.setItem", TokenStorageKey, JsonSerializer.Serialize(loginResponse));
+        await _sessions.SaveAsync(SignInSession.From(username, response));
         return true;
     }
 
-    public async Task<bool> IsSignedIn()
-    {
-        string? storedData = await _js.InvokeAsync<string?>("sessionStorage.getItem", TokenStorageKey);
-        LoginResponseDto? sessionToken = storedData is null
-            ? null
-            : JsonSerializer.Deserialize<LoginResponseDto>(storedData);
+    public async Task<bool> IsSignedIn() => await _sessions.GetAsync() is not null;
 
-        if (sessionToken == null)
-            return false;
+    /// <summary>The signed-in organizer's username, or null when no one is signed in.</summary>
+    public async Task<string?> GetUsernameAsync() => (await _sessions.GetAsync())?.Username;
 
-        if (sessionToken.Token == null)
-            return false;
-
-        if (sessionToken.ExpiresAt <= TimeProvider.System.GetUtcNow().UtcDateTime)
-            return false;
-
-        return true;
-    }
-
-    public async Task<string?> GetTokenAsync()
-    {
-        string? storedData = await _js.InvokeAsync<string?>("sessionStorage.getItem", TokenStorageKey);
-        LoginResponseDto? sessionToken = storedData is null
-            ? null
-            : JsonSerializer.Deserialize<LoginResponseDto>(storedData);
-            
-        if(sessionToken == null)
-            return null;
-
-        if(sessionToken.Token == null)
-            return null;
-        
-        if (sessionToken.ExpiresAt <= TimeProvider.System.GetUtcNow().UtcDateTime)
-            return null;
-        
-        return sessionToken.Token;
-    }
-
-    public async Task ClearAsync()
-    {
-        await _js.InvokeVoidAsync("sessionStorage.removeItem", TokenStorageKey);
-    }
+    public Task ClearAsync() => _sessions.ClearAsync();
 }

@@ -60,9 +60,16 @@ public class DataModeRegistrationTests
         services.AddEventsApi(api);
         services.AddAuthApi(api);
         services.AddHistoryApi();
+        // The real feed sends the session's token (ID-19); no one is signed in here
+        services.AddScoped<ITokenSource>(_ => new NoToken());
         ServiceProvider provider = services.BuildServiceProvider();
         // As Program.cs does right after Build(), before any page resolves a source
         provider.GetRequiredService<CurrentDataMode>().Mode = mode;
         return provider;
+    }
+
+    private sealed class NoToken : ITokenSource
+    {
+        public Task<string?> GetTokenAsync() => Task.FromResult<string?>(null);
     }
 }

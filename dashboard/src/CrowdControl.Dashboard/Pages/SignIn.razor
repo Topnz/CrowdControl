@@ -1,17 +1,13 @@
 @page "/sign-in"
-
-
-@using CrowdControl.Dashboard.Services
-
-@using Microsoft.AspNetCore.Components
-@inject AuthService Auth
-
 @layout CrowdControl.Dashboard.Layout.AuthLayout
+@using CrowdControl.Dashboard.Core.State
+@using CrowdControl.Dashboard.Services
+@inject AuthService Auth
 @inject NavigationManager Navigation
 
-@* Sign In after the Balsamiq screen "Sign In" Both fields
-   must be filled in, then the page opens the last page. The error state
-   "Wrong username or password" is shown once the Api can answer it. *@
+@* Sign In after the Balsamiq screen "Sign In" (CLAUDE.md §1.5), ID-19. Both fields must be filled
+   in; the Api checks them (POST /auth/login, or FakeAuthApi with ?feed=fake: username "organizer",
+   any password). Afterwards the page that sent the organizer here opens (?returnUrl=…), or Home. *@
 
 <PageTitle>Sign in · CrowdControl</PageTitle>
 
@@ -24,7 +20,7 @@
 
     @if (loginError is not null)
     {
-        <div class="cc-alert cc-alert--error">@loginError</div>
+        <div class="cc-alert cc-alert--danger" role="alert">@loginError</div>
     }
 
     <form @onsubmit="Submit" novalidate>
@@ -46,46 +42,50 @@
                 <span class="cc-field-error">@passwordError</span>
             }
         </div>
-        <button type="submit" class="cc-btn cc-btn--primary cc-btn--block">Sign in</button>
+        <button type="submit" class="cc-btn cc-btn--primary cc-btn--block" disabled="@signingIn">Sign in</button>
     </form>
 </div>
 
 @code {
+    [SupplyParameterFromQuery]
+    public string? ReturnUrl { get; set; }
+
     private string username = "";
     private string password = "";
     private string? loginError;
     private string? usernameError;
     private string? passwordError;
+    private bool signingIn;
 
     private async Task Submit()
     {
-        loginError = "";
+        loginError = null;
         usernameError = string.IsNullOrWhiteSpace(username) ? "Enter your username" : null;
         passwordError = password.Length == 0 ? "Enter your password" : null;
-        if (usernameError is null && passwordError is null)
+        if (usernameError is not null || passwordError is not null || signingIn)
         {
-            if(await Auth.Login(username, password))
-            {
-                var uri = Navigation.ToAbsoluteUri(Navigation.Uri);
-                var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
-                string? returnUrl = query["returnUrl"];
+            return;
+        }
 
-                if (!string.IsNullOrWhiteSpace(returnUrl) &&
-                    returnUrl.StartsWith('/') &&
-                    !returnUrl.StartsWith("//"))
-                {
-                    Navigation.NavigateTo(returnUrl);
-                }
-                else
-                {
-                    Navigation.NavigateTo("");
-                }
-            }
-            else
+        signingIn = true;
+        try
+        {
+            if (await Auth.Login(username, password))
             {
-                loginError = "Wrong username or password";
+                Navigation.NavigateTo(ReturnUrls.AfterSignIn(ReturnUrl));
                 return;
             }
+            loginError = "Wrong username or password";
+        }
+        catch (HttpRequestException)
+        {
+            loginError = "Could not sign in. Is the Api running?";
+        }
+        finally
+        {
+            // The password is never kept on the page longer than needed
+            password = "";
+            signingIn = false;
         }
     }
 }

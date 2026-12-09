@@ -3,6 +3,7 @@
 @using CrowdControl.Dashboard.Services
 @implements IDisposable
 @inject EventListService EventList
+@inject AuthService Auth
 
 @* Home after the Balsamiq screen "Dashboard / Home" (CLAUDE.md §1.5): a welcome, three counters
    from the same lists as the sidebar (ID-24), a quick guide and the privacy promises. The two
@@ -16,7 +17,7 @@
 <div class="cc-home">
 <header class="cc-page-header">
     <div>
-        <h1>Welcome back, organizer</h1>
+        <h1>Welcome back, @username</h1>
         <p class="cc-page-header__subtitle">CrowdControl gives you a live, anonymous overview of how crowds move at your events.</p>
     </div>
     <div class="cc-actions">
@@ -88,8 +89,12 @@
     private int? UpcomingCount => Lists is null ? null : Lists.Active.Count - RunningCount;
     private int? PastCount => Lists?.Past.Count;
 
+    // The signed-in organizer (ID-19); the layout only shows Home to someone signed in
+    private string username = "";
+
     protected override async Task OnInitializedAsync()
     {
+        username = await Auth.GetUsernameAsync() ?? "";
         EventList.Changed += OnListsChanged;
         await EventList.StartAsync();
     }

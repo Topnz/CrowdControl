@@ -1,30 +1,64 @@
 @using CrowdControl.Dashboard.Services
 @inherits LayoutComponentBase
+@implements IDisposable
 
 @inject AuthService Auth
 @inject NavigationManager Navigation
 
-@* The frame of every page (Balsamiq "Templates"): the floating sidebar and the main area (CLAUDE.md §1.5, §1.6). *@
-<div class="cc-app cc-layout">
-    <aside class="cc-sidebar">
-        <NavMenu />
-    </aside>
+@* The frame of every page (Balsamiq "Templates"): the floating sidebar and the main area (CLAUDE.md §1.5, §1.6).
+   Every page with this layout needs a signed-in organizer (ID-19): without a valid session, Sign In
+   opens and comes back here afterwards. The sidebar and the page are only shown once the session
+   is checked, so they never call the Api without a token. *@
+@if (signedIn)
+{
+    <div class="cc-app cc-layout">
+        <aside class="cc-sidebar">
+            <NavMenu />
+        </aside>
 
-    <main class="cc-main">
-        @Body
-    </main>
-</div>
+        <main class="cc-main">
+            @Body
+        </main>
+    </div>
+}
 
 @code
 {
+    private bool signedIn;
+
     protected override async Task OnInitializedAsync()
     {
-        bool isSignedIn = await Auth.IsSignedIn();
-
-        if(!isSignedIn)
-        {
-            string returnUrl = Navigation.ToBaseRelativePath(Navigation.Uri);
-            Navigation.NavigateTo($"/sign-in?returnUrl={Uri.EscapeDataString(returnUrl)}");
-        }
+        // The layout stays while the organizer clicks around, so the session is checked again on
+        // every navigation (it may have expired meanwhile)
+        Navigation.LocationChanged += OnLocationChanged;
+        await CheckAsync();
     }
+
+    private async void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        // Opening Sign In also passes here before this layout is gone; do not send it there again
+        if (Navigation.ToBaseRelativePath(e.Location).StartsWith("sign-in", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+        await InvokeAsync(CheckAsync);
+    }
+
+    private async Task CheckAsync()
+    {
+        if (await Auth.IsSignedIn())
+        {
+            if (!signedIn)
+            {
+                signedIn = true;
+                StateHasChanged();
+            }
+            return;
+        }
+
+        signedIn = false;
+        Navigation.NavigateTo(SignInAddress.For(Navigation));
+    }
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
 }
