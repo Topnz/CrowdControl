@@ -54,8 +54,8 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 > 6. Draft PR.
 >
 > **ID-19 sign in** (`feat/id-19-sign-in`, the user's since 2026-12-09; ID-237 In Progress, ID-198/231/213 In Review). Priority before ID-27 (decided by the user 2026-12-09), since ID-30/31/32 wait for it:
-> 1. Fix steps 7–9 (`InnerHandler` on `AuthorizationMessageHandler`, `SignalRHeatmapFeedTests`, `returnUrl`, the empty error box, the username from the token in the sidebar and Settings).
-> 2. Steps 10–15 (tests ID-216, SSD ID-215, SD ID-214, use cases ID-223), then a PR to `main`.
+> 1. ~~Fix steps 7–9~~ (done 2026-12-09, `5fcd3af`: inner handler and no DI cycle, every page guarded by `MainLayout`, `returnUrl`, the danger alert, the username from the session on Home and Settings; tried in Chrome against the Api and with `?feed=fake`).
+> 2. ~~Steps 10–12~~ (done 2026-12-09, `b430c63`: the simulator signs in with `--username` and `CROWDCONTROL_PASSWORD`, `Events.http` uses the token from `Auth.http`, README "Sign-in (ID-19)"; ingestion's startup sync works against the locked Api; tests in all three solutions). Step 13: new `ssd-log-ind`, `sd-log-ind`, `protocol-log-ind` done; the existing diagrams (C1/C2/C3, both class diagrams, the six SSDs' "Login (ID-19) er ikke lavet endnu", `protocol-overview`, C4, UC7) wait for the user to approve the difference list. PR to `main` opened as a draft until they are done.
 > 3. After ID-19 is merged: retarget the stacked PRs to `main` and merge them in order (ID-30 and ID-32, then ID-31).
 >
 > **Every branch:** `dotnet build` + `dotnet test` in `processing-server/` and `dashboard/` (check the counts went up), render each changed `.puml`, run the story's system test in a browser. If ID-19 is not on main at the sprint's end (10 Dec), the stacked branches wait as draft PRs: tell the team which stories are done but blocked by ID-19.
