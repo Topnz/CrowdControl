@@ -2,9 +2,9 @@
 ' Class diagram for the whole system, drawn from the code as it is now (checked 2026-12-07).
 ' One package per Maven module / .NET project. Only finished stories and sprint 4 are shown;
 ' code for backlog stories (history playback ID-37/38: IHistoryApi, FakeHistoryApi,
-' UnavailableHistoryApi, HistorySummary, EventHistoryDto; sign-in ID-19: SignIn, AuthLayout)
-' and the demo data behind MainDbSeeder (DemoCatalogue etc.) are left out. ID-27 (zone capacity)
+' UnavailableHistoryApi, HistorySummary, EventHistoryDto) and the demo data behind MainDbSeeder (DemoCatalogue etc.) are left out. ID-27 (zone capacity)
 ' is drawn although it is not in sprint 4, since it is merged (decided by the user, 2026-12-07).
+' Sign-in (ID-19, sprint 5) is drawn from feat/id-19-sign-in (2026-12-09).
 ' class-diagram.asta holds the same model in Astah.
 !include ../../styles/class-style.iuml
 left to right direction
@@ -440,6 +440,36 @@ package "processing-server (C#)" {
       Events : int
       HistoryEntries : int
     }
+    class SignInService {
+      + SignInAsync(username : string, password : string, ct) : Task<SignedIn?>
+    }
+    class OrganizerAccountSeeder {
+      + CreateMissingAsync(accounts : IEnumerable<InitialAccount>, ct) : Task<int>
+    }
+    interface IOrganizerRepository {
+      + GetByUsernameAsync(username : string, ct) : Task<Organizer?>
+      + AddAsync(organizer : Organizer, ct) : Task
+    }
+    interface IPasswordHasher {
+      + Hash(password : string) : string
+      + Verify(hash : string, password : string) : bool
+    }
+    interface ITokenIssuer {
+      + Issue(organizer : Organizer) : IssuedToken
+    }
+    class IssuedToken <<record>> {
+      Token : string
+      ExpiresAt : DateTime
+    }
+    class SignedIn <<record>> {
+      Token : string
+      ExpiresAt : DateTime
+      MustChangePassword : bool
+    }
+    class InitialAccount <<record>> {
+      Username : string
+      InitialPassword : string
+    }
   }
 
   package "CrowdControl.Infrastructure.Messaging" as cmsg {
@@ -543,6 +573,12 @@ package "processing-server (C#)" {
       + {static} Normalize(connectionString : string) : string
       + {static} Describe(normalizedConnectionString : string) : string
     }
+    class EfOrganizerRepository {
+      - db : MainDbContext
+    }
+    class InMemoryOrganizerRepository {
+      - _organizers : ConcurrentDictionary<string, Organizer>
+    }
     class PersistenceServiceCollectionExtensions <<static>> {
       + {static} AddPersistence(...) : IServiceCollection
     }
@@ -636,6 +672,40 @@ package "processing-server (C#)" {
       + X : int
       + Y : int
       + Count : int
+    }
+    class AuthController {
+      + Login(request : LoginRequestDto, ct) : Task<ActionResult<LoginResponseDto>>
+    }
+    class "LoginRequestDto" as ApiLoginRequestDto {
+      + Username : string
+      + Password : string
+    }
+    class "LoginResponseDto" as ApiLoginResponseDto {
+      + Token : string
+      + ExpiresAt : DateTime
+      + MustChangePassword : bool
+    }
+    class LoginMapping <<static>> {
+      + {static} ToDto(signedIn : SignedIn) : LoginResponseDto
+    }
+    class JwtTokenIssuer {
+      - _signingCredentials : SigningCredentials
+      - _timeProvider : TimeProvider
+    }
+    class JwtOptions {
+      + Issuer : string?
+      + Audience : string?
+      + SigningKey : string?
+      + LifetimeMinutes : int = 120
+      + CreateSigningKey() : SecurityKey
+    }
+    class AspNetPasswordHasher
+    class OrganizerAccountStartup <<static>> {
+      + {static} CreateMissingAccountsAsync(app : WebApplication, ct) : Task
+    }
+    class OrganizerAccountOptions {
+      + Username : string?
+      + InitialPassword : string?
     }
     class "ZoneCountDto" as ApiZoneCountDto {
       + Name : string
@@ -733,6 +803,36 @@ package "dashboard (C#)" {
       + Name : string
       + Capacity : int?
       + Count : int
+    }
+    interface IAuthApi {
+      + SignInAsync(request : LoginRequestDto, ct) : Task<LoginResponseDto?>
+    }
+    interface ITokenSource {
+      + GetTokenAsync() : Task<string?>
+    }
+    interface ISessionExpirationNotifier {
+      + OnTokenExpiredAsync() : Task
+    }
+    class "LoginRequestDto" as DashLoginRequestDto {
+      + Username : string
+      + Password : string
+    }
+    class "LoginResponseDto" as DashLoginResponseDto {
+      + Token : string
+      + ExpiresAt : DateTime
+      + MustChangePassword : bool
+    }
+    class SignInSession <<record>> {
+      Username : string
+      Token : string
+      ExpiresAtUtc : DateTime
+      MustChangePassword : bool
+      + {static} From(username : string, response : LoginResponseDto) : SignInSession
+      + IsValidAt(nowUtc : DateTime) : bool
+    }
+    class ReturnUrls <<static>> {
+      + {static} SignInFor(relativePath : string) : string
+      + {static} AfterSignIn(returnUrl : string?) : string
     }
     class EventLists {
       + Active : IReadOnlyList<EventDto>
@@ -860,10 +960,21 @@ package "dashboard (C#)" {
       + {static} From(template : string?, dashboardAddress : Uri) : ApiAddress
       + Resolve(path : string) : Uri
     }
+    class HttpAuthApi {
+      - _api : ApiAddress
+      - _httpClient : HttpClient
+    }
+    class FakeAuthApi {
+      + {static} Username : string = "organizer"
+    }
+    class AuthorizationMessageHandler {
+      # SendAsync(request, ct) : Task<HttpResponseMessage>
+    }
     class ServiceCollectionExtensions <<static>> {
       + {static} AddDataMode() : IServiceCollection
       + {static} AddHeatmapFeed(api : ApiAddress) : IServiceCollection
       + {static} AddEventsApi(api : ApiAddress) : IServiceCollection
+      + {static} AddAuthApi(api : ApiAddress) : IServiceCollection
     }
   }
 
@@ -935,6 +1046,25 @@ package "dashboard (C#)" {
       + OnDeleted : EventCallback<Guid>
     }
     class PlaceSearch <<razor>>
+    class SignIn <<razor>> {
+      + ReturnUrl : string?
+    }
+    class AuthLayout <<razor>>
+    class AuthService {
+      + Login(username : string, password : string) : Task<bool>
+      + IsSignedIn() : Task<bool>
+      + GetUsernameAsync() : Task<string?>
+      + ClearAsync() : Task
+    }
+    class SessionStore {
+      + GetAsync() : Task<SignInSession?>
+      + SaveAsync(session : SignInSession) : Task
+      + ClearAsync() : Task
+    }
+    class SessionExpirationNotifier
+    class SignInAddress <<static>> {
+      + {static} For(navigation : NavigationManager) : string
+    }
   }
 }
 
@@ -1089,6 +1219,28 @@ EventsController ..> ZoneMapping : ToDto()
 EventsController ..> GeoPointMapping : ToDomain()
 EventsController ..> CEventNotFound : 404
 EventsController ..> CZoneNotFound : 404
+AuthController --> SignInService
+AuthController ..> ApiLoginRequestDto
+AuthController ..> LoginMapping : ToDto()
+LoginMapping ..> ApiLoginResponseDto : <<create>>
+SignInService --> IOrganizerRepository
+SignInService --> IPasswordHasher
+SignInService --> ITokenIssuer
+SignInService ..> SignedIn : <<create>>
+OrganizerAccountSeeder --> IOrganizerRepository
+OrganizerAccountSeeder --> IPasswordHasher
+OrganizerAccountSeeder ..> Organizer : <<create>>
+IOrganizerRepository ..> Organizer
+ITokenIssuer ..> IssuedToken
+JwtTokenIssuer ..|> ITokenIssuer
+JwtTokenIssuer --> JwtOptions
+AspNetPasswordHasher ..|> IPasswordHasher
+EfOrganizerRepository ..|> IOrganizerRepository
+EfOrganizerRepository --> MainDbContext : db
+InMemoryOrganizerRepository ..|> IOrganizerRepository
+OrganizerAccountStartup ..> OrganizerAccountSeeder
+OrganizerAccountStartup ..> OrganizerAccountOptions
+OrganizerAccountStartup ..> InitialAccount : <<create>>
 EventMapping ..> ApiEventDto : <<create>>
 EventMapping ..> ZoneMapping
 ZoneMapping ..> ApiZoneDto : <<create>>
@@ -1160,6 +1312,16 @@ ServiceCollectionExtensions ..> SimulatedHeatmapFeed : vælger efter DataMode
 ServiceCollectionExtensions ..> FakeHeatmapFeed : vælger efter DataMode
 ServiceCollectionExtensions ..> HttpEventsApi : vælger efter DataMode
 ServiceCollectionExtensions ..> FakeEventsApi : vælger efter DataMode
+ServiceCollectionExtensions ..> HttpAuthApi : vælger efter DataMode
+ServiceCollectionExtensions ..> FakeAuthApi : vælger efter DataMode
+HttpAuthApi ..|> IAuthApi
+HttpAuthApi --> ApiAddress
+FakeAuthApi ..|> IAuthApi
+IAuthApi ..> DashLoginRequestDto
+IAuthApi ..> DashLoginResponseDto
+AuthorizationMessageHandler --> ITokenSource
+AuthorizationMessageHandler --> ISessionExpirationNotifier : 401
+SignalRHeatmapFeed --> ITokenSource : access_token
 
 ' --- Dashboard: UI
 MapService --> IHeatmapFeed
@@ -1168,6 +1330,21 @@ EventListService --> IEventsApi
 EventListService --> EventLists
 DataModeAddress --> CurrentDataMode
 MainLayout --> NavMenu
+MainLayout --> AuthService : IsSignedIn()
+MainLayout ..> SignInAddress
+SignIn --> AuthService
+SignIn ..> ReturnUrls : AfterSignIn()
+SignIn ..> AuthLayout
+AuthService --> IAuthApi
+AuthService --> SessionStore
+SessionStore ..|> ITokenSource
+SessionStore ..> SignInSession
+SessionExpirationNotifier ..|> ISessionExpirationNotifier
+SessionExpirationNotifier --> SessionStore
+SessionExpirationNotifier ..> SignInAddress
+SignInAddress ..> ReturnUrls : SignInFor()
+Home --> AuthService : brugernavn
+Settings --> AuthService : brugernavn
 NavMenu --> EventListService
 NavMenu --> CapacityBadgeService
 CapacityBadgeService --> IHeatmapFeed
@@ -1218,7 +1395,7 @@ note "Api -> SignalR/REST -> dashboard: de to sæt DTO'er\ner adskilte kopier ud
 ApiSnapshotDto .. N2
 N2 .. DashSnapshotDto
 
-note "Dashboard -> REST -> Api: EventDto, CreateEventRequestDto,\nEditEventRequestDto, CreateZoneRequestDto og\nEditZoneRequestDto findes på begge sider\nuden kodeafhængighed. Kontrakterne er contracts/schemas/rest/\nog Event/Zone i contracts/schemas/shared/common.v1.json" as N3
+note "Dashboard -> REST -> Api: EventDto, CreateEventRequestDto,\nEditEventRequestDto, CreateZoneRequestDto, EditZoneRequestDto,\nLoginRequestDto og LoginResponseDto findes på begge sider\nuden kodeafhængighed. Kontrakterne er contracts/schemas/rest/\nog Event/Zone i contracts/schemas/shared/common.v1.json" as N3
 DashEventDto .. N3
 N3 .. ApiEventDto
 
