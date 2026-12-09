@@ -28,7 +28,8 @@ zone's corners movable on the map, and **Confirm** (the same button) saves with
 3. On `http://localhost:5111/edit-event/{eventId}` create two zones as in ID-25: `Orange Scene`
    (max capacity `500`) and `Arena`, both inside the area.
 4. For TC-07, start the participant simulator against the event:
-   `dotnet run --project tools/participant-simulator/src/CrowdControl.Simulator -- --event <eventId> --keep`.
+   `dotnet run --project tools/participant-simulator/src/CrowdControl.Simulator -- --event <eventId>`
+   (an existing event is never deleted by the simulator; `--keep` is only for a festival it creates).
 
 ## 2. Test cases
 
@@ -37,18 +38,18 @@ Text in quotes is the exact English text the page shows.
 
 | ID | Steps | Expected result | AC | Result |
 |---|---|---|---|---|
-| TC-01 Rename a zone | In the row `Orange Scene` click **Edit**, change the name to `Orange Stage`, click **Confirm**. | "Zone "Orange Stage" is saved." The row and the map label show `Orange Stage`; reloading the page shows it too. | AC1 | |
-| TC-02 Change the capacity | **Edit** on `Orange Stage`, set max capacity to `1000`, **Confirm**. | The row shows `1,000` and "Notify at" `900 participants`. | AC1 | |
-| TC-03 Remove the capacity | **Edit**, empty the capacity field, **Confirm**. | The row shows `–` for capacity and notify at. | AC1 | |
-| TC-04 Redraw the area | **Redraw** on `Arena`, move a corner inside the event's area, **Confirm**. | "Zone "Arena" is saved." The zone is drawn with the new corner and no corner handles are left on the map; reloading the page shows the same shape. | AC1 | |
-| TC-05 Name of another zone | **Edit** on `Arena`, type `orange stage`, **Confirm**. | "The name is missing, or the event already has a zone with that name." The row stays in edit mode; nothing is saved. | AC1 | |
-| TC-06 Area outside the event | **Redraw** on `Arena`, move a corner outside the grey area, **Confirm**. | "The zone must lie inside the event's saved area, and its edges must not cross." The drawing stays open to be corrected; nothing is saved. | AC1 | |
-| TC-07 The overview follows at once | With the simulator running, open Active Event in a second tab. In Edit Event, rename `Arena` to `Arena Nord` and redraw it smaller. | Within the next snapshot (a few seconds) Active Event's zone list and map show `Arena Nord` with a count for the new area, without reloading. | AC2 | |
-| TC-08 Zone deleted meanwhile | Open Edit Event in two tabs. Delete `Arena Nord` in tab 1. In tab 2, **Edit** it and **Confirm**. | "Zone "Arena Nord" no longer exists." The row and the zone on the map disappear in tab 2. | – | |
-| TC-09 Ingestion-server sees the change | Run request **8** (`GET /events/active`) in `Events.http`. | The event's `zones` has the new names, areas and capacities (sent to ingestion as `event.updated`). | AC2 | |
-| TC-10 Redrawn zone deleted meanwhile | Create a zone `Temp` inside the area. Open Edit Event in two tabs. In tab 2 click **Redraw** on `Temp` and move a corner. In tab 1 delete `Temp`. In tab 2 click **Confirm**. | "Zone "Temp" no longer exists." The row and the zone on the map disappear in tab 2, no corner handles are left, and the drawing is not opened again. | – | |
+| TC-01 Rename a zone | In the row `Orange Scene` click **Edit**, change the name to `Orange Stage`, click **Confirm**. | "Zone "Orange Stage" is saved." The row and the map label show `Orange Stage`; reloading the page shows it too. | AC1 || OK: message shown, row and map label `Orange Stage`, also after a reload |
+| TC-02 Change the capacity | **Edit** on `Orange Stage`, set max capacity to `1000`, **Confirm**. | The row shows `1,000` and "Notify at" `900 participants`. | AC1 || OK: `1,000` and `900 participants` |
+| TC-03 Remove the capacity | **Edit**, empty the capacity field, **Confirm**. | The row shows `–` for capacity and notify at. | AC1 || OK: `–` in both columns |
+| TC-04 Redraw the area | **Redraw** on `Arena`, move a corner inside the event's area, **Confirm**. | "Zone "Arena" is saved." The zone is drawn with the new corner and no corner handles are left on the map; reloading the page shows the same shape. | AC1 || OK: new shape saved and shown after a reload; no handles left |
+| TC-05 Name of another zone | **Edit** on `Arena`, type `orange stage`, **Confirm**. | "The name is missing, or the event already has a zone with that name." The row stays in edit mode; nothing is saved. | AC1 || OK: message shown, row stays in edit mode; the Api still has `Arena` |
+| TC-06 Area outside the event | **Redraw** on `Arena`, move a corner outside the grey area, **Confirm**. | "The zone must lie inside the event's saved area, and its edges must not cross." The drawing stays open to be corrected; nothing is saved. | AC1 || OK: message shown, drawing stays open; the Api still has the old corners |
+| TC-07 The overview follows at once | With the simulator running, open Active Event in a second tab. In Edit Event, rename `Arena` to `Arena Nord` and redraw it smaller. | Within the next snapshot (a few seconds) Active Event's zone list and map show `Arena Nord` with a count for the new area, without reloading. | AC2 || OK: `Arena Nord` shown at once; its count went from 65 to 23 after the smaller drawing, without reloading |
+| TC-08 Zone deleted meanwhile | Open Edit Event in two tabs. Delete `Arena Nord` in tab 1. In tab 2, **Edit** it and **Confirm**. | "Zone "Arena Nord" no longer exists." The row and the zone on the map disappear in tab 2. | – || OK: message shown, row and zone on the map disappear |
+| TC-09 Ingestion-server sees the change | Run request **8** (`GET /events/active`) in `Events.http`. | The event's `zones` has the new names, areas and capacities. Ingestion's event-db has the same names and corners (table `zones` and `zone_boundaries`; it keeps no capacity), sent as `event.updated`. | AC2 || OK: request 8 and event-db have `Orange Stage` and `Arena Nord` with the same corners |
+| TC-10 Redrawn zone deleted meanwhile | Create a zone `Temp` inside the area. Open Edit Event in two tabs. In tab 2 click **Redraw** on `Temp` and move a corner. In tab 1 delete `Temp`. In tab 2 click **Confirm**. | "Zone "Temp" no longer exists." The row and the zone on the map disappear in tab 2, no corner handles are left, and the drawing is not opened again. | – || OK: message shown, row and zone on the map disappear, no handles, the drawing is not reopened |
 
-Tested by: · Date: · Commit:
+Tested by: Claude Code in Chrome (lokal: docker, ingestion, Api and dashboard in `lokal`, 200 simulated participants) · Date: 2026-12-09 · Commit: `fbc2608` (plus the test-file commits after it)
 
 ## 3. Traceability
 
