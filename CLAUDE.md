@@ -16,7 +16,7 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 >
 > **ID-34 edit a zone: done, PR #77 merged 2026-12-09.** ID-238/212/197 can go to Done in Jira. `EditZoneEndpointTests` uses `CreateSignedInClient()` since main was merged into ID-19.
 >
-> **ID-27 zone capacity** (`docs/id-27-close`, PR to `main`): steps 1–4 done 2026-12-09 (contracts unchanged; `ssd-zonekapacitet`, `sd-zonekapacitet`; tests for small capacities, no level, capacity in the snapshot; `system-test-id27.md` 9/9 OK). Left: ask the team (ID-221) whether UC4 should also name the 90 % warning (it only says "over sin kapacitet"), whether the sidebar circle is "en notifikation i dashboardet", and where the 90 % rule lives (§9.13). After the merge, ID-202/208/203/205/206/207 to Done.
+> **ID-27 zone capacity** (`docs/id-27-close`, PR to `main`): steps 1–4 done 2026-12-09 (contracts unchanged; `ssd-zonekapacitet`, `sd-zonekapacitet`; tests for small capacities, no level, capacity in the snapshot; `system-test-id27.md` 9/9 OK). Decided 2026-12-09: UC4 names the 90 % warning, and the sidebar's amber circle is ID-27's notification (both in `user-stories.md`). Left: where the 90 % rule lives (§9.13). After the merge, ID-202/208/203/205/206/207 to Done.
 >
 > **ID-30 change password** (`feat/id-30-change-password` from `main`):
 > 1. SSD `ssd-skift-kodeord.puml` (ID-227).

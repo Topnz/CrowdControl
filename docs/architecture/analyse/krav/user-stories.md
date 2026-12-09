@@ -56,6 +56,7 @@ o	Acceptkriterier: En ny zone vises i det live overblik straks efter oprettelse.
 •	ID-27. Som Arrangør, ønsker jeg at kunne sætte en maks. begrænsning på antallet af deltagere i en zone og blive underrettet, hvis antallet af deltagere rammer 90% af denne begrænsning, så jeg kan opdage farlige og undgå ophobninger.
 o	Beskrivelse: Hver zone kan have en kapacitet. Arrangøren får en notifikation i dashboardet, når antallet af deltagere når 90 % af kapaciteten, og zonen markeres tydeligt, når kapaciteten overskrides.
 o	Acceptkriterier: En zone kan have en kapacitetsgrænse. Når antallet af deltagere overstiger kapaciteten, markeres zonen tydeligt. Når antallet når 90 % af kapaciteten, får arrangøren en notifikation i dashboardet.
+o	Note: Notifikationen er den gule cirkel ved eventet i sidebaren, med antallet af zoner på mindst 90 %; den ses på alle sider (besluttet 2026-12-09).
 •	ID-34. Som Arrangør, ønsker jeg at kunne redigere zoner i mit event, så jeg kan rette en forkert tegnet zone eller ændre dens kapacitet.
 o	Beskrivelse: Arrangøren kan ændre en zones navn, område og kapacitet. Overblikket bruger de nye værdier med det samme.
 o	Acceptkriterier: Arrangøren kan ændre zonens navn, område og kapacitet. Overblikket bruger de nye værdier straks efter ændringen.
@@ -111,7 +112,7 @@ UC3 – Administrér event (ID-7)
 •	Stories: ID-13, ID-23, ID-24, ID-33, ID-35
 UC4 – Administrér zone (ID-8)
 •	Aktør: Arrangør
-•	Summary: Arrangøren tegner navngivne zoner inden for et events område og kan give hver zone en maksimal kapacitet. Zoner kan redigeres og slettes. En ny zone vises med det samme i overblikket med antal deltagere. Arrangøren får besked, når en zone er over sin kapacitet.
+•	Summary: Arrangøren tegner navngivne zoner inden for et events område og kan give hver zone en maksimal kapacitet. Zoner kan redigeres og slettes. En ny zone vises med det samme i overblikket med antal deltagere. Arrangøren får besked, når en zone når 90 % af sin kapacitet, og zonen markeres, når den er over kapaciteten.
 •	Stories: ID-25, ID-26, ID-27, ID-34, ID-36
 UC5 – Overvåg event (ID-9)
 •	Aktør: Arrangør
