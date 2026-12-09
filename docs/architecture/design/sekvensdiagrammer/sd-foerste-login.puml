@@ -1,0 +1,74 @@
+@startuml sd-foerste-login
+!include ../../styles/astah-style.iuml
+title SD: Skift kodeord ved første login (ID-31, UC7 Log ind & administrér konto)
+
+actor "Arrangør" as A
+box "Dashboard (Blazor WebAssembly)" #FFFFFF
+    participant "SignIn.razor" as Page
+    participant "AuthService" as Auth
+    participant "SessionStore\n(ITokenSource)" as Store
+    participant "ReturnUrls" as Urls
+    participant "NavMenu.razor" as Nav
+    participant "Settings.razor" as Settings
+end box
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "AuthController" as Ctrl
+end box
+
+note over A, Ctrl
+  Forudsætning: OrganizerAccountSeeder har oprettet kontoen med
+  MustChangePassword = true (ID-19). Intet er låst, mens kodeordet ikke er
+  skiftet: Api'et svarer som ellers, og alle sider kan bruges (besluttet 2026-12-10).
+end note
+
+== Første login (detaljer i sd-log-ind) ==
+A -> Page : logInd("organizer", udleveretKodeord)\nfra fx /sign-in?returnUrl=%2Fcreate-event
+Page -> Auth : Login(username, password)
+Auth -> Ctrl : POST /auth/login (via HttpAuthApi)
+Ctrl --> Auth : 200 LoginResponse(token, expiresAt,\nmustChangePassword = true)
+Auth -> Store : SaveAsync(SignInSession)
+Auth -> Auth : SessionChanged
+Auth --> Page : true
+Page -> Auth : MustChangePasswordAsync()
+Auth -> Store : GetAsync()
+Store --> Auth : SignInSession(MustChangePassword = true)
+Auth --> Page : true
+Page -> Urls : AfterSignIn(returnUrl, mustChangePassword: true)
+Urls --> Page : "settings" (returnUrl bruges ikke)
+Page -> Page : NavigateTo("settings")
+
+== Påmindelserne ==
+Nav -> Auth : MustChangePasswordAsync()
+Auth --> Nav : true
+Nav --> A : gul "!" efter "Settings" ("Change your password")
+Settings -> Auth : MustChangePasswordAsync()
+Auth --> Settings : true
+Settings --> A : "You are still using the password you were given.\nChoose your own password."
+
+alt arrangøren skifter kodeordet (detaljer i sd-skift-kodeord)
+    A -> Settings : "Change password"
+    Settings -> Auth : ChangePasswordAsync(currentPassword, newPassword)
+    Auth -> Ctrl : POST /auth/change-password (via HttpAuthApi)
+    Ctrl --> Auth : 200 LoginResponse(mustChangePassword = false)
+    Auth -> Store : SaveAsync(SignInSession)
+    Auth -> Nav : SessionChanged
+    Nav -> Auth : MustChangePasswordAsync()
+    Auth --> Nav : false
+    Nav --> A : markeringen forsvinder
+    Auth --> Settings : true
+    Settings -> Auth : MustChangePasswordAsync()
+    Auth --> Settings : false
+    Settings --> A : "Your password has been changed"\n(beskeden forsvinder)
+else arrangøren bruger resten af dashboardet
+    A -> Nav : åbner en anden side
+    Nav --> A : siden, med markeringen ved "Settings"
+end
+
+note over Page, Urls
+  Næste login med det nye kodeord: AfterSignIn(returnUrl, false)
+  åbner den side, arrangøren ville åbne.
+  Med ?feed=fake svarer FakeAuthApi mustChangePassword = true,
+  indtil kodeordet er skiftet (glemmes, når siden genindlæses).
+end note
+
+@enduml
