@@ -35,7 +35,7 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 > 3. ✔ ID-230 "Implementer Authentication og Authorization med JSON Web Tokens (Dashboard og Processing)": done with ID-19 (§9.15), nothing left (the user, 2026-12-09); can go to Done in Jira.
 > 4. ✔ Tests (ID-235): the unit tests came with step 2 (dashboard 257); `system-test-id32.md` 8/8 OK on 2026-12-09 in Chrome (own database `id32test` on the docker main-db, dropped afterwards). The hub's WebSocket was watched: it closes at sign-out and on a 401, and a new one opens after signing in again.
 > 5. ✔ SD `sd-log-ud.puml` (ID-233); the 401 branch in `sd-log-ind`/`sd-skift-kodeord` and the note in `sd-zonekapacitet` point to it; both class diagrams (`IHeatmapFeed.StopAsync`, `CapacityBadges.Clear`, `SessionStore.Cleared`, `AuthService.SignOutAsync`, NavMenu → AuthService, CapacityBadgeService → SessionStore; in the `.asta` `Cleared` is the root class `event Func` with the type modifier `<Task>`, because Astah's `event Func` template has two parameters); C3 dashboard; UC7 unchanged (ID-236: it already says the organizer can sign out).
-> 6. Draft PR.
+> 6. ✔ Draft PR #81 (2026-12-09). After the merge, ID-234/201/235/233/236 and ID-230 to Done in Jira.
 >
 > **ID-31 change the password at first login** (`feat/id-31-first-login` from `main` after ID-30 is merged):
 > 1. SSD `ssd-foerste-login.puml` (ID-219).
