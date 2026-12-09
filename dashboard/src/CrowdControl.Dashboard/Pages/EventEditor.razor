@@ -70,7 +70,10 @@ else
                     <label class="cc-label cc-label--required" for="start-date">Start</label>
                     <div class="cc-input-row">
                         <input id="start-date" type="date" class="cc-input" @bind="startDate" />
-                        <input type="time" class="cc-input" aria-label="Start time" @bind="startTime" @bind:format="HH:mm" />
+                        @* No @bind:format here: Blazor sends a time field's value with seconds ("14:30:00") and
+                           binds it with its own invariant "HH:mm:ss" format. "HH:mm" made every change fail to
+                           parse, so Blazor put the old time back (and in Danish ":" even became ".") *@
+                        <input type="time" class="cc-input" aria-label="Start time" @bind="startTime" />
                     </div>
                 </div>
 
@@ -78,7 +81,7 @@ else
                     <label class="cc-label cc-label--required" for="end-date">End</label>
                     <div class="cc-input-row">
                         <input id="end-date" type="date" class="cc-input @Invalid(TimeError)" @bind="endDate" />
-                        <input type="time" class="cc-input @Invalid(TimeError)" aria-label="End time" @bind="endTime" @bind:format="HH:mm" />
+                        <input type="time" class="cc-input @Invalid(TimeError)" aria-label="End time" @bind="endTime" />
                     </div>
                     @if (TimeError is not null)
                     {
