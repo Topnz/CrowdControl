@@ -929,9 +929,10 @@ else
         {
             redrawZoneId = null;
         }
-        else
+        else if (redrawZoneId == zoneId)
         {
-            // The drawing is finished, so it is opened again to be corrected
+            // The drawing is finished, so it is opened again to be corrected; not when the zone was
+            // deleted meanwhile (SaveZoneEditAsync then clears redrawZoneId)
             await MapService.ChangePolygonDrawing(redrawn);
         }
     }
