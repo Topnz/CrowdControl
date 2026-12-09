@@ -35,6 +35,38 @@ paths:
                 description: ProblemDetails
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /auth/change-password:
+    post:
+      summary: Change the signed-in organizer's password (ID-30); returns a new JWT
+      description: |
+        The organizer is the token's sub. A wrong current password is a 400 naming currentPassword,
+        not a 401, because the dashboard treats a 401 to a request with a token as an expired
+        session and signs the organizer out. The answer is a new token with
+        mustChangePassword = false (ID-31), which replaces the old one; the old token stays valid
+        until it expires.
+      operationId: changePassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/rest/ChangePasswordRequest.v1.json'
+      responses:
+        '200':
+          description: The password is changed; a new token for the same organizer
+          content:
+            application/json:
+              schema:
+                $ref: '../schemas/rest/LoginResponse.v1.json'
+        '400':
+          description: "The body is missing or not valid JSON, currentPassword is missing or empty, newPassword is shorter than 10 characters, or currentPassword is wrong. The errors are keyed by the field (currentPassword, newPassword)."
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                description: ValidationProblemDetails
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /events:
     get:
       summary: List every event with its zones (called by the dashboard)

@@ -19,13 +19,13 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 > **ID-27 zone capacity: done, PR #79 merged 2026-12-09** (`system-test-id27.md` 9/9 OK; UC4 names the 90 % warning, the sidebar's amber circle is the notification, the 90 % rule stays in the dashboard until HeatmapSnapshot v2, §9.13). ID-202/208/203/205/206/207 can go to Done in Jira.
 >
 > **ID-30 change password** (`feat/id-30-change-password` from `main`, started 2026-12-09):
-> 1. SSD `ssd-skift-kodeord.puml` (ID-227).
-> 2. Contract: `ChangePasswordRequest.v1.json` (`currentPassword`, `newPassword`) and `POST /auth/change-password` (200 with a new `LoginResponse` so `must_change_password` is cleared, 400 rule broken, 401 wrong current password).
+> 1. ✔ SSD `ssd-skift-kodeord.puml` (ID-227), 2026-12-09.
+> 2. ✔ Contract: `ChangePasswordRequest.v1.json` (`currentPassword` min 1, `newPassword` min 10; the repeat is checked only in the dashboard) and `POST /auth/change-password` (200 with a new `LoginResponse` so `must_change_password` is cleared; 400 for a broken rule **and for a wrong current password**, keyed `currentPassword`; 401 only for a missing or expired token). **Decided by the user 2026-12-09:** a wrong current password is a 400, not a 401, because `AuthorizationMessageHandler` signs the organizer out on a 401 to a request with a token.
 > 3. Domain: `Organizer.ChangePassword(newHash)` (clears `MustChangePassword`) and the password rule (at least 10 characters, as Settings' `MinPasswordLength`).
 > 4. Database (ID-232): `IOrganizerRepository.UpdateAsync` with `EfOrganizerRepository` and `InMemoryOrganizerRepository` (no migration).
 > 5. Processing server (ID-225): `ChangePasswordService` in `Application/SignIn/` (reuses `IPasswordHasher`, `ITokenIssuer`), `AuthController.ChangePassword`, a request in `Auth.http`.
 > 6. Dashboard (ID-200): `IAuthApi.ChangePasswordAsync` with `HttpAuthApi`/`FakeAuthApi`; wire `Settings.razor`'s `ChangePassword()`.
-> 7. Tests (ID-228): domain, `ChangePasswordServiceTests`, endpoint (200/400/401), contract, `FakeAuthApi`; `system-test-id30.md`.
+> 7. Tests (ID-228): domain, `ChangePasswordServiceTests`, endpoint (200; 400 for a broken rule and for a wrong current password; 401 without a token), contract (add the schema to the test project like `LoginRequest.v1.json`), `FakeAuthApi`; `system-test-id30.md`.
 > 8. SD (ID-226), class diagrams; check UC7.
 > 9. Draft PR.
 >
@@ -292,7 +292,7 @@ New Api calls from the dashboard become a port in Core, a real adapter and a fak
 Short summaries; the full notes per story (steps, manual checks, test runs) are in `docs/architecture/decisions.md` under the same number.
 
 **Open to-dos (not in a sprint; only when a story needs them, §10):**
-- **Fields in `contracts/`** still missing: changing the password (ID-30/31), `HeatmapHistory` (ID-37/38), HeatmapSnapshot v2.
+- **Fields in `contracts/`** still missing: `HeatmapHistory` (ID-37/38), HeatmapSnapshot v2.
 - **HeatmapSnapshot v2:** open decisions are `eventId` in the snapshot and `zoneId` per zone, keep `timestamp`/`eventName`, maybe `windowSeconds`, rename `x`/`y` to `column`/`row`, a `level` per zone (the 90 % rule moves to processing-server, §9.13), and whether `cells` stays (depends on ID-17, §9.13). Remove `zoneIds` in `PositionReceived.v2`. Background: `decisions.md` §9.
 - Make acceptance criteria measurable (SMART).
 - Central package management (`Directory.Packages.props` in both C# solutions).
