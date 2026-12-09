@@ -89,7 +89,7 @@ public class FakeHeatmapFeed : IHeatmapFeed
         }
         catch (OperationCanceledException)
         {
-            // Stopped by DisposeAsync
+            // Stopped by StopAsync
         }
     }
 
@@ -248,7 +248,8 @@ public class FakeHeatmapFeed : IHeatmapFeed
         counts[cells[busiest].Column, cells[busiest].Row] += total - given;
     }
 
-    public async ValueTask DisposeAsync()
+    /// <summary>Stops the feed; <see cref="StartAsync"/> starts it again (ID-32).</summary>
+    public async Task StopAsync()
     {
         // Clear the fields before awaiting, so a StartAsync that runs while this method waits
         // (the next page starting the feed) is not overwritten.
@@ -267,4 +268,6 @@ public class FakeHeatmapFeed : IHeatmapFeed
             cancellationSource.Dispose();
         }
     }
+
+    public async ValueTask DisposeAsync() => await StopAsync();
 }

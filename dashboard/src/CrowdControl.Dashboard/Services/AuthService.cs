@@ -62,5 +62,11 @@ public class AuthService
     /// <summary>The signed-in organizer's username, or null when no one is signed in.</summary>
     public async Task<string?> GetUsernameAsync() => (await _sessions.GetAsync())?.Username;
 
-    public Task ClearAsync() => _sessions.ClearAsync();
+    /// <summary>
+    /// Signs out (ID-32): forgets the token in this browser, which also stops the live feed
+    /// (<see cref="SessionStore.Cleared"/>). The Api is not called: the token is a JWT that the
+    /// Api does not keep, so there is nothing to end there; a copy taken earlier stays valid
+    /// until it expires.
+    /// </summary>
+    public Task SignOutAsync() => _sessions.ClearAsync();
 }

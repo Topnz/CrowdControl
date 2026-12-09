@@ -5,7 +5,8 @@
 ' UnavailableHistoryApi, HistorySummary, EventHistoryDto) and the demo data behind MainDbSeeder (DemoCatalogue etc.) are left out. ID-27 (zone capacity)
 ' is drawn although it is not in sprint 4, since it is merged (decided by the user, 2026-12-07).
 ' Sign-in (ID-19, sprint 5) is drawn from feat/id-19-sign-in (2026-12-09), and changing the
-' password (ID-30, sprint 5) from feat/id-30-change-password (2026-12-09).
+' password (ID-30, sprint 5) from feat/id-30-change-password (2026-12-09), and signing out
+' (ID-32, sprint 5) from feat/id-32-sign-out (2026-12-09).
 ' class-diagram.asta holds the same model in Astah.
 !include ../../styles/class-style.iuml
 left to right direction
@@ -733,6 +734,7 @@ package "dashboard (C#)" {
       + SnapshotReceived : event Func<HeatmapSnapshotDto, Task>
       + IsConnected : bool
       + StartAsync(ct : CancellationToken) : Task
+      + StopAsync() : Task
       + Follow(eventId : Guid) : void
       + DisposeAsync() : ValueTask
     }
@@ -914,6 +916,7 @@ package "dashboard (C#)" {
       - _byEventName : Dictionary<string, ZoneWarnings>
       + Update(snapshot : HeatmapSnapshotDto) : bool
       + For(e : EventDto) : ZoneWarnings
+      + Clear() : void
     }
     class DataRetention <<static>> {
       + {static} Next(events, now : DateTime) : PlannedDeletion?
@@ -1074,9 +1077,10 @@ package "dashboard (C#)" {
       + ChangePasswordAsync(currentPassword : string, newPassword : string) : Task<bool>
       + IsSignedIn() : Task<bool>
       + GetUsernameAsync() : Task<string?>
-      + ClearAsync() : Task
+      + SignOutAsync() : Task
     }
     class SessionStore {
+      + Cleared : event Func<Task>
       + GetAsync() : Task<SignInSession?>
       + SaveAsync(session : SignInSession) : Task
       + ClearAsync() : Task
@@ -1376,6 +1380,8 @@ Home --> AuthService : brugernavn
 Settings --> AuthService : brugernavn, ChangePasswordAsync()
 NavMenu --> EventListService
 NavMenu --> CapacityBadgeService
+NavMenu --> AuthService : SignOutAsync()
+CapacityBadgeService --> SessionStore : Cleared
 CapacityBadgeService --> IHeatmapFeed
 CapacityBadgeService --> "1" CapacityBadges
 Home --> EventListService

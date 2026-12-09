@@ -27,7 +27,9 @@ Svc -> Feed : SnapshotReceived += OnSnapshotAsync
 Svc -> Feed : StartAsync()
 note right of Svc
   Scoped: lever, så længe dashboardet er åbent,
-  så cirklerne opdateres på alle sider.
+  så cirklerne opdateres på alle sider. Feedet stoppes,
+  når arrangøren logger ud (sd-log-ud), og startes igen
+  ved næste login.
 end note
 
 == Hvert 3. sekund, for hvert igangværende event ==

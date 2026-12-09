@@ -1,0 +1,27 @@
+@startuml ssd-log-ud
+!include ../../styles/astah-style.iuml
+title SSD: Log ud (ID-32, UC7 Log ind & administrér konto)
+
+actor "Arrangør" as A
+participant ":CrowdControl" as S
+
+note over A, S
+  Forudsætning: arrangøren er logget ind (ID-19).
+end note
+
+A -> S : logUd()
+S --> A : "Sign Out?" / "Are you sure, that you wish to sign out?"
+alt arrangøren bekræfter
+    A -> S : bekræftLogUd()
+    S --> A : siden "Sign in"
+    note right of S
+      Sessionen er afsluttet: overblikket
+      opdateres ikke længere, og hver side
+      kræver login igen.
+    end note
+else arrangøren fortryder
+    A -> S : fortrydLogUd()
+    S --> A : den samme side
+end
+
+@enduml

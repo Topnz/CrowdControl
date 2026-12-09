@@ -81,7 +81,7 @@ else felterne er i orden
             end
         else tokenet er udløbet eller ugyldigt
             Bearer --> Handler : 401
-            Handler -> Store : ClearAsync()\n(via SessionExpirationNotifier)
+            Handler -> Store : ClearAsync()\n(via SessionExpirationNotifier;\nstopper også feedet, sd-log-ud)
             Handler --> A : siden "Sign in" med returnUrl
             Handler --> AuthApi : 401
             AuthApi --> Auth : null

@@ -18,6 +18,13 @@ public interface IHeatmapFeed : IAsyncDisposable
     Task StartAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Stops delivering snapshots and closes the connection to the source, e.g. when the organizer
+    /// signs out (ID-32). <see cref="StartAsync"/> starts the feed again afterwards. Does nothing
+    /// when it is not running.
+    /// </summary>
+    Task StopAsync();
+
+    /// <summary>
     /// False while the live source cannot be reached (e.g. the Api is down), so the page can say
     /// so instead of "Live". Always true for made-up data.
     /// </summary>

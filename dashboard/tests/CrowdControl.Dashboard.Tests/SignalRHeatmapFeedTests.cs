@@ -39,6 +39,22 @@ public class SignalRHeatmapFeedTests
         Assert.False(feed.IsConnected);
     }
 
+    // Signing out stops the feed and closes the connection (ID-32); the next sign-in starts it again
+    [Fact]
+    public async Task StopAsync_AndStartAgain_DoesNotThrow()
+    {
+        await using SignalRHeatmapFeed feed = new SignalRHeatmapFeed(Unreachable, new NoToken());
+
+        await feed.StopAsync();
+        await feed.StartAsync();
+        await feed.StopAsync();
+        Assert.False(feed.IsConnected);
+        await feed.StartAsync();
+        await feed.StopAsync();
+
+        Assert.False(feed.IsConnected);
+    }
+
     [Fact]
     public async Task FakeFeed_IsAlwaysConnected()
     {

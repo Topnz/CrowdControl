@@ -88,7 +88,7 @@ alt tokenet er gyldigt
     Bearer --> Handler : svaret fra controlleren
 else tokenet er udløbet eller ugyldigt
     Bearer --> Handler : 401
-    Handler -> Store : ClearAsync()\n(via SessionExpirationNotifier)
+    Handler -> Store : ClearAsync()\n(via SessionExpirationNotifier;\nstopper også feedet, sd-log-ud)
     Handler --> A : siden "Sign in" med returnUrl
 end
 

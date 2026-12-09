@@ -115,4 +115,34 @@ public class SimulatedHeatmapFeedTests
         Assert.True(after.Cells.Sum(cell => cell.Count) > before);
         Assert.True(after.Zones.Single(zone => zone.Name == "Simulated new zone").Count > 0);
     }
+
+    // Signing out stops the feed (ID-32); signing in again starts the same feed again
+    [Fact]
+    public async Task StopAsync_StopsSnapshots_AndStartAsyncStartsThemAgain()
+    {
+        await using SimulatedHeatmapFeed feed = new SimulatedHeatmapFeed(new FakeEventsApi(), TimeSpan.FromMilliseconds(10), new Random(42));
+        feed.Follow(FakeEventsApi.DemoEventId);
+        int received = 0;
+        TaskCompletionSource firstReceived = new TaskCompletionSource();
+        TaskCompletionSource againReceived = new TaskCompletionSource();
+        bool stopped = false;
+        feed.SnapshotReceived += _ =>
+        {
+            Interlocked.Increment(ref received);
+            (Volatile.Read(ref stopped) ? againReceived : firstReceived).TrySetResult();
+            return Task.CompletedTask;
+        };
+
+        await feed.StartAsync();
+        await firstReceived.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await feed.StopAsync();
+        int afterStop = received;
+        await Task.Delay(50);
+        Assert.Equal(afterStop, received);
+
+        Volatile.Write(ref stopped, true);
+        await feed.StartAsync();
+        await againReceived.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(received > afterStop);
+    }
 }
