@@ -6,15 +6,13 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 >
 > **Sprint 5 (7–10 Dec 2026): ID-27, ID-34, ID-19, ID-30, ID-31 and ID-32** (told by the user, 2026-12-07; all six still "To Do" in Jira on 2026-12-09). History (ID-37/38) stays on the backlog. Every other story counts as done or backlog and is not brought up (§10). Sprint 4's notes are in `docs/architecture/decisions.md` §9.14; what is still left there is under "Left from sprint 4" below. Jira's subtasks for sprint 5 are not known here: ask the user for them before starting a story. Developer setup (Neon, machine state) is in §4.2.
 >
-> **First in every session:** `git fetch`, then merge `origin/main` into the branch you work on, then `git log --stat <last checked>..origin/main -- processing-server/src dashboard/src ingestion-server mobile-app contracts`, and for each new commit check whether it changes something a diagram describes (controllers, endpoints, services, ports, pages, components, `contracts/`, tables, RabbitMQ messages); add those to the story's list before going on. Last checked against main at `f5a9ab0` (2026-12-08: only the process report in `rapporter/` and `.editorconfig` since `3ed11a7`; no code).
+> **First in every session:** `git fetch`, then merge `origin/main` into the branch you work on, then `git log --stat <last checked>..origin/main -- processing-server/src dashboard/src ingestion-server mobile-app contracts`, and for each new commit check whether it changes something a diagram describes (controllers, endpoints, services, ports, pages, components, `contracts/`, tables, RabbitMQ messages); add those to the story's list before going on. Last checked against main at `11b5022` (2026-12-09: ID-34 and ID-19 merged; their diagrams are done).
 >
-> **`feat/id-19-sign-in` belongs to the user since 2026-12-09** (the teammate handed it over after steps 5–9): Claude may commit and push there, and builds the rest of ID-19 itself (fixes to steps 7–9, then steps 10–15 of `decisions.md` §9.15); tutor mode no longer applies.
->
-> **Branches:** code goes on its own branch per story from `main` (§9.1: do not stack them; to try two together, merge them into a local branch that is never pushed). Diagrams for a story go on the same branch as its code, or on their own docs branch if the code is merged. The PR names the story. **Exception for the login stories (decided by the user 2026-12-09):** ID-30 and ID-32 are stacked on `feat/id-19-sign-in`, ID-31 on ID-30. Merge `origin/feat/id-19-sign-in` into them to catch up, never the other way; their PRs stay drafts with the parent as base until ID-19 is on main, then they are retargeted to `main` (never merged into their parent, the PR #22/#23 mistake).
+> **Branches:** code goes on its own branch per story from `main` (§9.1: do not stack them; to try two together, merge them into a local branch that is never pushed). Diagrams for a story go on the same branch as its code, or on their own docs branch if the code is merged. The PR names the story.
 >
 > **Diagram rules (decided by the user 2026-12-03, still apply):** diagrams show only finished stories and the current sprint, nothing dashed for backlog stories. For each diagram, read the code it describes, list every difference, show the list to the user, then fix step by step; the code is the truth (if the code looks wrong, say so and leave the diagram). Danish text with code names in code spelling, quoted UI text in English (§10). Render every changed PlantUML file (`java -DPLANTUML_LIMIT_SIZE=16384 -jar <plantuml.jar> -tpng -o <scratchpad> <file>.puml`; without the flag the class diagram is cut off at 4096 px; the jar comes with the PlantUML plugin of Rider or IntelliJ) and drawio file (draw.io's `-x -f png` export) into the scratchpad and look at the PNG; commit PNGs only where the folder already has them. **Astah files (`.asta`) are edited with the Astah API** of an installed Astah Professional (a small Java program run with Astah's JRE: `ProjectAccessor.open`, `TransactionManager`, `BasicModelEditor`, `save`; delete the `.asta.bak` it leaves) and rendered with `astah-command -image all`. **C4 level 4 (code) is drawn in Astah as UML class diagrams** (decided 2026-12-04). **Both class diagrams are kept and must match** (decided 2026-12-04): `klassediagram-system.puml` and `class-diagram.asta`. **The EER and GR diagrams follow the team's notation standards** (natural keys `{PK}`/`{PPK}` in the EER, keys and `{FK}` as constraints in the GR) and mirror main-db, not the code: change only what the database has changed, never the notation, and ask the user before anything that touches keys, weak entities or multiplicities. Login (ID-19/30/31/32) adds to `organizers`, so check both before changing them.
 >
-> **Sprint 5 plan, step by step per story (approved by the user 2026-12-09; Jira subtask IDs in brackets). Order: ID-34 (done) → ID-19 → ID-27 → ID-30 + ID-32 → ID-31.** Tick steps off here as they are done.
+> **Sprint 5 plan, step by step per story (approved by the user 2026-12-09; Jira subtask IDs in brackets). Order: ID-34 (done) → ID-19 (done) → ID-27 → ID-30 + ID-32 → ID-31.** Tick steps off here as they are done.
 >
 > **ID-34 edit a zone: done, PR #77 merged 2026-12-09.** ID-238/212/197 can go to Done in Jira. `EditZoneEndpointTests` uses `CreateSignedInClient()` since main was merged into ID-19.
 >
@@ -26,41 +24,36 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 > 5. Check UC4 (ID-221); ask the team whether the sidebar circle is "en notifikation i dashboardet" and where the 90 % rule lives (§9.13). (The Home quick guide already says 90 %.)
 > 6. PR; ID-202/208 to Done.
 >
-> **ID-30 change password** (`feat/id-30-change-password`, stacked on ID-19):
+> **ID-30 change password** (`feat/id-30-change-password` from `main`):
 > 1. SSD `ssd-skift-kodeord.puml` (ID-227).
 > 2. Contract: `ChangePasswordRequest.v1.json` (`currentPassword`, `newPassword`) and `POST /auth/change-password` (200 with a new `LoginResponse` so `must_change_password` is cleared, 400 rule broken, 401 wrong current password).
 > 3. Domain: `Organizer.ChangePassword(newHash)` (clears `MustChangePassword`) and the password rule (at least 10 characters, as Settings' `MinPasswordLength`).
 > 4. Database (ID-232): `IOrganizerRepository.UpdateAsync` with `EfOrganizerRepository` and `InMemoryOrganizerRepository` (no migration).
 > 5. Processing server (ID-225): `ChangePasswordService` in `Application/SignIn/` (reuses `IPasswordHasher`, `ITokenIssuer`), `AuthController.ChangePassword`, a request in `Auth.http`.
-> 6. Dashboard (ID-200): `IAuthApi.ChangePasswordAsync` with `HttpAuthApi`/`FakeAuthApi`; wire `Settings.razor`'s `ChangePassword()`; the username from the token instead of "organizer".
+> 6. Dashboard (ID-200): `IAuthApi.ChangePasswordAsync` with `HttpAuthApi`/`FakeAuthApi`; wire `Settings.razor`'s `ChangePassword()`.
 > 7. Tests (ID-228): domain, `ChangePasswordServiceTests`, endpoint (200/400/401), contract, `FakeAuthApi`; `system-test-id30.md`.
 > 8. SD (ID-226), class diagrams; check UC7.
 > 9. Draft PR.
 >
-> **ID-32 sign out** (`feat/id-32-sign-out`, stacked on ID-19):
+> **ID-32 sign out** (`feat/id-32-sign-out` from `main`):
 > 1. SSD `ssd-log-ud.puml` (ID-234).
 > 2. Dashboard (ID-201): `NavMenu.SignOut` (the "Sign Out?" dialog exists) → `AuthService.ClearAsync`, stop the heatmap feed, open `/sign-in`.
-> 3. ID-230 (JWT auth in the dashboard): agree with the teammate what is left after ID-19's steps 7 and 9 (bearer handler, guard), and do only that.
+> 3. ID-230 (JWT auth in the dashboard): the bearer handler and the guard came with ID-19 (§9.15); agree with the team whether anything is left.
 > 4. Tests (ID-235) and `system-test-id32.md`.
 > 5. SD (ID-233); check UC7 (ID-236).
 > 6. Draft PR.
 >
-> **ID-31 change the password at first login** (`feat/id-31-first-login`, stacked on ID-30):
+> **ID-31 change the password at first login** (`feat/id-31-first-login` from `main` after ID-30 is merged):
 > 1. SSD `ssd-foerste-login.puml` (ID-219).
 > 2. Api: a policy that answers 403 on everything but `/auth/*` while the token's `must_change_password` is true (`OrganizerAccountSeeder` on ID-19 already sets `MustChangePassword = true`).
-> 3. Dashboard (ID-199): after signing in, a message that sends the user to Settings until the password is changed (needs the teammate's `SignIn.razor`, ID-19 step 8).
+> 3. Dashboard (ID-199): after signing in, a message that sends the user to Settings until the password is changed (after `SignIn.razor`'s sign-in, from ID-19).
 > 4. Tests (ID-220) and `system-test-id31.md`.
 > 5. SD (ID-218); check UC7 (ID-224).
 > 6. Draft PR.
 >
-> **ID-19 sign in** (`feat/id-19-sign-in`, the user's since 2026-12-09; ID-237 In Progress, ID-198/231/213 In Review). Priority before ID-27 (decided by the user 2026-12-09), since ID-30/31/32 wait for it:
-> 1. ~~Fix steps 7–9~~ (done 2026-12-09, `5fcd3af`: inner handler and no DI cycle, every page guarded by `MainLayout`, `returnUrl`, the danger alert, the username from the session on Home and Settings; tried in Chrome against the Api and with `?feed=fake`).
-> 2. ~~Steps 10–12~~ (done 2026-12-09, `b430c63`: the simulator signs in with `--username` and `CROWDCONTROL_PASSWORD`, `Events.http` uses the token from `Auth.http`, README "Sign-in (ID-19)"; ingestion's startup sync works against the locked Api; tests in all three solutions). Step 13 done 2026-12-09 (all nine diagram changes the user approved, `decisions.md` §9.15). PR #78 to `main` is ready for review; merging is the user's.
-> 3. After ID-19 is merged: retarget the stacked PRs to `main` and merge them in order (ID-30 and ID-32, then ID-31).
+> **ID-19 sign in: done, PR #78 merged 2026-12-09** (what was built and decided: `decisions.md` §9.15, summary in §9.15 below). ID-237/198/231/213 can go to Done in Jira.
 >
-> **Every branch:** `dotnet build` + `dotnet test` in `processing-server/` and `dashboard/` (check the counts went up), render each changed `.puml`, run the story's system test in a browser. If ID-19 is not on main at the sprint's end (10 Dec), the stacked branches wait as draft PRs: tell the team which stories are done but blocked by ID-19.
->
-> **ID-19 notes from before it started** (the plan and progress are in `decisions.md` §9.15 on `feat/id-19-sign-in`): the dashboard keeps the token in `sessionStorage` (§9.1); ingestion's `GET /events/active` stays open (`[AllowAnonymous]`); the mobile app talks to ingestion only and is not affected. Diagrams to come for login: C1/C2 ("Logger ind" on the Arrangør edge was removed from C1 on 2026-12-07 until login exists), `c3-dashboard` (Sign In and Settings left out until coded, decided 2026-12-07), the class diagrams, the EER/GR only if `organizers` changes, plus SSD/SD/protocols for signing in.
+> **Every branch:** `dotnet build` + `dotnet test` in `processing-server/` and `dashboard/` (check the counts went up), render each changed `.puml`, run the story's system test in a browser.
 >
 > **Left from sprint 4** (details in `docs/architecture/decisions.md` §9.14):
 > - **PR #71 (`docs/review`) and PR #73 (`fix/id-25-draw-mode-pressed`) are merged (2026-12-07).** System tests run on 2026-12-07: ID-20 10/10 OK; ID-25 18/18 OK (TC-05 failed at first and passed again after PR #73, which writes `aria-pressed`/`aria-expanded` as `"true"`/`"false"` so the selected drawing mode and collapsed sidebar lists are styled).
@@ -276,8 +269,8 @@ Projects: `CrowdControl.Domain`, `CrowdControl.Application` (one folder per use 
 
 A client, so no domain layer (business rules stay in processing-server); ports & adapters on a small scale:
 
-- **`CrowdControl.Dashboard.Core`** (no packages): `Contracts/` (DTOs written against `contracts/`), `Ports/` (`IHeatmapFeed`, `IEventsApi`, provisional `IHistoryApi`; later e.g. `IAuthApi`), `State/` (UI state and pure UI logic: `EventLists`, `ZoneStatus`, `CapacityBadges`, `HistorySummary`, `SendIntervals`, `DataRetention`, …).
-- **`CrowdControl.Dashboard.Adapters`**: real adapters (`SignalRHeatmapFeed`, `HttpEventsApi`), a fake per port (`FakeHeatmapFeed`, `FakeEventsApi`, `FakeHistoryApi`, `FakeSmukfest`), `ApiAddress`, `AddHeatmapFeed()`/`AddEventsApi()`/`AddHistoryApi()`. Must run in WebAssembly.
+- **`CrowdControl.Dashboard.Core`** (no packages): `Contracts/` (DTOs written against `contracts/`), `Ports/` (`IHeatmapFeed`, `IEventsApi`, provisional `IHistoryApi`, `IAuthApi`), `State/` (UI state and pure UI logic: `EventLists`, `ZoneStatus`, `CapacityBadges`, `HistorySummary`, `SendIntervals`, `DataRetention`, …).
+- **`CrowdControl.Dashboard.Adapters`**: real adapters (`SignalRHeatmapFeed`, `HttpEventsApi`, `HttpAuthApi`, `AuthorizationMessageHandler`), a fake per port (`FakeHeatmapFeed`, `FakeEventsApi`, `FakeHistoryApi`, `FakeAuthApi`, `FakeSmukfest`), `ApiAddress`, `AddHeatmapFeed()`/`AddEventsApi()`/`AddHistoryApi()`. Must run in WebAssembly.
 - **`CrowdControl.Dashboard`**: Blazor WASM (Pages, Components, Layout, `Services/MapService` with JS interop to `map.js`); `Program.cs` is the composition root.
 
 New Api calls from the dashboard become a port in Core, a real adapter and a fake in Adapters, and start in `contracts/` (§10). No automatic page tests (no bUnit).
@@ -305,9 +298,8 @@ New Api calls from the dashboard become a port in Core, a real adapter and a fak
 Short summaries; the full notes per story (steps, manual checks, test runs) are in `docs/architecture/decisions.md` under the same number.
 
 **Open to-dos (not in a sprint; only when a story needs them, §10):**
-- **Fields in `contracts/`** still missing: login and passwords (ID-19/30/31/32), `HeatmapHistory` (ID-37/38), HeatmapSnapshot v2.
+- **Fields in `contracts/`** still missing: changing the password (ID-30/31), `HeatmapHistory` (ID-37/38), HeatmapSnapshot v2.
 - **HeatmapSnapshot v2:** open decisions are `eventId` in the snapshot and `zoneId` per zone, keep `timestamp`/`eventName`, maybe `windowSeconds`, rename `x`/`y` to `column`/`row`, and whether `cells` stays (depends on ID-17, §9.13). Remove `zoneIds` in `PositionReceived.v2`. Background: `decisions.md` §9.
-- **Seed the organizer account** via EF Core migration (hashed password from configuration, not the repo; `MustChangePassword`).
 - Make acceptance criteria measurable (SMART).
 - Central package management (`Directory.Packages.props` in both C# solutions).
 - Open question: grid aggregation in `Domain` or `Application` (§3 used to say Domain; it is in `Application/MonitorEvent/`).
@@ -389,7 +381,7 @@ A missing event gives `EventNotFoundException` → 404 ProblemDetails "Event not
 
 ### 9.12 Dashboard pages
 
-Every Balsamiq screen is built. Create and Edit Event are one page (`EventEditor.razor`, `/create-event`, `/edit-event/{id}`); Active Event `/events/{id}`; History `/history/{id}` (`PastEvent.razor`, provisional `IHistoryApi`, only `FakeHistoryApi` answers; against the real Api it says history is not available); Settings; Sign In (`AuthLayout`, look only). Sidebar order: running then upcoming events; Past Events most recently ended first; an event moves when its end time passes. Fake data is a made-up Smukfest (`FakeSmukfest`). The quick guide on Home and ID-27 disagree (reaches capacity vs. 90 %). Full UI notes and the design profile: `decisions.md` §9.12.
+Every Balsamiq screen is built. Create and Edit Event are one page (`EventEditor.razor`, `/create-event`, `/edit-event/{id}`); Active Event `/events/{id}`; History `/history/{id}` (`PastEvent.razor`, provisional `IHistoryApi`, only `FakeHistoryApi` answers; against the real Api it says history is not available); Settings; Sign In (`AuthLayout`, ID-19). Sidebar order: running then upcoming events; Past Events most recently ended first; an event moves when its end time passes. Fake data is a made-up Smukfest (`FakeSmukfest`). The quick guide on Home and ID-27 disagree (reaches capacity vs. 90 %). Full UI notes and the design profile: `decisions.md` §9.12.
 
 ### 9.13 Open team decisions
 
@@ -411,6 +403,11 @@ The server still aggregates positions into grid cells (`GridAggregator`, `cells`
 - **A phone keeps sharing after its event is deleted** (found 2026-12-07). When an event is deleted (ID-35), ingestion answers 422 to its positions, but `app.js` keeps sending at the interval until the event's original end time or "Stop deling", and shows "Du er uden for eventets område, eller eventet er ikke aktivt.", so the participant has no reason to stop. Nothing is stored or shown, but positions with `sessionId` are still sent without purpose, against the consent text's "Delingen stopper automatisk, når eventet slutter". **Proposed fix (not made; only `mobile-app/app.js`, no contract change):** on a 422 from `POST /positions`, call ingestion's `GET /events/{eventId}` again (`fetchEventInfo()`); 404 (deleted or ended) → `stopSharing(...)` with a message that the event is cancelled or over; 200 → keep sharing as today, and take the new `endTime` and interval, so a changed end time is followed too. The phone stops at most one send interval after the deletion. Belongs to ID-21 (or ID-35); not in sprint 4, so agree on the story first.
 - **Where the 90 % rule lives:** ID-27's notification is decided in the dashboard (`CapacityBadges`, with the same rule as the colours), but §9.1 says business rules such as the 90 % threshold stay in processing-server. Moving it needs a contract change (e.g. a level per zone in HeatmapSnapshot v2).
 - **The consent text still promises grid cells:** "Positionerne tælles sammen i felter på et kort (et "heatmap")" and "Det sammentalte antal personer pr. felt og zone … gemmes i 24 måneder". History stores counts per event and zone, not per cell (§1.4), and ID-20 removes the cells from the map. Rewrite it with ID-15 when the snapshot question (HeatmapSnapshot v2) is settled.
+
+
+### 9.15 Sign in (ID-19)
+
+JWT bearer (§9.1): `POST /auth/login` gives a token for 120 minutes with the claims `sub` and `must_change_password`; a fallback policy locks every endpoint and the hub except `POST /auth/login` and `GET /events/active` (ingestion's startup sync, decided 2026-12-09). One organizer account (decided 2026-12-09), created at startup from `Organizer:Accounts` with `MustChangePassword = true`; `Organizer:Accounts` and `Jwt:SigningKey` (at least 32 bytes) only in user secrets or the environment, and the Api does not start without the key. The dashboard keeps the session in `sessionStorage` (`cc-session`), `MainLayout` guards every page but `/sign-in`, and a 401 opens Sign In. The simulator signs in with `--username` and `CROWDCONTROL_PASSWORD`. Details: `decisions.md` §9.15.
 
 ---
 
