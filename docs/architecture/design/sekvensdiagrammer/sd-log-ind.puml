@@ -94,7 +94,8 @@ end
 
 note over Layout, Handler
   Med ?feed=fake bruges FakeAuthApi i stedet for HttpAuthApi:
-  brugernavnet "organizer" med et vilkårligt kodeord logger ind.
+  brugernavnet "organizer" med et vilkårligt kodeord logger ind, indtil
+  kodeordet skiftes (ID-30); derefter kræves det nye, indtil siden genindlæses.
   SignalR-hubben får tokenet som access_token (SignalRHeatmapFeed).
 end note
 

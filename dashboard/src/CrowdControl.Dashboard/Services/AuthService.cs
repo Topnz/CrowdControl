@@ -32,6 +32,31 @@ public class AuthService
         return true;
     }
 
+    /// <summary>
+    /// Changes the signed-in organizer's password (ID-30) and keeps the new token, whose
+    /// MustChangePassword is false (ID-31). False if no one is signed in or the session is no
+    /// longer accepted (the Api client then opens Sign In). Throws
+    /// <see cref="ApiValidationException"/> for a wrong current password or a broken rule.
+    /// </summary>
+    public async Task<bool> ChangePasswordAsync(string currentPassword, string newPassword)
+    {
+        SignInSession? session = await _sessions.GetAsync();
+        if (session is null)
+        {
+            return false;
+        }
+
+        LoginResponseDto? response = await _authApi.ChangePasswordAsync(
+            new ChangePasswordRequestDto { CurrentPassword = currentPassword, NewPassword = newPassword });
+        if (response is null)
+        {
+            return false;
+        }
+
+        await _sessions.SaveAsync(SignInSession.From(session.Username, response));
+        return true;
+    }
+
     public async Task<bool> IsSignedIn() => await _sessions.GetAsync() is not null;
 
     /// <summary>The signed-in organizer's username, or null when no one is signed in.</summary>

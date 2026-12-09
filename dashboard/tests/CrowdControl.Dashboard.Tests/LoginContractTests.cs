@@ -52,6 +52,25 @@ public class LoginContractTests
         AssertValid(ResponseSchema, JsonSerializer.SerializeToElement(response, WebJson));
     }
 
+    // ID-30: POST /auth/change-password (its answer is a LoginResponse too)
+    private static readonly JsonSchema ChangePasswordSchema = JsonSchema.FromText(File.ReadAllText(Path.Combine(ContractsFolder, "ChangePasswordRequest.v1.json")));
+
+    [Fact]
+    public void ChangePasswordRequest_MatchesContract()
+    {
+        ChangePasswordRequestDto request = new() { CurrentPassword = "secret-password", NewPassword = "a-new-password" };
+
+        AssertValid(ChangePasswordSchema, JsonSerializer.SerializeToElement(request, WebJson));
+    }
+
+    [Fact]
+    public void ChangePasswordRequest_ShortNewPassword_IsRejectedByContract()
+    {
+        ChangePasswordRequestDto request = new() { CurrentPassword = "secret-password", NewPassword = "123456789" };
+
+        Assert.False(Evaluate(ChangePasswordSchema, JsonSerializer.SerializeToElement(request, WebJson)).IsValid);
+    }
+
     private static EvaluationResults Evaluate(JsonSchema schema, JsonElement json) =>
         schema.Evaluate(json, new EvaluationOptions { OutputFormat = OutputFormat.List, RequireFormatValidation = true });
 

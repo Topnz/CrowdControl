@@ -1,0 +1,102 @@
+@startuml sd-skift-kodeord
+!include ../../styles/astah-style.iuml
+title SD: Skift kodeord (ID-30)
+
+actor "Arrangør" as A
+box "Dashboard (Blazor WebAssembly)" #FFFFFF
+    participant "Settings.razor" as Page
+    participant "AuthService" as Auth
+    participant "HttpAuthApi\n(IAuthApi)" as AuthApi
+    participant "AuthorizationMessageHandler" as Handler
+    participant "SessionStore\n(ITokenSource)" as Store
+end box
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "JwtBearer\n(fallback policy)" as Bearer
+    participant "AuthController" as Ctrl
+    participant "ChangePasswordService" as Svc
+    participant "EfOrganizerRepository\n(IOrganizerRepository)" as Repo
+    participant "AspNetPasswordHasher\n(IPasswordHasher)" as Hasher
+    participant ":Organizer" as Org
+    participant "JwtTokenIssuer\n(ITokenIssuer)" as Issuer
+end box
+
+note over A, Page
+  Forudsætning: arrangøren er logget ind (ID-19);
+  MainLayout viser kun Settings for en, der er logget ind.
+end note
+
+A -> Page : udfylder "Current password", "New password"\nog "Repeat new password", klikker "Change password"
+alt et felt er udfyldt forkert
+    Page --> A : "Enter your current password" / "At least 10 characters" /\n"The passwords do not match" (intet sendes)
+else felterne er i orden
+    Page -> Auth : ChangePasswordAsync(currentPassword, newPassword)
+    Auth -> Store : GetAsync()
+    Store --> Auth : SignInSession
+    Auth -> AuthApi : ChangePasswordAsync(ChangePasswordRequestDto)
+    alt Api'en svarer
+        AuthApi -> Handler : POST /auth/change-password
+        Handler -> Store : GetTokenAsync()
+        Store --> Handler : token
+        Handler -> Bearer : POST /auth/change-password\nAuthorization: Bearer <token>
+        alt tokenet er gyldigt
+            Bearer -> Ctrl : ChangePassword(ChangePasswordRequestDto)\nbrugernavn = User.Identity.Name (tokenets sub)
+            note right of Ctrl
+              [Required] og [MinLength(10)] på DTO'en
+              giver 400 før controlleren, hvis en
+              regel er brudt (siden har tjekket dem).
+            end note
+            Ctrl -> Svc : ChangePasswordAsync(username,\ncurrentPassword, newPassword)
+            Svc -> Repo : GetByUsernameAsync(username)
+            Repo --> Svc : organizer
+            Svc -> Hasher : Verify(organizer.PasswordHash, currentPassword)
+            alt det nuværende kodeord passer
+                Hasher --> Svc : true
+                Svc -> Org : ChangePassword(newPassword, passwordHasher.Hash)
+                Org -> Hasher : Hash(newPassword)
+                Hasher --> Org : hash
+                Org -> Org : PasswordHash = hash\nMustChangePassword = false
+                Svc -> Repo : UpdateAsync(organizer)
+                Repo -> Repo : SaveChangesAsync()\n(organizers-rækken opdateres)
+                Svc -> Issuer : Issue(organizer)
+                Issuer --> Svc : IssuedToken(token, expiresAt)\nJWT: sub, must_change_password = false, exp
+                Svc --> Ctrl : SignedIn(token, expiresAt, false)
+                Ctrl --> Handler : 200 LoginResponse
+                Handler --> AuthApi : 200 LoginResponse
+                AuthApi --> Auth : LoginResponseDto
+                Auth -> Store : SaveAsync(SignInSession.From(username, response))
+                Store -> Store : sessionStorage["cc-session"]\n(nyt token)
+                Auth --> Page : true
+                Page --> A : "Your password has been changed"\n(felterne tømmes)
+            else det nuværende kodeord passer ikke
+                Hasher --> Svc : false
+                Svc --> Ctrl : null
+                Ctrl --> Handler : 400 ValidationProblem\n{ currentPassword }
+                note right of Handler
+                  400 og ikke 401: et 401 på et kald
+                  med token logger arrangøren ud.
+                end note
+                Handler --> AuthApi : 400
+                AuthApi -->x Page : ApiValidationException\n(nøgler normaliseret)
+                Page --> A : "The current password is wrong"
+            end
+        else tokenet er udløbet eller ugyldigt
+            Bearer --> Handler : 401
+            Handler -> Store : ClearAsync()\n(via SessionExpirationNotifier)
+            Handler --> A : siden "Sign in" med returnUrl
+            Handler --> AuthApi : 401
+            AuthApi --> Auth : null
+            Auth --> Page : false (intet ændret)
+        end
+    else Api'en kan ikke nås
+        AuthApi -->x Page : HttpRequestException
+        Page --> A : "Could not change the password. Please try again later."
+    end
+end
+
+note over Page, Store
+  Med ?feed=fake bruges FakeAuthApi i stedet for HttpAuthApi:
+  den tjekker de samme regler og husker det nye kodeord,
+  indtil siden genindlæses.
+end note
+
+@enduml

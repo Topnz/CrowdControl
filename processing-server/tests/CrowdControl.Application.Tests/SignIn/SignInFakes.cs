@@ -17,6 +17,15 @@ internal sealed class FakeOrganizerRepository : IOrganizerRepository
         Organizers.Add(organizer);
         return Task.CompletedTask;
     }
+
+    /// The accounts passed to UpdateAsync, in order (ID-30)
+    public List<Organizer> Updated { get; } = [];
+
+    public Task UpdateAsync(Organizer organizer, CancellationToken ct)
+    {
+        Updated.Add(organizer);
+        return Task.CompletedTask;
+    }
 }
 
 /// <summary>A readable stand-in for the real hasher: the hash is "hashed:" + the password.</summary>

@@ -55,11 +55,12 @@ builder.Services.AddSingleton<IReceivePositionUseCase, ReceivePositionService>()
 builder.Services.AddScoped<EventService>();
 // Sign-in (ID-19): Jwt:Issuer, Jwt:Audience and Jwt:LifetimeMinutes come from appsettings.json,
 // Jwt:SigningKey only from user secrets or the environment. The token issuer and the password
-// hasher hold no per-request state, so one instance of each serves every request; SignInService
-// is scoped because it uses the scoped organizer repository.
+// hasher hold no per-request state, so one instance of each serves every request; SignInService and
+// ChangePasswordService (ID-30) are scoped because they use the scoped organizer repository.
 builder.Services.AddOptions<JwtOptions>().Bind(builder.Configuration.GetSection(JwtOptions.Section));
 builder.Services.AddSingleton<ITokenIssuer, JwtTokenIssuer>();
 builder.Services.AddScoped<SignInService>();
+builder.Services.AddScoped<ChangePasswordService>();
 builder.Services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
 builder.Services.AddScoped<OrganizerAccountSeeder>();
 // Token validation (ID-19): same issuer, audience and key as JwtTokenIssuer; the key is checked at startup

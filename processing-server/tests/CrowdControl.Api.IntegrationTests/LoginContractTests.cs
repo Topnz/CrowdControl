@@ -38,6 +38,24 @@ public class LoginContractTests
         AssertValid(ResponseSchema, signedIn.ToDto());
     }
 
+    // ID-30: POST /auth/change-password; its answer is a LoginResponse too
+    private static readonly JsonSchema ChangePasswordSchema = ContractSchemas.File("ChangePasswordRequest.v1.json");
+
+    [Fact]
+    public void ChangePasswordRequest_MatchesContract()
+    {
+        AssertValid(ChangePasswordSchema, new ChangePasswordRequestDto { CurrentPassword = "a-password", NewPassword = "a-new-password" });
+    }
+
+    [Theory]
+    [InlineData("", "a-new-password")]
+    [InlineData("a-password", "123456789")]
+    public void ChangePasswordRequest_EmptyCurrentOrShortNewPassword_IsRejectedByTheContractToo(string currentPassword, string newPassword)
+    {
+        Assert.False(ChangePasswordSchema.Evaluate(JsonSerializer.SerializeToElement(
+            new ChangePasswordRequestDto { CurrentPassword = currentPassword, NewPassword = newPassword }, WebJson)).IsValid);
+    }
+
     private static void AssertValid<T>(JsonSchema schema, T value)
     {
         JsonElement json = JsonSerializer.SerializeToElement(value, WebJson);

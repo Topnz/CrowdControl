@@ -22,6 +22,21 @@ public class HttpAuthApi : IAuthApi
         return await ReadAsync<LoginResponseDto>(response, cancellationToken);
     }
 
+    public async Task<LoginResponseDto?> ChangePasswordAsync(ChangePasswordRequestDto request, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await _httpClient.PostAsJsonAsync(_api.Resolve("/auth/change-password"), request, cancellationToken);
+
+        // A wrong current password is a 400 keyed currentPassword, not a 401 (ID-30); the Api
+        // spells some keys "NewPassword", so they are normalized like the events' errors
+        if (response.StatusCode == HttpStatusCode.BadRequest)
+        {
+            ValidationProblemDto? problem = await response.Content.ReadFromJsonAsync<ValidationProblemDto>(cancellationToken);
+            throw new ApiValidationException(HttpEventsApi.NormalizeKeys(problem?.Errors ?? new Dictionary<string, string[]>()));
+        }
+
+        return await ReadAsync<LoginResponseDto>(response, cancellationToken);
+    }
+
     private static async Task<T?> ReadAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         if (response.StatusCode == HttpStatusCode.Unauthorized)
