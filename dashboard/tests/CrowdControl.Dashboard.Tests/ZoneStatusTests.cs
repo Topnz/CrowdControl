@@ -15,11 +15,30 @@ public class ZoneStatusTests
     [InlineData(500, 450, ZoneLevel.Warning)]
     [InlineData(500, 500, ZoneLevel.Warning)]
     [InlineData(500, 501, ZoneLevel.Over)]
+    [InlineData(500, 0, ZoneLevel.Ok)]
+    // Small capacities: 90 % is not a whole number of participants (ID-27)
+    [InlineData(1, 0, ZoneLevel.Ok)]
+    [InlineData(1, 1, ZoneLevel.Warning)]
+    [InlineData(1, 2, ZoneLevel.Over)]
+    [InlineData(7, 6, ZoneLevel.Ok)]
+    [InlineData(7, 7, ZoneLevel.Warning)]
+    [InlineData(7, 8, ZoneLevel.Over)]
     public void Level_FollowsTheShareOfTheCapacity(int capacity, int count, ZoneLevel expected)
     {
         ZoneStatus status = Single(capacity, count);
 
         Assert.Equal(expected, status.Level);
+    }
+
+    // No level without both a count and a capacity, so a zone is never coloured before its first count
+    [Theory]
+    [InlineData(null, 500)]
+    [InlineData(600, null)]
+    [InlineData(null, null)]
+    [InlineData(600, 0)]
+    public void LevelFor_WithoutCountOrCapacity_IsNone(int? count, int? capacity)
+    {
+        Assert.Equal(ZoneLevel.None, ZoneStatus.LevelFor(count, capacity));
     }
 
     // "Notify at 90 %" in the event form is the first count that turns the zone amber
