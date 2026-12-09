@@ -26,7 +26,7 @@ else kodeordet er skiftet
 else logind-perioden er udløbet
     S --> A : siden "Sign in"
 else systemet kan ikke nås
-    S --> A : "Could not change the password. Is the Api running?"
+    S --> A : "Could not change the password. Please try again later."
 end
 
 note right of S
