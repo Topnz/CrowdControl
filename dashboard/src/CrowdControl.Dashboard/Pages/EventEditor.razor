@@ -20,9 +20,9 @@
    place); Save changes takes the edited area and sends PUT /events/{eventId}.
    Zones (ID-25, edit only for now): Draw zone, a name, an optional max capacity (ID-27), and Add
    zone sends POST /events/{eventId}/zones at once. "?zone=new" (Active Event's Add zone) starts drawing a zone.
+   A zone's Edit (name, capacity) and Redraw (area) send PUT /events/{eventId}/zones/{zoneId} on Confirm (ID-34).
    Delete event (ID-35) and a zone's Delete (ID-36) ask first (ConfirmDialog).
-   Not implemented yet: zones on Create Event, Redraw/Edit zone (ID-34, also a zone's capacity) and the
-   Move points tool. *@
+   Not implemented yet: zones on Create Event and the Move points tool. *@
 
 <PageTitle>@(IsEdit ? "Edit event" : "Create event") · CrowdControl</PageTitle>
 
@@ -70,7 +70,10 @@ else
                     <label class="cc-label cc-label--required" for="start-date">Start</label>
                     <div class="cc-input-row">
                         <input id="start-date" type="date" class="cc-input" @bind="startDate" />
-                        <input type="time" class="cc-input" aria-label="Start time" @bind="startTime" @bind:format="HH:mm" />
+                        @* No @bind:format here: Blazor sends a time field's value with seconds ("14:30:00") and
+                           binds it with its own invariant "HH:mm:ss" format. "HH:mm" made every change fail to
+                           parse, so Blazor put the old time back (and in Danish ":" even became ".") *@
+                        <input type="time" class="cc-input" aria-label="Start time" @bind="startTime" />
                     </div>
                 </div>
 
@@ -78,7 +81,7 @@ else
                     <label class="cc-label cc-label--required" for="end-date">End</label>
                     <div class="cc-input-row">
                         <input id="end-date" type="date" class="cc-input @Invalid(TimeError)" @bind="endDate" />
-                        <input type="time" class="cc-input @Invalid(TimeError)" aria-label="End time" @bind="endTime" @bind:format="HH:mm" />
+                        <input type="time" class="cc-input @Invalid(TimeError)" aria-label="End time" @bind="endTime" />
                     </div>
                     @if (TimeError is not null)
                     {
@@ -239,7 +242,7 @@ else
                                     }
                                     else
                                     {
-                                        <input class="cc-input cc-zone-edit__input" @bind="editZoneName" @bind:event="oninput"/>
+                                        <input class="cc-input cc-zone-edit__input" aria-label="Zone's name" @bind="editZoneName" @bind:event="oninput"/>
                                     }
                                 </td>
                                 @if (editZoneId!=zone.ZoneId)
@@ -253,13 +256,9 @@ else
                                 else
                                 {
                                     <td>
-                                        <input type="text"
-                                            inputmode="numeric"
-                                            min="1"
-                                            step="1"
+                                        <input type="number" min="1" step="1" placeholder="optional"
                                             class="cc-input cc-zone-edit__input"
-                                            value="@CapacityText(int.TryParse(editZoneCapacity, out var capacity) ? capacity : null)"
-                                            @oninput="OnCapacityInput" />
+                                            aria-label="Zone's max capacity" @bind="editZoneCapacity" />
                                     </td>
                                 }
                                 <td class="cc-muted">@NotifyAtText(zone.Capacity)</td>
@@ -290,9 +289,9 @@ else
 
     private Guid? editZoneId;
 
-    private String? editZoneName;
+    private string? editZoneName;
 
-    private String? editZoneCapacity;
+    private int? editZoneCapacity;
 
     // "new" when Active Event's Add zone opened the page: drawing a zone starts at once
     [SupplyParameterFromQuery(Name = "zone")]
@@ -442,16 +441,6 @@ else
             }
         }
         StateHasChanged();
-    }
-
-    private void OnCapacityInput(ChangeEventArgs e)
-    {
-        var input = e.Value?.ToString() ?? "";
-
-        // Remove existing thousand separators
-        input = input.Replace(",", "");
-
-        editZoneCapacity = input;
     }
 
     private void ResetPage()
@@ -898,6 +887,7 @@ else
         }
     }
 
+    // Redraw (ID-34): the zone's corners become movable on the map; Confirm saves the new area
     private async Task OnRedrawZoneAsync(Guid zoneId)
     {
         if (redrawZoneId == zoneId)
@@ -907,33 +897,53 @@ else
         }
 
         ZoneDto? zone = GetZoneDto(zoneId);
-        if(zone == null)
+        if (zone is null)
+        {
             return;
+        }
 
         redrawZoneId = zoneId;
         editZoneId = null;
-
+        zoneError = null;
+        zoneNotice = null;
         await MapService.ChangePolygonDrawing(zone.Area);
     }
 
     private async Task ConfirmRedrawZoneAsync(Guid zoneId)
     {
-        await MapService.FinishPolygonDrawingAsync();
-
         ZoneDto? zone = GetZoneDto(zoneId);
-
-        await EventsApi.EditZoneAsync(EventId.Value, zone.ZoneId,new EditZoneRequestDto
+        if (zone is null)
         {
-            Name = zone.Name,
-            Area = polygon,
-            Capacity = zone.Capacity
-        });
+            return;
+        }
 
+        // finishPolygonDrawing calls OnPolygonCompleted before it returns, so polygon holds the corners
         polygon = null;
+        await MapService.FinishPolygonDrawingAsync();
+        List<GeoPointDto>? redrawn = polygon;
+        polygon = null;
+        if (redrawn is not { Count: >= 3 })
+        {
+            zoneError = "Draw the zone with at least 3 points.";
+            return;
+        }
 
+        bool saved = await SaveZoneEditAsync(zone, zone.Name, redrawn, zone.Capacity);
+        if (!saved && redrawZoneId == zoneId)
+        {
+            // The drawing is finished, so it is opened again to be corrected
+            await MapService.ChangePolygonDrawing(redrawn);
+            return;
+        }
+
+        // Saved, or the zone was deleted meanwhile (SaveZoneEditAsync then clears redrawZoneId):
+        // finishPolygonDrawing leaves the drawn outline and its corners on the map, so remove them;
+        // the zone itself is drawn by ShowEventAsync
         redrawZoneId = null;
+        await MapService.CancelPolygonDrawingAsync();
     }
 
+    // Edit (ID-34): the name and capacity become inputs in the row; Confirm saves them
     private async Task OnEditZoneAsync(Guid zoneId)
     {
         if (editZoneId == zoneId)
@@ -943,29 +953,114 @@ else
         }
 
         ZoneDto? zone = GetZoneDto(zoneId);
-        if(zone == null)
+        if (zone is null)
+        {
             return;
+        }
 
-        redrawZoneId = null;
+        if (redrawZoneId is not null)
+        {
+            redrawZoneId = null;
+            await MapService.CancelPolygonDrawingAsync();
+        }
         editZoneId = zoneId;
         editZoneName = zone.Name;
-        editZoneCapacity = zone.Capacity?.ToString();
+        editZoneCapacity = zone.Capacity;
+        zoneError = null;
+        zoneNotice = null;
     }
 
     private async Task ConfirmEditZoneAsync(Guid zoneId)
     {
         ZoneDto? zone = GetZoneDto(zoneId);
-
-        if(zone == null || editZoneName == null)
+        if (zone is null)
+        {
             return;
+        }
+        if (string.IsNullOrWhiteSpace(editZoneName))
+        {
+            zoneError = "Enter the zone's name.";
+            return;
+        }
+        if (editZoneCapacity < 1)
+        {
+            zoneError = "Capacity must be at least 1, or empty for none.";
+            return;
+        }
 
-        EditZoneRequestDto editZoneRequest = new EditZoneRequestDto{Name=editZoneName, Capacity=string.IsNullOrWhiteSpace(editZoneCapacity) ? null : int.Parse(editZoneCapacity), Area=zone.Area};
-        
-        zones[zones.IndexOf(zone)] = await EventsApi.EditZoneAsync(EventId.Value,zoneId,editZoneRequest);
+        if (await SaveZoneEditAsync(zone, editZoneName.Trim(), zone.Area, editZoneCapacity))
+        {
+            editZoneId = null;
+            editZoneName = null;
+            editZoneCapacity = null;
+        }
+    }
 
-        editZoneName = null;
-        editZoneCapacity = null;
-        editZoneId = null;
+    // Sends PUT /events/{eventId}/zones/{zoneId} and puts the stored zone in the table and on the
+    // map. False when the Api rejected it; the reason is in zoneError
+    private async Task<bool> SaveZoneEditAsync(ZoneDto zone, string newName, List<GeoPointDto> newArea, int? newCapacity)
+    {
+        if (savingZone || EventId is not Guid eventId || currentEvent is null)
+        {
+            return false;
+        }
+        savingZone = true;
+        zoneError = null;
+        zoneNotice = null;
+
+        try
+        {
+            ZoneDto saved = await EventsApi.EditZoneAsync(eventId, zone.ZoneId,
+                new EditZoneRequestDto { Name = newName, Area = newArea, Capacity = newCapacity });
+
+            zones[zones.IndexOf(zone)] = saved;
+            zoneNotice = $"Zone \"{saved.Name}\" is saved.";
+            if (mapReady)
+            {
+                await MapService.ShowEventAsync(WithArea(currentEvent, area ?? currentEvent.Area));
+            }
+            return true;
+        }
+        catch (ApiValidationException exception)
+        {
+            zoneError = exception.Errors.Keys.Select(FieldOf).FirstOrDefault() switch
+            {
+                "name" => "The name is missing, or the event already has a zone with that name.",
+                "capacity" => "Capacity must be at least 1, or empty for none.",
+                "area" or "points" => "The zone must lie inside the event's saved area, and its edges must not cross.",
+                _ => "The Api rejected the zone. Check its name and drawing."
+            };
+        }
+        catch (ZoneNotFoundException)
+        {
+            // Deleted meanwhile, e.g. in another tab
+            zones.Remove(zone);
+            zoneError = $"Zone \"{zone.Name}\" no longer exists.";
+            editZoneId = null;
+            redrawZoneId = null;
+            if (mapReady)
+            {
+                // Without this the deleted zone stays drawn on the map
+                await MapService.ShowEventAsync(WithArea(currentEvent, area ?? currentEvent.Area));
+            }
+        }
+        catch (EventNotFoundException)
+        {
+            Navigation.NavigateTo("events/not-found");
+        }
+        catch (HttpRequestException)
+        {
+            zoneError = "The zone could not be saved. Is the Api running?";
+        }
+        catch (Exception)
+        {
+            zoneError = "The zone could not be saved. Try again.";
+        }
+        finally
+        {
+            savingZone = false;
+        }
+        return false;
     }
 
     private ZoneDto? GetZoneDto(Guid zoneId)

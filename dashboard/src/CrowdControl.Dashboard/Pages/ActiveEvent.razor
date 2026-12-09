@@ -17,8 +17,8 @@
    counts against capacity. The sidebar's Active Events link here (ID-24).
    Counts and capacities come from the heatmap snapshot, matched by zone name (ZoneStatus); with
    ?feed=fake they are the fake Smukfest's. Edit event and + Add zone go to the existing pages.
-   Delete event (ID-35) and a zone's Delete (ID-36) ask first (ConfirmDialog); a zone's Edit does
-   nothing yet (ID-34). How many zones are at 90 % of their capacity or over it is shown in the
+   Delete event (ID-35) and a zone's Delete (ID-36) ask first (ConfirmDialog); a zone's Edit opens
+   Edit Event, where its name, capacity and area are edited (ID-34). How many zones are at 90 % of their capacity or over it is shown in the
    sidebar, next to the event's name (CapacityBadges, ID-27). *@
 
 <PageTitle>@(currentEvent?.Name ?? "Event") · CrowdControl</PageTitle>
@@ -51,7 +51,7 @@ else
                     <span class="cc-switch__thumb"></span>
                 </button>
             </div>
-            <a class="cc-btn cc-btn--secondary" href="@($"edit-event/{currentEvent.EventId}")">
+            <a class="cc-btn cc-btn--secondary cc-btn--sm" href="@($"edit-event/{currentEvent.EventId}")">
                 <span class="material-symbols-rounded" aria-hidden="true">edit</span> Edit event
             </a>
             <a class="cc-btn cc-btn--secondary" href="@($"edit-event/{currentEvent.EventId}?zone=new")">
@@ -125,7 +125,7 @@ else
                                       aria-label="@($"{zone.Zone.Name}: {count} of {capacity} participants")"></progress>
                         }
                         <div class="cc-zone__actions">
-                            <a class="cc-btn cc-btn--secondary" href="@($"edit-event/{currentEvent.EventId}")">
+                            <a class="cc-btn cc-btn--secondary cc-btn--sm" href="@($"edit-event/{currentEvent.EventId}")">
                                 <span class="material-symbols-rounded" aria-hidden="true">edit</span> Edit
                             </a>
                             <DeleteZoneButton EventId="currentEvent.EventId" Zone="zone.Zone" OnDeleted="OnZoneDeletedAsync" />

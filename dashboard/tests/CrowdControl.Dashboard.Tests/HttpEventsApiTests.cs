@@ -270,6 +270,53 @@ public class HttpEventsApiTests
         await Assert.ThrowsAsync<EventNotFoundException>(() => CreateApi(handler).DeleteZoneAsync(EventId, ZoneId));
     }
 
+    [Fact]
+    public async Task EditZoneAsync_200_SendsPutForTheZoneAndReturnsIt()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.OK,
+            $"{{\"zoneId\":\"{ZoneId}\",\"name\":\"Arena\",\"area\":[],\"capacity\":500}}");
+
+        ZoneDto zone = await CreateApi(handler).EditZoneAsync(EventId, ZoneId,
+            new EditZoneRequestDto { Name = "Arena", Area = Request().Area, Capacity = 500 });
+
+        Assert.Equal(HttpMethod.Put, handler.Request!.Method);
+        Assert.Equal($"http://localhost:5262/events/{EventId}/zones/{ZoneId}", handler.Request.RequestUri!.ToString());
+        Assert.Contains("\"capacity\":500", handler.RequestBody);
+        Assert.Equal("Arena", zone.Name);
+    }
+
+    [Fact]
+    public async Task EditZoneAsync_404ZoneNotFound_ThrowsZoneNotFound()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.NotFound,
+            "{\"status\":404,\"title\":\"Zone not found\"}", "application/problem+json");
+
+        await Assert.ThrowsAsync<ZoneNotFoundException>(() => CreateApi(handler).EditZoneAsync(EventId, ZoneId,
+            new EditZoneRequestDto { Name = "Arena", Area = Request().Area }));
+    }
+
+    [Fact]
+    public async Task EditZoneAsync_404EventNotFound_ThrowsEventNotFound()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.NotFound,
+            "{\"status\":404,\"title\":\"Event not found\"}", "application/problem+json");
+
+        await Assert.ThrowsAsync<EventNotFoundException>(() => CreateApi(handler).EditZoneAsync(EventId, ZoneId,
+            new EditZoneRequestDto { Name = "Arena", Area = Request().Area }));
+    }
+
+    [Fact]
+    public async Task EditZoneAsync_400_ThrowsWithTheField()
+    {
+        StubHandler handler = new StubHandler(HttpStatusCode.BadRequest,
+            "{\"status\":400,\"errors\":{\"name\":[\"The event already has a zone named \\\"Arena\\\"\"]}}", "application/problem+json");
+
+        ApiValidationException exception = await Assert.ThrowsAsync<ApiValidationException>(() => CreateApi(handler).EditZoneAsync(EventId, ZoneId,
+            new EditZoneRequestDto { Name = "Arena", Area = Request().Area }));
+
+        Assert.Single(exception.For("name"));
+    }
+
     private static EditEventRequestDto EditRequest()
     {
         return new EditEventRequestDto

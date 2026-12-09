@@ -269,6 +269,77 @@ public class EventTests
         Assert.Same(again, Assert.Single(existingEvent.Zones));
     }
 
+    // --- EditZone (ID-34) ---
+
+    [Fact]
+    public void EditZone_NewNameAreaAndCapacity_ReplacesTheZoneKeepingItsId()
+    {
+        Event existingEvent = new Event("Roskilde", Start, End, 10, Square());
+        Zone original = new Zone(Guid.NewGuid(), "Orange Scene", Triangle());
+        existingEvent.AddZone(original);
+        Zone edited = new Zone(original.Id, "Arena", Square(), 500);
+
+        bool result = existingEvent.EditZone(edited);
+
+        Assert.True(result);
+        Assert.Same(edited, Assert.Single(existingEvent.Zones));
+    }
+
+    // The zone itself does not block its own name, also with other casing
+    [Fact]
+    public void EditZone_SameNameInOtherCase_IsAllowed()
+    {
+        Event existingEvent = new Event("Roskilde", Start, End, 10, Square());
+        Zone original = new Zone(Guid.NewGuid(), "Orange Scene", Triangle());
+        existingEvent.AddZone(original);
+
+        existingEvent.EditZone(new Zone(original.Id, "ORANGE SCENE", Triangle(), 100));
+
+        Assert.Equal("ORANGE SCENE", Assert.Single(existingEvent.Zones).Name);
+    }
+
+    [Fact]
+    public void EditZone_NameOfAnotherZone_ThrowsWithNameAndChangesNothing()
+    {
+        Event existingEvent = new Event("Roskilde", Start, End, 10, Square());
+        Zone edited = new Zone(Guid.NewGuid(), "Orange Scene", Triangle());
+        existingEvent.AddZone(edited);
+        existingEvent.AddZone(new Zone(Guid.NewGuid(), "Arena", Triangle()));
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(
+            () => existingEvent.EditZone(new Zone(edited.Id, "arena", Triangle())));
+
+        Assert.Equal("name", exception.ParamName);
+        Assert.Same(edited, existingEvent.Zones[0]);
+    }
+
+    [Fact]
+    public void EditZone_AreaOutsideTheEvent_ThrowsWithAreaAndChangesNothing()
+    {
+        Event existingEvent = new Event("Roskilde", Start, End, 10, Square());
+        Zone edited = new Zone(Guid.NewGuid(), "Orange Scene", Triangle());
+        existingEvent.AddZone(edited);
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(
+            () => existingEvent.EditZone(new Zone(edited.Id, "Orange Scene", TriangleNorthOfTheSquare())));
+
+        Assert.Equal("area", exception.ParamName);
+        Assert.Same(edited, Assert.Single(existingEvent.Zones));
+    }
+
+    [Fact]
+    public void EditZone_UnknownId_ReturnsFalseAndKeepsTheZones()
+    {
+        Event existingEvent = new Event("Roskilde", Start, End, 10, Square());
+        Zone kept = new Zone(Guid.NewGuid(), "Orange Scene", Triangle());
+        existingEvent.AddZone(kept);
+
+        bool result = existingEvent.EditZone(new Zone(Guid.NewGuid(), "Arena", Triangle()));
+
+        Assert.False(result);
+        Assert.Same(kept, Assert.Single(existingEvent.Zones));
+    }
+
     // Lies north of Square(), so it does not overlap it
     private static Boundary TriangleNorthOfTheSquare()
     {

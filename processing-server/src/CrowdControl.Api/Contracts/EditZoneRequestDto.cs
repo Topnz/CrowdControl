@@ -3,10 +3,9 @@ using System.ComponentModel.DataAnnotations;
 namespace CrowdControl.Api.Contracts;
 
 /// <summary>
-/// The body of POST /events/{eventId}/zones (ID-25). Matches
-/// contracts/schemas/rest/CreateZoneRequest.v1.json. The attributes give a 400 that names the
-/// exact field before the request reaches the domain; the rules that need the event (inside the
-/// event's area, a unique name) are checked by Event.AddZone.
+/// The body of PUT /events/{eventId}/zones/{zoneId} (ID-34). Matches
+/// contracts/schemas/rest/EditZoneRequest.v1.json; the rules that need the event are checked by
+/// Event.EditZone.
 /// </summary>
 public class EditZoneRequestDto
 {

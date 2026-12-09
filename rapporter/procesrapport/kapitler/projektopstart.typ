@@ -88,9 +88,9 @@ Ingen af dem indtraf.
 Den risiko, vi var mest bekymrede for i forhold til vores undersøgelser, var at mangle nogen at interviewe, og her virkede risikoreduktionen, fordi vi kontaktede bredt og endte med flere skriftlige interviews med festivalarrangører og over 50 svar på vores spørgeskema (@undersoegende-forarbejde).
 Refleksivt set var risikovurderingen dog præget af risici i processen frem for i produktet.
 C2-diagrammet viste allerede i opstarten, hvor mange dele og protokoller systemet ville bestå af (@casen), men risici som et for stort omfang eller problemer med at få delene til at tale sammen kom ikke med i risikovurderingen, selvom det er dér, et distribueret system typisk er mest sårbart.
-At de ikke blev et problem, skyldes snarere den måde, vi indrettede arbejdet på, end at vi havde forudset dem, hvilket vi vender tilbage til i XXX (henvisning til Metoder).
+At de ikke blev et problem, skyldes snarere den måde, vi indrettede arbejdet på, end at vi havde forudset dem, hvilket vi vender tilbage til i @metoder.
 
-Projektbeskrivelsen indeholdt også en tidsplan, men den viste sig hurtigt at være for grov, og vi erstattede den senere med en mere detaljeret plan, som beskrives i XXX (henvisning til Fremdrift).
+Projektbeskrivelsen indeholdt også en tidsplan, men den viste sig hurtigt at være for grov, og vi erstattede den senere med en mere detaljeret plan, som beskrives i @fremdrift.
 
 Samlet set har projektbeskrivelsen givet projektet en fælles retning og et problem, som hele gruppen kunne stå inde for.
 Processen med problemformuleringen lærte os, at det at afgrænse er lige så vigtigt som at finde et godt problem, og risikovurderingen viste os, at vi med fordel kunne have tænkt de tekniske risici med fra starten.
@@ -154,7 +154,7 @@ Overblikket bygger kun på de deltagere, der vælger at dele, og ud fra spørges
 Det er rigtigt, at ingen skal presses til at dele for at deltage, men det betyder også, at tallene på dashboardet er et udsnit og ikke hele mængden, hvilket arrangøren skal være bevidst om, når de træffer beslutninger på baggrund af dem.
 
 Samlet set har teorien givet os et blik for, at projektet handler om mennesker før teknik, og etikken har haft en konkret betydning for både vores undersøgelser og systemets krav.
-Samtidig viser manglerne i spørgeskemaets samtykke og de åbne spørgsmål om deling uden for området og om et overblik, der kun bygger på dem, der deler, at etiske overvejelser ikke er noget, man gør færdig i opstarten, men noget, der skal følge med gennem hele projektet.
+Samtidig viser de åbne spørgsmål om deling uden for området og om et overblik, der kun bygger på dem, der deler, at etiske overvejelser ikke er noget, man gør færdig i opstarten, men noget, der skal følge med gennem hele projektet.
 
 == Undersøgende forarbejde <undersoegende-forarbejde>
 

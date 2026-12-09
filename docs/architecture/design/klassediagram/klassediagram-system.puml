@@ -288,6 +288,7 @@ package "processing-server (C#)" {
       + Update(name, startTime, endTime, sendInterval, perimeter) : void
       + AssignId(id : Guid) : void
       + AddZone(zone : Zone) : void
+      + EditZone(zone : Zone) : bool
       + RemoveZone(zoneId : Guid) : bool
     }
     class "Zone" as CZone {
@@ -344,6 +345,7 @@ package "processing-server (C#)" {
       + GetAllAsync(ct : CancellationToken) : Task<IReadOnlyList<Event>>
       + GetActiveAsync(ct : CancellationToken) : Task<IReadOnlyList<Event>>
       + AddZoneAsync(eventId : Guid, name : string, geoPoints, capacity : int?, ct) : Task<Zone>
+      + EditZoneAsync(eventId : Guid, zoneId : Guid, name : string, geoPoints, capacity : int?, ct) : Task<Zone>
       + DeleteZoneAsync(eventId : Guid, zoneId : Guid, ct : CancellationToken) : Task
       + DeleteAsync(eventId : Guid, ct : CancellationToken) : Task
       - GetExistingAsync(eventId : Guid) : Task<Event>
@@ -555,6 +557,7 @@ package "processing-server (C#)" {
       + EditEvent(id : Guid, request : EditEventRequestDto, ct) : Task<ActionResult<EventDto>>
       + DeleteEvent(eventId : Guid, ct) : Task<IActionResult>
       + CreateZone(eventId : Guid, request : CreateZoneRequestDto, ct) : Task<ActionResult<ZoneDto>>
+      + EditZone(eventId : Guid, zoneId : Guid, request : EditZoneRequestDto, ct) : Task<ActionResult<ZoneDto>>
       + DeleteZone(eventId : Guid, zoneId : Guid, ct) : Task<IActionResult>
       - EventNotFound(exception : EventNotFoundException) : ObjectResult
       - ZoneNotFound(exception : ZoneNotFoundException) : ObjectResult
@@ -575,6 +578,10 @@ package "processing-server (C#)" {
       + SendIntervalSeconds : int
     }
     class "CreateZoneRequestDto" as ApiCreateZoneRequestDto {
+      + Name : string
+      + Capacity : int?
+    }
+    class "EditZoneRequestDto" as ApiEditZoneRequestDto {
       + Name : string
       + Capacity : int?
     }
@@ -654,6 +661,7 @@ package "dashboard (C#)" {
       + EditEventAsync(eventId : Guid, request : EditEventRequestDto, ct) : Task<EventDto>
       + DeleteEventAsync(eventId : Guid, ct) : Task
       + CreateZoneAsync(eventId : Guid, request : CreateZoneRequestDto, ct) : Task<ZoneDto>
+      + EditZoneAsync(eventId : Guid, zoneId : Guid, request : EditZoneRequestDto, ct) : Task<ZoneDto>
       + DeleteZoneAsync(eventId : Guid, zoneId : Guid, ct) : Task
     }
     class "EventNotFoundException" as DashEventNotFound <<exception>> {
@@ -692,6 +700,10 @@ package "dashboard (C#)" {
       + Capacity : int?
     }
     class "CreateZoneRequestDto" as DashCreateZoneRequestDto {
+      + Name : string
+      + Capacity : int?
+    }
+    class "EditZoneRequestDto" as DashEditZoneRequestDto {
       + Name : string
       + Capacity : int?
     }
@@ -1071,6 +1083,7 @@ EventsController --> EventService
 EventsController ..> ApiCreateEventRequestDto
 EventsController ..> ApiEditEventRequestDto
 EventsController ..> ApiCreateZoneRequestDto
+EventsController ..> ApiEditZoneRequestDto
 EventsController ..> EventMapping : ToDto()
 EventsController ..> ZoneMapping : ToDto()
 EventsController ..> GeoPointMapping : ToDomain()
@@ -1082,6 +1095,7 @@ ZoneMapping ..> ApiZoneDto : <<create>>
 ApiCreateEventRequestDto *-- "3..*" ApiGeoPointDto : Area
 ApiEditEventRequestDto *-- "3..*" ApiGeoPointDto : Area
 ApiCreateZoneRequestDto *-- "3..*" ApiGeoPointDto : Area
+ApiEditZoneRequestDto *-- "3..*" ApiGeoPointDto : Area
 ApiEventDto *-- "3..*" ApiGeoPointDto : Area
 ApiEventDto *-- "0..*" ApiZoneDto : Zones
 ApiZoneDto *-- "3..*" ApiGeoPointDto : Area
@@ -1107,6 +1121,7 @@ DashEventDto *-- "3..*" DashGeoPointDto : Area
 DashEventDto *-- "0..*" DashZoneDto : Zones
 DashZoneDto *-- "3..*" DashGeoPointDto : Area
 DashCreateZoneRequestDto *-- "3..*" DashGeoPointDto : Area
+DashEditZoneRequestDto *-- "3..*" DashGeoPointDto : Area
 IHeatmapFeed ..> DashSnapshotDto
 IEventsApi ..> DashEventDto
 IEventsApi ..> DashEventNotFound : <<throws>>
@@ -1203,7 +1218,7 @@ note "Api -> SignalR/REST -> dashboard: de to sæt DTO'er\ner adskilte kopier ud
 ApiSnapshotDto .. N2
 N2 .. DashSnapshotDto
 
-note "Dashboard -> REST -> Api: EventDto, CreateEventRequestDto,\nEditEventRequestDto og CreateZoneRequestDto findes på begge sider\nuden kodeafhængighed. Kontrakterne er contracts/schemas/rest/\nog Event/Zone i contracts/schemas/shared/common.v1.json" as N3
+note "Dashboard -> REST -> Api: EventDto, CreateEventRequestDto,\nEditEventRequestDto, CreateZoneRequestDto og\nEditZoneRequestDto findes på begge sider\nuden kodeafhængighed. Kontrakterne er contracts/schemas/rest/\nog Event/Zone i contracts/schemas/shared/common.v1.json" as N3
 DashEventDto .. N3
 N3 .. ApiEventDto
 
@@ -1211,7 +1226,7 @@ note "Api -> GET /events/active -> ingestion-server: Api'ens EventDto\nlæses so
 ApiEventDto .. N4
 N4 .. JEventDto
 
-note "Boundary: mindst 3 hjørner, og kanterne må ikke krydse hinanden.\nContains(punkt): på kanten tæller som inde.\nContains(område): alle hjørner inde og ingen kant krydser ud.\nEvent.AddZone: zonen skal ligge i Perimeter, navnet er unikt\nuden forskel på store og små bogstaver, og zoner må overlappe." as N6
+note "Boundary: mindst 3 hjørner, og kanterne må ikke krydse hinanden.\nContains(punkt): på kanten tæller som inde.\nContains(område): alle hjørner inde og ingen kant krydser ud.\nEvent.AddZone og EditZone: zonen skal ligge i Perimeter, navnet er unikt\nuden forskel på store og små bogstaver (EditZone: zonen må beholde\nsit eget navn), og zoner må overlappe." as N6
 CBoundary .. N6
 
 @enduml

@@ -180,6 +180,11 @@ public class FakeEventsApi : IEventsApi
         lock (_lock)
         {
             EventDto existingEvent = Find(eventId);
+            int index = existingEvent.Zones.FindIndex(zone => zone.ZoneId == zoneId);
+            if (index < 0)
+            {
+                throw new ZoneNotFoundException(eventId, zoneId);
+            }
             // "required" does not stop a page from passing null, so it is treated as no points
             List<GeoPointDto> area = request.Area ?? [];
 
@@ -202,12 +207,21 @@ public class FakeEventsApi : IEventsApi
                 throw new ApiValidationException(errors);
             }
 
-            // Like Event.AddZone in the domain: first the area, then the name
             if (!area.All(point => IsInsideBoundingBox(existingEvent.Area, point)))
             {
                 throw new ApiValidationException(new Dictionary<string, string[]>
                 {
                     ["area"] = ["The zone must lie inside the event's area"]
+                });
+            }
+
+            // Like Event.EditZone: the zone may keep its own name
+            if (existingEvent.Zones.Any(other => other.ZoneId != zoneId
+                                                 && string.Equals(other.Name, request.Name, StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new ApiValidationException(new Dictionary<string, string[]>
+                {
+                    ["name"] = [$"The event already has a zone named \"{request.Name}\""]
                 });
             }
 
@@ -218,15 +232,6 @@ public class FakeEventsApi : IEventsApi
                 Area = area.Select(CopyPoint).ToList(),
                 Capacity = request.Capacity
             };
-            
-            ZoneDto? oldEventZone = existingEvent.Zones.FirstOrDefault(z => z.ZoneId == zoneId);
-
-            if (oldEventZone is null)
-            {
-                throw new ArgumentException("Zone not found", nameof(zone));
-            }
-
-            int index = existingEvent.Zones.IndexOf(oldEventZone);
             existingEvent.Zones[index] = zone;
 
             return Task.FromResult(Copy(zone));
