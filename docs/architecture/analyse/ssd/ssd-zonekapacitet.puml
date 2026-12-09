@@ -1,0 +1,32 @@
+@startuml ssd-zonekapacitet
+!include ../../styles/astah-style.iuml
+title SSD: Bliv advaret, når en zone er næsten fuld eller over kapaciteten (ID-27, UC4 Administrér zone)
+
+actor "Arrangør" as A
+participant ":CrowdControl" as S
+
+note over A, S
+  Forudsætning: eventet er i gang, og zonen har en kapacitet,
+  sat da zonen blev oprettet (ssd-opret-zone) eller redigeret (ssd-rediger-zone).
+  Arrangøren er logget ind (ID-19).
+end note
+
+loop for hver ny data (cirka hvert 3. sekund)
+    note right of S
+      Niveau pr. zone med kapacitet:
+      under 90 %: ok; fra 90 % til og med kapaciteten: næsten fuld;
+      over kapaciteten: over. En zone uden kapacitet får intet niveau.
+    end note
+    S --> A : i sidebaren ved hvert igangværende event, på alle sider:\nen gul cirkel med antallet af næsten fulde zoner\nog en rød cirkel med antallet af zoner over kapaciteten\n(ingen cirkel ved 0; fx "2 zones at 90 % of capacity or more",\n"1 zone over capacity")
+    opt arrangøren har eventet åbent (ssd-overvaag-zoner)
+        S --> A : en næsten fuld zone er gul i listen og på kortet,\nmed procenten (fx "92 %") og "452 / 500 participants"
+        S --> A : en zone over kapaciteten er rød i listen og på kortet,\nmed "Over capacity" og "64 / 60 participants (107 %)"
+    end
+end
+
+opt arrangøren klikker på eventet i sidebaren
+    A -> S : åbnEvent(eventId)
+    S --> A : eventet med zonernes antal og farver (ssd-overvaag-zoner)
+end
+
+@enduml

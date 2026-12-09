@@ -1,0 +1,69 @@
+@startuml sd-zonekapacitet
+!include ../../styles/astah-style.iuml
+title SD: Bliv advaret, når en zone er næsten fuld eller over kapaciteten (ID-27, UC4 Administrér zone)
+
+actor "Arrangør" as A
+box "Dashboard (Blazor WebAssembly)" #FFFFFF
+    participant "NavMenu.razor" as Nav
+    participant "CapacityBadgeService" as Svc
+    participant "CapacityBadges" as Badges
+    participant "ZoneWarnings" as ZW
+    participant "ZoneStatus" as ZS
+    participant "ActiveEvent.razor" as Page
+    participant "SignalRHeatmapFeed\n(IHeatmapFeed)" as Feed
+end box
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "HeatmapBroadcaster" as Broadcaster
+end box
+
+note over A, Broadcaster
+  Kapaciteten sættes, når zonen oprettes eller redigeres (sd-opret-zone, sd-rediger-zone),
+  og sendes med i hvert snapshot (ZoneCount.capacity). Hvordan snapshottet laves, står i sd-overvaag-zoner.
+end note
+
+== Dashboardet åbnes ==
+Nav -> Svc : StartAsync()
+Svc -> Feed : SnapshotReceived += OnSnapshotAsync
+Svc -> Feed : StartAsync()
+note right of Svc
+  Scoped: lever, så længe dashboardet er åbent,
+  så cirklerne opdateres på alle sider.
+end note
+
+== Hvert 3. sekund, for hvert igangværende event ==
+Broadcaster -> Feed : HeatmapUpdated(HeatmapSnapshot.v1)\n(SignalR, til alle dashboards)
+Feed -> Svc : SnapshotReceived(snapshot)
+Svc -> Badges : Update(snapshot)
+Badges -> ZW : From(snapshot)
+loop for hver zone i snapshottet
+    ZW -> ZS : LevelFor(antal, kapacitet)
+    ZS --> ZW : None, Ok, Warning eller Over
+end
+note right of ZS
+  LevelFor: ingen kapacitet → None;
+  antal > kapacitet → Over;
+  antal ≥ 0,9 × kapacitet → Warning; ellers Ok.
+  Samme regel farver zonerne på Active Event.
+end note
+ZW --> Badges : ZoneWarnings(NearlyFull, OverCapacity)
+alt tallene er de samme som sidst for eventet (fundet ved navn)
+    Badges --> Svc : false
+else tallene er ændret
+    Badges --> Svc : true
+    Svc -> Nav : Changed
+    loop for hvert igangværende event i sidebaren
+        Nav -> Svc : For(event)
+        Svc -> Badges : For(event)
+        Badges --> Nav : ZoneWarnings (0 og 0 før første snapshot)
+    end
+    Nav --> A : gul cirkel med NearlyFull og rød med OverCapacity\n(ingen cirkel ved 0), fx "2 zones at 90 % of capacity or more"
+end
+
+opt Active Event er åben for eventet
+    Feed -> Page : SnapshotReceived(snapshot)
+    Page -> ZS : For(event, snapshot)
+    ZS --> Page : for hver zone: antal, kapacitet, Percent og Level
+    Page --> A : Warning: gul zone med "92 %";\nOver: rød zone med "Over capacity" og "64 / 60 participants (107 %)";\nlabels på kortet i samme farve (sd-overvaag-zoner)
+end
+
+@enduml
