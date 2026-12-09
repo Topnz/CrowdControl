@@ -124,7 +124,16 @@
     <li>
         <NavLink class="cc-nav__link" href="settings">
             <span class="cc-nav__icon material-symbols-rounded" aria-hidden="true">settings</span>
-            Settings
+            <span class="cc-nav__label">Settings</span>
+            @if (mustChangePassword)
+            {
+                @* Until the password the organizer was given is changed (ID-31); amber like the
+                   90 % circles, nothing is locked *@
+                <span class="cc-count-badge cc-count-badge--warning" title="@ChangePasswordText">
+                    <span aria-hidden="true">!</span>
+                    <span class="visually-hidden">@ChangePasswordText</span>
+                </span>
+            }
         </NavLink>
     </li>
     <li>
@@ -148,6 +157,9 @@
     private bool signOutOpen;
     private bool signingOut;
 
+    private const string ChangePasswordText = "Change your password";
+    private bool mustChangePassword;
+
     // Loaded, split and kept up to date by EventListService, which Home shares
     private EventLists? lists => EventList.Lists;
 
@@ -157,6 +169,8 @@
     {
         EventList.Changed += OnListsChanged;
         CapacityBadges.Changed += OnListsChanged;
+        Auth.SessionChanged += OnSessionChanged;
+        mustChangePassword = await Auth.MustChangePasswordAsync();
         await CapacityBadges.StartAsync();
         await EventList.StartAsync();
     }
@@ -171,6 +185,16 @@
     private void OnListsChanged()
     {
         _ = InvokeAsync(StateHasChanged);
+    }
+
+    // The password was changed (or someone signed in): show or hide the reminder (ID-31)
+    private void OnSessionChanged()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            mustChangePassword = await Auth.MustChangePasswordAsync();
+            StateHasChanged();
+        });
     }
 
     // Shown when hovering an event, in the browser's time zone, e.g. "Name: 2 Dec 2026 10:00 – 2 Dec 2026 22:00"
@@ -200,5 +224,6 @@
     {
         EventList.Changed -= OnListsChanged;
         CapacityBadges.Changed -= OnListsChanged;
+        Auth.SessionChanged -= OnSessionChanged;
     }
 }

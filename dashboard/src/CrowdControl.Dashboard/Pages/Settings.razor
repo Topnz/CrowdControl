@@ -11,7 +11,9 @@
 @* Settings after the Balsamiq screen "Settings" (CLAUDE.md §1.5). Most values are fixed rules of
    the system (ID-27, ID-40, ID-41, ID-28, ID-39) and are only shown; they must match the code.
    There is no default send interval: the interval is only set per event, in the event form (ID-29).
-   Change password (ID-30) checks the fields here, then sends them to the Api and keeps the new token. *@
+   Change password (ID-30) checks the fields here, then sends them to the Api and keeps the new token.
+   While the organizer still has the password they were given, a reminder is shown at the top (ID-31);
+   it is at the top because Change password is in the last card. *@
 
 <PageTitle>Settings · CrowdControl</PageTitle>
 
@@ -22,8 +24,14 @@
     </div>
 </header>
 
+
 @* The cards are stacked in one column across the page's width, as in Balsamiq *@
 <div class="cc-grid">
+    @if (mustChangePassword)
+    {
+        @* First in the grid, so it is spaced like the cards (ID-31) *@
+        <div class="cc-alert cc-alert--warning" role="status">You are still using the password you were given. Choose your own password.</div>
+    }
     <section class="cc-card">
         <div class="cc-card__header">
             <h2 class="cc-card__title">
@@ -192,6 +200,8 @@
     private bool changingPassword;
     // The signed-in organizer (ID-19); the layout only shows this page to someone signed in
     private string username = "";
+    // Still the password the organizer was given (ID-31)
+    private bool mustChangePassword;
 
     // The values js/theme.js knows; null until it has been asked, so the switch shows off until then
     private const string LightTheme = "light";
@@ -202,6 +212,7 @@
     {
         EventList.Changed += OnListsChanged;
         username = await Auth.GetUsernameAsync() ?? "";
+        mustChangePassword = await Auth.MustChangePasswordAsync();
         await EventList.StartAsync();
     }
 
@@ -277,6 +288,7 @@
                 currentPassword = newPassword = repeatPassword = "";
                 passwordChanged = true;
                 passwordNotice = "Your password has been changed";
+                mustChangePassword = await Auth.MustChangePasswordAsync();
             }
         }
         catch (ApiValidationException exception)

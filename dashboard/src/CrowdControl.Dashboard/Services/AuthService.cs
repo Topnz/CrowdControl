@@ -19,6 +19,12 @@ public class AuthService
         _sessions = sessions;
     }
 
+    /// <summary>
+    /// Raised after signing in and after the password is changed, so the sidebar can show or
+    /// hide the reminder to change the password (ID-31).
+    /// </summary>
+    public event Action? SessionChanged;
+
     /// <summary>Signs in and keeps the token; false for a wrong username or password.</summary>
     public async Task<bool> Login(string username, string password)
     {
@@ -29,6 +35,7 @@ public class AuthService
         }
 
         await _sessions.SaveAsync(SignInSession.From(username, response));
+        SessionChanged?.Invoke();
         return true;
     }
 
@@ -54,10 +61,17 @@ public class AuthService
         }
 
         await _sessions.SaveAsync(SignInSession.From(session.Username, response));
+        SessionChanged?.Invoke();
         return true;
     }
 
     public async Task<bool> IsSignedIn() => await _sessions.GetAsync() is not null;
+
+    /// <summary>
+    /// True while the signed-in organizer still has the password they were given (ID-31); nothing
+    /// is locked meanwhile (decided 2026-12-10), the sidebar and Settings only remind them.
+    /// </summary>
+    public async Task<bool> MustChangePasswordAsync() => (await _sessions.GetAsync())?.MustChangePassword ?? false;
 
     /// <summary>The signed-in organizer's username, or null when no one is signed in.</summary>
     public async Task<string?> GetUsernameAsync() => (await _sessions.GetAsync())?.Username;
