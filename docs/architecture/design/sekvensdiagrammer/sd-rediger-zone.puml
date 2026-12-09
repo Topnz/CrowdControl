@@ -153,10 +153,16 @@ else Api'en kan ikke nås
     Http -->x Page : HttpRequestException
     Page --> A : "The zone could not be saved. Is the Api running?"
 end
-opt efter "Redraw": zonen blev ikke gemt, men findes stadig
-    Page -> Map : ChangePolygonDrawing(hjørner)
-    Map -> JS : changePolygonDrawing(hjørner)
-    JS --> A : tegningen er åben igen og kan rettes
+opt efter "Redraw"
+    alt zonen blev ikke gemt, men findes stadig
+        Page -> Map : ChangePolygonDrawing(hjørner)
+        Map -> JS : changePolygonDrawing(hjørner)
+        JS --> A : tegningen er åben igen og kan rettes
+    else zonen blev gemt, eller den er slettet i mellemtiden
+        Page -> Map : CancelPolygonDrawingAsync()
+        Map -> JS : cancelPolygonDrawing()
+        JS -> JS : fjerner tegningen og dens hjørner\n(zonen selv tegnes af showEvent)
+    end
 end
 
 == Ingestion-serveren opdaterer eventets zoner ==

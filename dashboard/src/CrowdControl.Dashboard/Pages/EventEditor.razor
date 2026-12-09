@@ -925,16 +925,19 @@ else
             return;
         }
 
-        if (await SaveZoneEditAsync(zone, zone.Name, redrawn, zone.Capacity))
+        bool saved = await SaveZoneEditAsync(zone, zone.Name, redrawn, zone.Capacity);
+        if (!saved && redrawZoneId == zoneId)
         {
-            redrawZoneId = null;
-        }
-        else if (redrawZoneId == zoneId)
-        {
-            // The drawing is finished, so it is opened again to be corrected; not when the zone was
-            // deleted meanwhile (SaveZoneEditAsync then clears redrawZoneId)
+            // The drawing is finished, so it is opened again to be corrected
             await MapService.ChangePolygonDrawing(redrawn);
+            return;
         }
+
+        // Saved, or the zone was deleted meanwhile (SaveZoneEditAsync then clears redrawZoneId):
+        // finishPolygonDrawing leaves the drawn outline and its corners on the map, so remove them;
+        // the zone itself is drawn by ShowEventAsync
+        redrawZoneId = null;
+        await MapService.CancelPolygonDrawingAsync();
     }
 
     // Edit (ID-34): the name and capacity become inputs in the row; Confirm saves them
