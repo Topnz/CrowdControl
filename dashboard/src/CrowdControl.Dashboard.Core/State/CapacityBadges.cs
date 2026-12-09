@@ -66,4 +66,13 @@ public sealed class CapacityBadges
     {
         return _byEventName.TryGetValue(e.Name, out ZoneWarnings warnings) ? warnings : default;
     }
+
+    /// <summary>
+    /// Forgets every event's counts, e.g. when the organizer signs out (ID-32), so circles from
+    /// the last session are not shown before the next snapshot.
+    /// </summary>
+    public void Clear()
+    {
+        _byEventName.Clear();
+    }
 }

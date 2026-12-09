@@ -133,4 +133,42 @@ public class FakeHeatmapFeedTests
 
         Assert.Equal(afterDispose, received);
     }
+
+    // Signing out stops the feed (ID-32); signing in again starts the same feed again
+    [Fact]
+    public async Task StopAsync_StopsSnapshots_AndStartAsyncStartsThemAgain()
+    {
+        await using FakeHeatmapFeed feed = new FakeHeatmapFeed(TimeSpan.FromMilliseconds(10), new Random(42));
+        int received = 0;
+        TaskCompletionSource firstReceived = new TaskCompletionSource();
+        TaskCompletionSource againReceived = new TaskCompletionSource();
+        bool stopped = false;
+        feed.SnapshotReceived += _ =>
+        {
+            Interlocked.Increment(ref received);
+            (Volatile.Read(ref stopped) ? againReceived : firstReceived).TrySetResult();
+            return Task.CompletedTask;
+        };
+
+        await feed.StartAsync();
+        await firstReceived.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await feed.StopAsync();
+        int afterStop = received;
+        await Task.Delay(50);
+        Assert.Equal(afterStop, received);
+
+        Volatile.Write(ref stopped, true);
+        await feed.StartAsync();
+        await againReceived.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(received > afterStop);
+    }
+
+    [Fact]
+    public async Task StopAsync_NotStarted_DoesNothing()
+    {
+        await using FakeHeatmapFeed feed = new FakeHeatmapFeed();
+
+        await feed.StopAsync();
+        await feed.StopAsync();
+    }
 }

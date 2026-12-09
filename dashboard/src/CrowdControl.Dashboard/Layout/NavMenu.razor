@@ -6,6 +6,7 @@
 @inject EventListService EventList
 @inject CapacityBadgeService CapacityBadges
 @inject NavigationManager Navigation
+@inject AuthService Auth
 
 @* The sidebar from the Balsamiq mockup: the logo (links to Home), DASHBOARD with Active Events,
    HISTORY with Past Events, and PROFILE. The event lists are ID-24: see EventLists for the order. *@
@@ -127,7 +128,7 @@
         </NavLink>
     </li>
     <li>
-        @* The "Sign Out?" dialog from Balsamiq opens Sign In; nothing is signed out until login exists (ID-19, ID-32) *@
+        @* Sign out (ID-32): the "Sign Out?" dialog from Balsamiq, then Sign In *@
         <button type="button" class="cc-nav__link cc-nav__toggle" @onclick="OpenSignOut">
             <span class="cc-nav__icon material-symbols-rounded" aria-hidden="true">logout</span>
             Sign Out
@@ -136,7 +137,8 @@
 </ul>
 
 <ConfirmDialog Open="signOutOpen" Title="Sign Out?" Body="Are you sure, that you wish to sign out?"
-               ConfirmText="Sign Out" OnConfirm="SignOut" OnCancel="() => signOutOpen = false" />
+               ConfirmText="Sign Out" BusyText="Signing out…" Busy="signingOut"
+               OnConfirm="SignOutAsync" OnCancel="() => signOutOpen = false" />
 
 @code {
     // Both lists start open, as in the mockup
@@ -144,6 +146,7 @@
     private bool pastOpen = true;
 
     private bool signOutOpen;
+    private bool signingOut;
 
     // Loaded, split and kept up to date by EventListService, which Home shares
     private EventLists? lists => EventList.Lists;
@@ -182,8 +185,13 @@
         signOutOpen = true;
     }
 
-    private void SignOut()
+    // Forgets the session, which also stops the live feed (CapacityBadgeService), and opens Sign
+    // In without a return address, so signing in again starts on Home
+    private async Task SignOutAsync()
     {
+        signingOut = true;
+        await Auth.SignOutAsync();
+        signingOut = false;
         signOutOpen = false;
         Navigation.NavigateTo("sign-in");
     }

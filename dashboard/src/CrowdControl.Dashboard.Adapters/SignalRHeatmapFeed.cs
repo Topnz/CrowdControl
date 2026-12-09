@@ -106,7 +106,8 @@ public class SignalRHeatmapFeed : IHeatmapFeed
         }
     }
 
-    public async ValueTask DisposeAsync()
+    /// <summary>Stops the feed; <see cref="StartAsync"/> starts it again (ID-32).</summary>
+    public async Task StopAsync()
     {
         // Clear the fields before awaiting, so a StartAsync that runs while this method waits
         // (the next page starting the feed) is not overwritten.
@@ -124,4 +125,6 @@ public class SignalRHeatmapFeed : IHeatmapFeed
             await hub.DisposeAsync();
         }
     }
+
+    public async ValueTask DisposeAsync() => await StopAsync();
 }

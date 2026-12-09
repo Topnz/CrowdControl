@@ -89,7 +89,7 @@ public sealed class SimulatedHeatmapFeed : IHeatmapFeed
         }
         catch (OperationCanceledException)
         {
-            // Stopped by DisposeAsync
+            // Stopped by StopAsync
         }
     }
 
@@ -241,7 +241,8 @@ public sealed class SimulatedHeatmapFeed : IHeatmapFeed
         return (int)(height / CellSizeLat * (width / CellSizeLon));
     }
 
-    public async ValueTask DisposeAsync()
+    /// <summary>Stops the feed; <see cref="StartAsync"/> starts it again (ID-32).</summary>
+    public async Task StopAsync()
     {
         CancellationTokenSource? cancellationSource = _cancellationSource;
         Task? loop = _loop;
@@ -258,6 +259,8 @@ public sealed class SimulatedHeatmapFeed : IHeatmapFeed
             cancellationSource.Dispose();
         }
     }
+
+    public async ValueTask DisposeAsync() => await StopAsync();
 
     private sealed class Participant
     {

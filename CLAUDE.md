@@ -31,7 +31,7 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 >
 > **ID-32 sign out** (`feat/id-32-sign-out` from `main`, started 2026-12-09):
 > 1. ✔ SSD `ssd-log-ud.puml` (ID-234), 2026-12-09.
-> 2. Dashboard (ID-201): `NavMenu.SignOut` (the "Sign Out?" dialog exists) → `AuthService.ClearAsync`, stop the heatmap feed, open `/sign-in`.
+> 2. ✔ Dashboard (ID-201), 2026-12-09: `NavMenu.SignOutAsync` (the "Sign Out?" dialog, busy text "Signing out…") → `AuthService.SignOutAsync` (renamed from `ClearAsync`) → `SessionStore.ClearAsync`, then `/sign-in` without a return address. No Api call (stateless JWT; a copied token stays valid until it expires). `SessionStore.Cleared` (an event, so the store still depends on nothing; a constructor dependency would make a cycle in `?feed=sim`) makes `CapacityBadgeService` stop the feed and forget the circles, so nothing live arrives after sign-out; it starts again after the next sign-in. **Decided by the user 2026-12-09:** the same applies when the Api answers 401 (`SessionExpirationNotifier`). New on the port: `IHeatmapFeed.StopAsync` (restartable; `DisposeAsync` calls it); `CapacityBadges.Clear`. Dashboard tests 257.
 > 3. ID-230 (JWT auth in the dashboard): the bearer handler and the guard came with ID-19 (§9.15); agree with the team whether anything is left.
 > 4. Tests (ID-235) and `system-test-id32.md`.
 > 5. SD (ID-233); check UC7 (ID-236).
