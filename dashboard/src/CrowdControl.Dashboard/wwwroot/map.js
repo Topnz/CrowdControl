@@ -332,9 +332,11 @@ window.polygonDrawing = (function () {
             const indexA = markers.indexOf(selectedMarkers[0]);
             const indexB = markers.indexOf(selectedMarkers[1]);
 
-            if(indexA !== -1 && indexB !== -1 && Math.abs(indexA-indexB) === 1){
+            if(indexA !== -1 && indexB !== -1 && areNeighbours(indexA, indexB)){
 
-                const insertIndex = Math.max(indexA, indexB);
+                // Between two corners next to each other in the list, or after the last corner
+                // when the two are the last and the first (the edge that closes the polygon)
+                const insertIndex = Math.abs(indexA - indexB) === 1 ? Math.max(indexA, indexB) : points.length;
 
                 points.splice(insertIndex, 0, {
                     latitude: point.lat,
@@ -420,7 +422,7 @@ window.polygonDrawing = (function () {
             else if(selectedMarkers.length === 1){
                 const firstIndex = markers.indexOf(selectedMarkers[0]);
 
-                if(Math.abs(index-firstIndex) === 1){
+                if(areNeighbours(index, firstIndex)){
                     selectedMarkers.push(marker);
                 } 
                 else {
@@ -445,22 +447,42 @@ window.polygonDrawing = (function () {
         return marker;
     }
 
+    // While drawing, a dashed line shows where the next click puts a corner: from the last corner
+    // to the mouse and, from 2 corners, on to the first corner, since the polygon closes there.
+    // Not shown while a corner is selected, since the next click then moves or inserts a corner.
     function onMouseMove(e) {
-        if (!isDrawing || points.length === 0) return;
+        removePreviewLine();
+        if (!isDrawing || points.length === 0 || selectedMarkers.length > 0) return;
 
-        const coordinates = points.map(p => [
-            p.latitude,
-            p.longitude
-        ]);
+        const last = points[points.length - 1];
+        const coordinates = [
+            [last.latitude, last.longitude],
+            [e.latlng.lat, e.latlng.lng]
+        ];
+        if (points.length >= 2) {
+            coordinates.push([points[0].latitude, points[0].longitude]);
+        }
 
-        coordinates.push([
-            e.latlng.lat,
-            e.latlng.lng
-        ]);
+        previewLine = L.polyline(coordinates, {
+            interactive: false,
+            color: '#2563eb',
+            weight: 2,
+            dashArray: '6 6'
+        }).addTo(drawingLayer);
+    }
 
-        if (previewLine) {
+    function removePreviewLine() {
+        if (previewLine && drawingLayer) {
             drawingLayer.removeLayer(previewLine);
         }
+        previewLine = null;
+    }
+
+    // Whether two corners are neighbours on the polygon. The last and the first corner are
+    // neighbours too, since the polygon is closed between them.
+    function areNeighbours(indexA, indexB) {
+        const distance = Math.abs(indexA - indexB);
+        return distance === 1 || (points.length >= 3 && distance === points.length - 1);
     }
 
     // Draws the polygon through the corners again (from 2 corners; with 2 it is a line).
@@ -501,6 +523,7 @@ window.polygonDrawing = (function () {
 
         map.off('click', onMapClick);
         map.off('mousemove', onMouseMove);
+        removePreviewLine();
 
         // The corners in the order they were clicked. The first corner is not repeated at the end:
         // Polygon in contracts/schemas/shared/common.v1.json is closed automatically.
