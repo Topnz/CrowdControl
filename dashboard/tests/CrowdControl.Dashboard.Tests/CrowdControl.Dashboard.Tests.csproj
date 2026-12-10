@@ -22,6 +22,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\CrowdControl.Dashboard.Core\CrowdControl.Dashboard.Core.csproj" />
     <ProjectReference Include="..\..\src\CrowdControl.Dashboard.Adapters\CrowdControl.Dashboard.Adapters.csproj" />
+    <!-- The app's services (sign-in, session, sidebar lists and capacity circles); no pages are tested -->
+    <ProjectReference Include="..\..\src\CrowdControl.Dashboard\CrowdControl.Dashboard.csproj" />
   </ItemGroup>
 
   <ItemGroup>

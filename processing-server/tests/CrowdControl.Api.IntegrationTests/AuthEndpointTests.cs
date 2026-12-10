@@ -94,11 +94,18 @@ public class AuthEndpointTests : IDisposable
     [InlineData("POST", "/events")]
     [InlineData("GET", "/events/01a25b98-5f3f-7b05-859a-808118a5b260")]
     [InlineData("DELETE", "/events/01a25b98-5f3f-7b05-859a-808118a5b260")]
+    [InlineData("PUT", "/events/01a25b98-5f3f-7b05-859a-808118a5b260")]
+    [InlineData("POST", "/events/01a25b98-5f3f-7b05-859a-808118a5b260/zones")]
+    [InlineData("PUT", "/events/01a25b98-5f3f-7b05-859a-808118a5b260/zones/01a25b98-5f3f-7b05-859a-808118a5b261")]
+    [InlineData("DELETE", "/events/01a25b98-5f3f-7b05-859a-808118a5b260/zones/01a25b98-5f3f-7b05-859a-808118a5b261")]
+    [InlineData("GET", "/events/01a25b98-5f3f-7b05-859a-808118a5b260/history?from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z")]
+    [InlineData("GET", "/events/01a25b98-5f3f-7b05-859a-808118a5b260/history/peaks?from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z")]
+    [InlineData("POST", "/auth/change-password")]
     [InlineData("POST", "/hubs/heatmap/negotiate?negotiateVersion=1")]
     public async Task LockedEndpoint_WithoutAToken_Returns401(string method, string path)
     {
         using HttpRequestMessage request = new(new HttpMethod(method), path);
-        if (method == "POST")
+        if (method is "POST" or "PUT")
         {
             request.Content = JsonContent.Create(new { });
         }

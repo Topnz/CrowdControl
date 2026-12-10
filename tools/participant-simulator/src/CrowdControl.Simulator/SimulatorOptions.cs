@@ -8,24 +8,37 @@ namespace CrowdControl.Simulator;
 /// </summary>
 public record SimulatorOptions
 {
+    /// <summary>The Api's address (--api).</summary>
     public Uri Api { get; init; } = new Uri("http://localhost:5262");
+    /// <summary>Ingestion-server's address (--ingestion).</summary>
     public Uri Ingestion { get; init; } = new Uri("http://localhost:8080");
+    /// <summary>How many phones send positions (--participants).</summary>
     public int Participants { get; init; } = 200;
-    // How long the festival the simulator creates lasts; the simulator stops at its end (ID-21)
+    /// <summary>
+    /// How long the festival the simulator creates lasts; the simulator stops at its end (ID-21).
+    /// </summary>
     public TimeSpan Duration { get; init; } = TimeSpan.FromHours(2);
-    // The festival's send interval. With --event the event's own interval is used.
+    /// <summary>
+    /// The festival's send interval in seconds. With --event the event's own interval is used.
+    /// </summary>
     public int SendIntervalSeconds { get; init; } = 10;
-    // The chance that a valid send is followed by a deliberately invalid position, so ingestion's
-    // and the Api's checks are hit (outside the area, repeated at once, inaccurate, before the start)
+    /// <summary>
+    /// The chance that a valid send is followed by a deliberately invalid position, so ingestion's and
+    /// the Api's checks are hit (outside the area, repeated at once, inaccurate, before the start).
+    /// </summary>
     public double BadShare { get; init; } = 0.05;
-    // An existing event to send to instead of creating a festival; it is never deleted
+    /// <summary>
+    /// An existing event to send to instead of creating a festival; it is never deleted (--event).
+    /// </summary>
     public Guid? EventId { get; init; }
-    // Keep the created festival when the simulator stops
+    /// <summary>Keep the created festival when the simulator stops (--keep).</summary>
     public bool Keep { get; init; }
-    // The organizer account the simulator signs in with (ID-19)
+    /// <summary>The organizer account the simulator signs in with (--username, ID-19).</summary>
     public string Username { get; init; } = "organizer";
-    // Never an option, so it does not end up in the shell's history: Program.cs reads it from
-    // PasswordVariable or asks for it
+    /// <summary>
+    /// The organizer's password. Never an option, so it does not end up in the shell's history:
+    /// Program.cs reads it from PasswordVariable or asks for it.
+    /// </summary>
     public string Password { get; init; } = "";
 
     /// <summary>The environment variable with the organizer's password.</summary>
@@ -247,7 +260,10 @@ public record SimulatorOptions
 /// </summary>
 public record ParseResult(SimulatorOptions? Options, bool ShowHelp, string? Error)
 {
+    /// <summary>Parsed options to run with.</summary>
     public static ParseResult Ok(SimulatorOptions options) => new ParseResult(options, false, null);
+    /// <summary>The user asked for --help.</summary>
     public static ParseResult Help() => new ParseResult(null, true, null);
+    /// <summary>The command line could not be read; the error says why.</summary>
     public static ParseResult Fail(string error) => new ParseResult(null, false, error);
 }

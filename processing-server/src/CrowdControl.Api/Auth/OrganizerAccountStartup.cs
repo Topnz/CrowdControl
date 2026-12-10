@@ -2,15 +2,16 @@ using CrowdControl.Application.SignIn;
 
 namespace CrowdControl.Api.Auth;
 
-/// Creates the organizer accounts listed in configuration at startup (ID-19).
+/// <summary>Creates the organizer accounts listed in configuration at startup (ID-19).</summary>
 public static class OrganizerAccountStartup
 {
+    /// <summary>The configuration list the accounts are read from.</summary>
     public const string Section = "Organizer:Accounts";
 
-    /// Creates the configured accounts that do not exist yet. Existing accounts are
-    /// never changed,
-    /// since the organizer may have changed the password. Logs usernames, never
-    /// passwords.
+    /// <summary>
+    /// Creates the configured accounts that do not exist yet. Existing accounts are never changed, since the
+    /// organizer may have changed the password. Logs usernames, never passwords.
+    /// </summary>
     public static async Task CreateMissingAccountsAsync(WebApplication app,
         CancellationToken ct)
     {

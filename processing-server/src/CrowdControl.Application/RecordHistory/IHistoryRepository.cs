@@ -9,6 +9,7 @@ namespace CrowdControl.Application.RecordHistory;
 /// </summary>
 public interface IHistoryRepository
 {
+    /// <summary>Saves the counts of one or more moments for events and their zones together.</summary>
     Task SaveAsync(IReadOnlyList<HistoryEntry> eventEntries, IReadOnlyList<ZoneHistoryEntry> zoneEntries,
         CancellationToken ct);
 

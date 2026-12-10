@@ -15,12 +15,17 @@ public class HistoryService
     private readonly IEventRepository _events;
     private readonly IHistoryRepository _history;
 
+    /// <summary>Creates the service for the events and the history in main-db.</summary>
     public HistoryService(IEventRepository events, IHistoryRepository history)
     {
         _events = events;
         _history = history;
     }
 
+    /// <summary>
+    /// The moments stored for the event in the range, oldest first, with each of its current zones'
+    /// counts.
+    /// </summary>
     /// <exception cref="EventNotFoundException">No event has that ID.</exception>
     /// <exception cref="ArgumentException"><paramref name="to"/> is not after <paramref name="from"/> (ParamName "to").</exception>
     public async Task<EventHistory> GetHistoryAsync(Guid eventId, DateTime from, DateTime to, CancellationToken ct)
@@ -47,6 +52,10 @@ public class HistoryService
         return new EventHistory(eventId, moments);
     }
 
+    /// <summary>
+    /// The highest count in the range for the event and each of its current zones, and the first moment
+    /// it was reached.
+    /// </summary>
     /// <exception cref="EventNotFoundException">No event has that ID.</exception>
     /// <exception cref="ArgumentException"><paramref name="to"/> is not after <paramref name="from"/> (ParamName "to").</exception>
     public async Task<HistoryPeaks> GetPeaksAsync(Guid eventId, DateTime from, DateTime to, CancellationToken ct)

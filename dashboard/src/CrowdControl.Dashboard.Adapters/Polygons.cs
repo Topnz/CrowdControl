@@ -9,6 +9,7 @@ namespace CrowdControl.Dashboard.Adapters;
 internal static class Polygons
 {
     // Ray casting
+    /// <summary>True if the point lies inside the polygon (ray casting).</summary>
     public static bool Contains(List<GeoPointDto> area, double latitude, double longitude)
     {
         bool inside = false;

@@ -24,6 +24,6 @@ end
 
 note over MQ, Proc : Lukker serveren før ack, leverer RabbitMQ beskeden igen.\nAfviste beskeder kasseres.
 
-note right of Proc : A position with an accuracy above 50 m\nis acked but not counted (ID-40).
+note right of Proc : En position med en nøjagtighed over 50 m\nackes, men tælles ikke med (ID-40).
 
 @enduml

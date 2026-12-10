@@ -17,7 +17,7 @@ note right of Ing : Mobil-appen starter ikke delingen.\n400 er Springs standard-
 
 == Send position ==
 App -> Ing : 3: HTTP POST /positions JSON PositionRequest(sessionId, eventId,\nlatitude, longitude, accuracy, timestamp)
-alt ugyldig JSON eller felter mangler
+alt ugyldig JSON, felter mangler, eller værdier uden for det gyldige interval\n(breddegrad ±90, længdegrad ±180, accuracy ≥ 0)
     Ing --> App : 4: HTTP 400 Bad Request JSON (timestamp, status, error, path)
 else ukendt event
     Ing --> App : 4: HTTP 422 Unprocessable Content JSON ProblemDetail(status, detail)

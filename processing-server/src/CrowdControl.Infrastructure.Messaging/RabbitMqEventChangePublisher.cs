@@ -27,18 +27,21 @@ public sealed class RabbitMqEventChangePublisher(
     private IConnection? _connection;
     private IChannel? _channel;
 
+    /// <inheritdoc />
     public Task PublishCreatedAsync(Event createdEvent, CancellationToken ct)
     {
         return PublishAsync(createdEvent.Id, EventChangeMessage.Serialize(createdEvent),
             EventChangeMessage.CreatedRoutingKey, ct);
     }
 
+    /// <inheritdoc />
     public Task PublishUpdatedAsync(Event updatedEvent, CancellationToken ct)
     {
         return PublishAsync(updatedEvent.Id, EventChangeMessage.Serialize(updatedEvent),
             EventChangeMessage.UpdatedRoutingKey, ct);
     }
 
+    /// <inheritdoc />
     public Task PublishDeletedAsync(Guid eventId, CancellationToken ct)
     {
         return PublishAsync(eventId, EventChangeMessage.SerializeDeleted(eventId),
@@ -124,6 +127,7 @@ public sealed class RabbitMqEventChangePublisher(
         _connection = null;
     }
 
+    /// <summary>Closes the RabbitMQ connection.</summary>
     public async ValueTask DisposeAsync()
     {
         await CloseAsync();

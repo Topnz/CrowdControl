@@ -41,9 +41,9 @@ else eventet findes ikke
 end
 
 == Opret zone (ID-25, detaljer i protocol-opret-zone.puml) ==
-Dash -> Proc : 7: HTTP POST /events/{eventId}/zones JSON CreateZoneRequest(name, area)
+Dash -> Proc : 7: HTTP POST /events/{eventId}/zones JSON CreateZoneRequest(name, area, capacity?)
 alt zonen er gyldig
-    Proc --> Dash : 8: HTTP 201 Created JSON Zone(zoneId, name, area)
+    Proc --> Dash : 8: HTTP 201 Created JSON Zone(zoneId, name, area, capacity)
     Proc ->> MQ : 8.1: AMQP basic.publish("event-changes", "event.updated")\nJSON EventUpdated(...) med den nye zone
     MQ ->> Ing : 8.2: AMQP basic.deliver(deliveryTag) JSON EventUpdated(...)
     Ing ->> MQ : 8.3: AMQP basic.ack(deliveryTag)

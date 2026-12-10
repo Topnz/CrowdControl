@@ -26,6 +26,7 @@ public static class InvalidPositions
     public const double InaccurateMetres = 80;
     private const double OutsideMetres = 200;
 
+    /// <summary>Every kind of invalid position.</summary>
     public static IReadOnlyList<InvalidKind> Kinds { get; } = Enum.GetValues<InvalidKind>();
 
     /// <summary>What ingestion should answer.</summary>
@@ -38,6 +39,7 @@ public static class InvalidPositions
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
+    /// <summary>A short name for the kind, for the simulator's report.</summary>
     public static string Label(InvalidKind kind) => kind switch
     {
         InvalidKind.OutsideArea => "outside",
@@ -47,6 +49,7 @@ public static class InvalidPositions
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
+    /// <summary>An invalid position of the given kind, made from a valid one.</summary>
     /// <param name="valid">The position a participant has just sent.</param>
     /// <param name="eventStart">The event's start time, from ingestion.</param>
     public static PositionRequestDto Build(InvalidKind kind, PositionRequestDto valid, DateTimeOffset eventStart,

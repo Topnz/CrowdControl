@@ -8,7 +8,10 @@ namespace CrowdControl.Dashboard.Core.Contracts;
 /// </summary>
 public class ValidationProblemDto
 {
+    /// <summary>The problem's title.</summary>
     public string? Title { get; set; }
+    /// <summary>The HTTP status, 400.</summary>
     public int? Status { get; set; }
+    /// <summary>Each field's messages.</summary>
     public Dictionary<string, string[]> Errors { get; set; } = new Dictionary<string, string[]>();
 }
