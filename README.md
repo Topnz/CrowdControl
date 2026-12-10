@@ -21,7 +21,7 @@ CrowdControl is our answer to that task. A Java server receives the participants
 
 ## System overview
 
-The C2 (container) diagram shows the parts of the system and how they talk to each other. Like all our diagrams it is in Danish; its source is [`c2-containere.drawio`](docs/architecture/design/c2/c2-containere.drawio), and the other diagrams are in [`docs/architecture/`](docs/architecture/). The contracts between the parts are in [`contracts/`](contracts/).
+The C2 (container) diagram shows the parts of the system and how they talk to each other. Its source is [`c2-containere.drawio`](docs/architecture/design/c2/c2-containere.drawio).
 
 ![C2 diagram of CrowdControl: mobile app, ingestion server, RabbitMQ, processing server, dashboard and the two databases](assets/c2-containere.png)
 
