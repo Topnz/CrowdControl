@@ -178,7 +178,7 @@ There are no project references between `dashboard/` and `processing-server/`: t
 
 ### 4.1 Kørsel (fælles run-konfigurationer)
 
-Alle har de samme konfigurationer; de ligger i git og må ikke laves lokalt i stedet (detaljer og fejlfinding i `README.md`).
+Alle har de samme konfigurationer; de ligger i git og må ikke laves lokalt i stedet (detaljer og fejlfinding i `docs/development.md`).
 
 | Tilstand | Ingestion (Spring-profil) | Api (launch-profil → miljø) | Docker compose |
 |---|---|---|---|
