@@ -6,10 +6,11 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 >
 > **Sprint 5 is done (2026-12-10):** ID-27, ID-34, ID-19, ID-30, ID-31 and ID-32 are merged (PRs #77–#82); their steps and decisions are in `docs/architecture/decisions.md` §9.15–§9.17. **The next sprint is not known here: ask the user which stories it holds (and their Jira subtasks) before starting anything** (§10). History (ID-37/38) was on the backlog in sprint 5. Developer setup (Neon, machine state) is in §4.2.
 >
-> **First in every session:** `git fetch`, then merge `origin/main` into the branch you work on, then `git log --stat <last checked>..origin/main -- processing-server/src dashboard/src ingestion-server mobile-app contracts`, and for each new commit check whether it changes something a diagram describes (controllers, endpoints, services, ports, pages, components, `contracts/`, tables, RabbitMQ messages); add those to the story's list before going on. Last checked against main at `65fc0d0` (2026-12-10: all of sprint 5 merged; its diagrams are done).
+> **First in every session:** `git fetch`, then merge `origin/main` into the branch you work on, then `git log --stat <last checked>..origin/main -- processing-server/src dashboard/src ingestion-server mobile-app contracts`, and for each new commit check whether it changes something a diagram describes (controllers, endpoints, services, ports, pages, components, `contracts/`, tables, RabbitMQ messages); add those to the story's list before going on. Last checked against main at `be2efdb` (2026-12-10: all of sprint 5 and PR #84 merged; PR #84 changed only texts, no diagram).
 >
 > **Left from sprint 5 (2026-12-10):**
 > - **Jira:** every sprint 5 story and subtask can go to Done: ID-34 (ID-238/212/197), ID-19 (ID-237/198/231/213), ID-27 (ID-202/208/203/205/206/207), ID-30 (ID-227/232/225/200/228/226), ID-32 (ID-234/201/235/233/236) and ID-230 (JWT, done with ID-19), ID-31 (ID-219/199/220/218/224).
+> - **Jira: the story texts reworded in PR #84 (ID-15/16/17/20/22/24/27/37/39/40/41, UC1/UC5/UC6) were approved by the team (2026-12-10)**; copy them from `user-stories.md` into Jira (`decisions.md` §9.18).
 > - **Tell the team: ID-31's AC2 no longer holds.** "Kodeordet skal skiftes, før resten af dashboardet kan bruges" was dropped by the user (2026-12-10): nothing is locked, the password is changed on Settings and a reminder shows until it is (§9.17). Reword AC2 with the team; `user-stories.md` is not changed until then.
 > - **Texts that name the system's parts** ("Is the Api running?" on Sign In, Delete event/zone, Edit Event, Home, Active Event, History; 16 places): the user wants them fixed later, on a branch of their own (§10, decided 2026-12-09). Say what failed and what to do, e.g. "Could not change the password. Please try again later." Ask which story it goes under before starting.
 > - **The diagrams must be split up (raised by the user 2026-12-10):** they have grown into single blobs that are hard to read. Worst is `klassediagram-system.puml` (the whole system in one diagram, over 5000 × 12000 px, with long crossing lines); `class-diagram.asta` has one diagram per container, but the dashboard's is a tangle of crossing lines too, and `c3-dashboard.drawio` is crowded. **Before changing anything, ask the user:** which diagrams, how to split them (e.g. one per package or layer, or one per use case like the C4 files in `design/c4/`), and whether `klassediagram-system.puml` and `class-diagram.asta` must still match one to one (decided 2026-12-04) once they are split. Then propose the split as a list, and keep the diagram rules below (render and look at every result).
@@ -24,7 +25,7 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 > - **PR #71 (`docs/review`) and PR #73 (`fix/id-25-draw-mode-pressed`) are merged (2026-12-07).** System tests run on 2026-12-07: ID-20 10/10 OK; ID-25 18/18 OK (TC-05 failed at first and passed again after PR #73, which writes `aria-pressed`/`aria-expanded` as `"true"`/`"false"` so the selected drawing mode and collapsed sidebar lists are styled).
 > - Jira: ID-20 and ID-26 can be set to Done (code, tests, diagrams and system tests are in place); tell the team that counts are participants now, not positions added up, and that the capacity toasts became the sidebar's circles.
 > - Clicked through in a browser by no one yet: ID-35's Delete event (Active Event, Edit Event, History) and ID-36's Delete zone (Active Event, Edit Event). Try the mobile app against `Ingestion – offline` for ID-29 (sends at the interval).
-> - Open team decisions and questions are in §9.13 (ID-17 after the heatmap dots, sharing outside the area, a phone that keeps sharing after its event is deleted, the consent text's grid cells). Do not change ID-17, UC5 or §1.3/§1.4 until the team has decided.
+> - Open team decisions and questions are in §9.13 (sharing outside the area, a phone that keeps sharing after its event is deleted). ID-17 is decided: counts, not a heatmap (2026-12-10).
 
 ---
 
@@ -72,7 +73,7 @@ CrowdControl viser et live overblik over, hvor deltagere befinder sig til et eve
 | ID-6 Del position | ID-16, 20, 28, 29, 40 | Pseudonym deling; antal deltagere pr. zone; arrangøren bestemmer sendeintervallet; rate limiting pr. enhed; nøjagtighed i meter. |
 | ID-7 Administrér event | ID-13, 23, 24, 33, 35 | Opret/redigér/slet event; liste over kommende og aktive events; et ændret event modtager positioner inden for 30 sekunder. |
 | ID-8 Administrér zone | ID-25, 26, 27, 34, 36 | Opret/redigér/slet zoner; kapacitet med notifikation ved 90 % og markering ved overskridelse; ny zone vises straks med antal. |
-| ID-9 Overvåg event | ID-17, 41 | Live overblik (grid-celler) og antal pr. zone uden genindlæsning; positioner uden for område og tidsrum afvises af ingestion. |
+| ID-9 Overvåg event | ID-17, 41 | Live antal deltagere i eventets område og pr. zone uden genindlæsning; positioner uden for område og tidsrum afvises af ingestion. |
 | ID-10 Se historik | ID-37, 38, 39 | Liste over afholdte events; afspil zonetal for et tidsinterval; automatisk sletning efter 24 måneder. |
 | ID-11 Log ind & administrér konto | ID-19, 30, 31, 32 | Log ind (præoprettet konto, ingen adgang uden login); skift kodeord ved første login; ændre kodeord; log ud. |
 
@@ -98,9 +99,9 @@ Konsekvenser for arkitekturen:
 
 UC1–UC7, én pr. epic (resuméer i `user-stories.md`). Deltager: UC1, UC2. Arrangør: UC2 (sekundær), UC3 Administrér event, UC4 Administrér zone, UC5 Overvåg event, UC6 Se historik, UC7 Log ind & administrér konto. System: UC6 (sletning efter 24 måneder). UC3 is started fully dressed in `user-stories.md`.
 
-### 1.3 Heatmap grid
+### 1.3 Grid aggregation
 
-`GridAggregator.Add` (`Application/MonitorEvent/`): `x = floor((lon - minLon) / cellSizeLon)`, `y = floor((lat - minLat) / cellSizeLat)`. The origin is the south-west corner of the event polygon's bounding box; the cell size is **fixed** (0.0002° lat × 0.00035° lon, about 22 × 22 m at 55° N), so a larger event gets more cells, not larger ones, and counts are comparable as density. Cells outside an irregular polygon never get positions and are not sent. Zone counts do not use the grid (`Boundary.Contains`). Keep the indices (not cell centres); rename `x`/`y` to `column`/`row` only in HeatmapSnapshot v2. Polar cells were rejected. Changing the aggregation or the snapshot affects the contract, both sets of DTOs and history, so agree on it first. Reasoning and alternatives: `decisions.md` §1.3.
+The grid is the server's aggregation; the dashboard does not draw it, it only adds the cells up into the event area's total (ID-17, decided 2026-12-10). `GridAggregator.Add` (`Application/MonitorEvent/`): `x = floor((lon - minLon) / cellSizeLon)`, `y = floor((lat - minLat) / cellSizeLat)`. The origin is the south-west corner of the event polygon's bounding box; the cell size is **fixed** (0.0002° lat × 0.00035° lon, about 22 × 22 m at 55° N), so a larger event gets more cells, not larger ones, and counts are comparable as density. Cells outside an irregular polygon never get positions and are not sent. Zone counts do not use the grid (`Boundary.Contains`). Keep the indices (not cell centres); rename `x`/`y` to `column`/`row` only in HeatmapSnapshot v2. Polar cells were rejected. Changing the aggregation or the snapshot affects the contract, both sets of DTOs and history, so agree on it first. Reasoning and alternatives: `decisions.md` §1.3.
 
 ### 1.4 History is stored as participant counts, not grid cells (team decision, recorded 2026-12-01)
 
@@ -109,7 +110,7 @@ UC1–UC7, én pr. epic (resuméer i `user-stories.md`). Deltager: UC1, UC2. Arr
 - **`HistoryEntry`**: a weak entity of `Event`. Key: the event's key + `timestamp`. Attribute: `participantCount`.
 - **`ZoneHistoryEntry`**: a weak entity of `Zone`. Key: the zone's key + `timestamp`. Attribute: `participantCount`.
 - Do **not** suggest storing grid cells (`x`, `y`, `count`) or a `cell` attribute on `HistoryEntry`.
-- The live view (ID-17) still uses grid cells in `GridAggregator` and the SignalR snapshot; only the database stores counts.
+- Grid cells exist only in processing-server (`GridAggregator`) and the SignalR snapshot; the dashboard adds them up into the event area's total (ID-17), and the database stores counts.
 - **`participantCount` is the number of distinct participants** (by `sessionId`), not positions. **`sessionId` is never persisted**; it lives only in memory in processing-server while counting.
 - **`PositionReceived` v1 stays as it is**; `zoneIds` is not used (history decides zones with `Boundary.Contains`, §9.4).
 
@@ -264,7 +265,7 @@ Short summaries; the full notes per story (steps, manual checks, test runs) are 
 
 **Open to-dos (not in a sprint; only when a story needs them, §10):**
 - **Fields in `contracts/`** still missing: `HeatmapHistory` (ID-37/38), HeatmapSnapshot v2.
-- **HeatmapSnapshot v2:** open decisions are `eventId` in the snapshot and `zoneId` per zone, keep `timestamp`/`eventName`, maybe `windowSeconds`, rename `x`/`y` to `column`/`row`, a `level` per zone (the 90 % rule moves to processing-server, §9.13), and whether `cells` stays (depends on ID-17, §9.13). Remove `zoneIds` in `PositionReceived.v2`. Background: `decisions.md` §9.
+- **HeatmapSnapshot v2:** open decisions are `eventId` in the snapshot and `zoneId` per zone, keep `timestamp`/`eventName`, maybe `windowSeconds`, rename `x`/`y` to `column`/`row`, a `level` per zone (the 90 % rule moves to processing-server, §9.13), and whether `cells` stays or the snapshot sends the event total directly (ID-17, §9.13). Remove `zoneIds` in `PositionReceived.v2`. Background: `decisions.md` §9.
 - Make acceptance criteria measurable (SMART).
 - Central package management (`Directory.Packages.props` in both C# solutions).
 - Open question: grid aggregation in `Domain` or `Application` (§3 used to say Domain; it is in `Application/MonitorEvent/`).
@@ -352,24 +353,13 @@ Every Balsamiq screen is built. Create and Edit Event are one page (`EventEditor
 
 Questions the whole team has to decide. They are written down here so everyone can see them; nothing below is decided yet. When the team has decided, write the decision and the date here, and do what it says.
 
-**Update 2026-12-10:** on the user's request, ID-17, UC5 and UC6 in `user-stories.md` and the consent text in `mobile-app/index.html` now say counts instead of a heatmap/grid cells (branch `docs/user-stories-wording`). Confirm with the team before Jira is changed; §1, §1.3 and §1.4 are not changed yet.
-
-**ID-17 after the heatmap dots (raised 2026-12-04).** Since PR #65 (ID-20), the live map in the dashboard shows participant counts instead of heatmap dots: each zone's count against its capacity, and the event area's total. ID-17 was accepted with:
-
-- *Beskrivelse:* "Dashboardet viser et heatmap over eventets område, hvor positioner er samlet i grid-celler, og antal deltagere pr. zone."
-- *Acceptkriterium:* "Grid-data bruges til at vise heatmappet over eventets område i dashboardet." (`docs/architecture/analyse/krav/user-stories.md`, ID-17)
-
-The server still aggregates positions into grid cells (`GridAggregator`, `cells` in HeatmapSnapshot v1), but the dashboard only adds them up into the event area's total, so that criterion no longer holds. Removing the dots was decided for ID-20, but ID-17 is a story the team accepted, and the report, UC5 and system tests may rely on a heatmap, so the team decides:
-
-- **Yes, counts instead of a heatmap:** rewrite ID-17's description and acceptance criteria (participants per zone and in the whole event area), UC5's summary and epic ID-9 in §1 ("ser et heatmap"), §1.3 (the grid stays as the server's aggregation, but the dashboard no longer draws it) and §1.4 ("The live heatmap keeps grid cells" → the cells only exist in the server and the snapshot). The consent text in the mobile app ("felter på et kort (et heatmap)") should follow. Later, HeatmapSnapshot v2 can send the event total directly and maybe drop `cells` (a contract change).
-- **No, keep a heatmap:** bring the dots back, e.g. as a layer that can be switched on and off on the map, and reopen ID-20.
+**ID-17: counts instead of a heatmap (decided by the team 2026-12-10).** The live map shows participants per zone (against capacity) and in the whole event area, no heatmap. The server aggregates positions into grid cells (`GridAggregator`, `cells` in HeatmapSnapshot v1) and the dashboard adds them up into the event area's total. ID-17, UC5, UC6 and the other stories reworded in PR #84 are approved as they stand in `user-stories.md`, and so is the consent text in `mobile-app/index.html` (counts per event and zone); Jira can be updated with them (`decisions.md` §9.18). Later, HeatmapSnapshot v2 can send the event total directly and maybe drop `cells` (a contract change).
 
 **Raised in sprint 4, not decided yet (moved from the next-session box, 2026-12-07; raised by the user 2026-12-04 and 2026-12-07):**
 
 - **Sharing outside the event area.** Today the mobile app keeps sending at its interval when the participant leaves the area: ingestion answers 422, the app shows "Du er uden for eventets område, eller eventet er ikke aktivt." and sharing resumes by itself when they walk back in (`showResponse` in `app.js`). The consent page says positions are shared "mens du er på eventet" and that sharing only stops with "Stop deling" or when the event ends, so a phone that has gone home still sends its position to ingestion. Decide whether the app should stop (or pause) on 422 and whether the participant must then turn sharing on again, and make the consent text say the same. Belongs to ID-14/16/18 (not in sprint 4).
 - **A phone keeps sharing after its event is deleted** (found 2026-12-07). When an event is deleted (ID-35), ingestion answers 422 to its positions, but `app.js` keeps sending at the interval until the event's original end time or "Stop deling", and shows "Du er uden for eventets område, eller eventet er ikke aktivt.", so the participant has no reason to stop. Nothing is stored or shown, but positions with `sessionId` are still sent without purpose, against the consent text's "Delingen stopper automatisk, når eventet slutter". **Proposed fix (not made; only `mobile-app/app.js`, no contract change):** on a 422 from `POST /positions`, call ingestion's `GET /events/{eventId}` again (`fetchEventInfo()`); 404 (deleted or ended) → `stopSharing(...)` with a message that the event is cancelled or over; 200 → keep sharing as today, and take the new `endTime` and interval, so a changed end time is followed too. The phone stops at most one send interval after the deletion. Belongs to ID-21 (or ID-35); not in sprint 4, so agree on the story first.
 - **Where the 90 % rule lives (decided by the user 2026-12-09):** it stays in the dashboard (`ZoneStatus.LevelFor`, used by the colours and `CapacityBadges`) while the snapshot is v1. With HeatmapSnapshot v2 it moves to processing-server: the domain `Zone` gives the level for a count, each zone in the snapshot gets a `level` (`none`/`ok`/`warning`/`over`), and the dashboard only colours by it. Rejected: a threshold set per event or zone, and separate SignalR messages when a zone crosses 90 % (no story asks for them).
-- **The consent text still promises grid cells:** "Positionerne tælles sammen i felter på et kort (et "heatmap")" and "Det sammentalte antal personer pr. felt og zone … gemmes i 24 måneder". History stores counts per event and zone, not per cell (§1.4), and ID-20 removes the cells from the map. Rewrite it with ID-15 when the snapshot question (HeatmapSnapshot v2) is settled.
 
 
 ### 9.15 Sign in (ID-19)

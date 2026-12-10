@@ -254,7 +254,6 @@ Coded on branch `feat/id-28-29-send-interval`, in four steps.
 - ~~Ingestion only knows events from its startup~~: solved by ID-23 (§9.8); a new event is known in under a second.
 - The limit is in memory, so it only holds with one ingestion-server.
 - A client can make a new session ID at any time and get a new allowance. This cannot be prevented while sharing is pseudonymous (ID-16).
-- The consent text in `index.html` says positions are sent "med få sekunders mellemrum", which does not fit a long interval (ID-15).
 
 **Diagrams** (Danish, §10). Updated: `sekvensdiagrammer/sd-send-position.puml`, `kommunikationsprotokol/protocol-send-position.puml`, `protocol-send-position-fejl.puml`, `klassediagram/klassediagram-system.puml` (not rendered; no PlantUML on the machine), `c4/c4-ingestion-modtag-position.drawio` (now `.asta`, 2026-12-07) and `kommunikationsprotokol/protocol-overview.puml`.
 
@@ -393,7 +392,7 @@ Sprint 4 (2–7 Dec) was ID-20, ID-26, ID-24, ID-29, ID-35 and ID-36, plus the d
 **ID-20: participant counts in the given zones (To Do in Jira; the sprint's main open story).** Jira subtasks: implementation ID-168 and use case description ID-156 in review (ND); tests ID-167, SSD ID-169, SD ID-170 and C4 ID-171 to do. Today: the Api sends one snapshot per running event with only its own zones (ID-26), Active Event ignores other events' snapshots, the zone list shows count/capacity with a level, the map's zone labels say "Name count/capacity" coloured by level (`updateZoneLabels`), and PR #58 (`e835a1e` and after) groups the heatmap dots per zone so clicking a zone shows only its dots (`selectZone`, `toggleHeatmapZone`). Look and texts follow §1.5/§1.6 (Balsamiq, `theme.css`). Left:
 - **Heatmap dots removed (merged in PR #65 on 2026-12-04; decided by the user 2026-12-03):** no dots or grid cells on the live map; `map.js` lost the dot drawing (`renderHeatmap`, per-zone dot layers, `toggleHeatmapZone`, `isPointInsideZone`, `clearHeatmap`) and got `updateAreaLabel`, `MapService` lost `RenderHeatmapAsync`/`ClearHeatmapAsync`/`AddHeatmapFeed` and got `UpdateAreaLabelAsync`. Zones keep "Name count/capacity" coloured by `ZoneStatus`'s level; the event area has a neutral label "Event area N" above its northernmost corner, shown while the event runs. Tried in a browser by the user with the simulator (2026-12-04). Left: the team must decide on ID-17 (§9.13). The UI texts that still mentioned the heatmap (Settings' 22 × 22 m squares and "heatmap data", Home's quick guide, now "90 % of its capacity", the Delete zone dialog) were reworded in PR #67 (2026-12-04). Whether `cells` stays in the snapshot is HeatmapSnapshot v2 (backlog, §9); until then the event total is the sum of `cells`.
 - ~~**Check "Participants in event area"**~~ Done 2026-12-04 against today's Api: 200 simulated phones gave exactly 200; 1000 + a wave of 600 gave 1000 → 1600 → 1000, never more than the phones, and it dropped about 30 s after the wave stopped.
-- **ID-17 after the dots: open team decision, in §9.13 (merged to main in PR #68 so the whole team sees it).** Do not change ID-17, UC5 or §1.3/§1.4 until the team has decided; then follow what §9.13 says for the answer.
+- **ID-17: counts instead of a heatmap (decided by the team 2026-12-10).** ID-17 and UC5 in `user-stories.md` say so (§9.18).
 - **Tests (ID-167), merged in PR #69 (2026-12-07):** two `LiveEventMonitorTests` (two running events: each snapshot has only its own zones; a participant inside another event's zone counts only in their own event), `ZoneStatusTests.For_SnapshotWithAZoneTheEventDoesNotHave_ListsOnlyTheEventsZones`, and `ZoneLabel`/`EventAreaCount` moved to `Core/State` with `ZoneLabelTests`/`EventAreaCountTests`. The same branch has the "Map labels" switch on Active Event (hides zone and area labels, remembered in `localStorage` `cc-map-labels`, `window.mapLabels` in `map.js`) and two-line zone labels (name, then count). Written system test: `docs/architecture/test/system-test-id20.md` (10 cases; all run and OK on 2026-12-07).
 - Diagrams (2026-12-07, on this branch): SSD (ID-169) `ssd-overvaag-zoner` (now with the labels and the switch), SD (ID-170) `sd-overvaag-zoner`, C4 (ID-171) as Astah class diagrams `c4-dashboard-overvaag-zoner.asta` (new) and `c4-processing-aggregering.asta` (replaces the drawio; checked against the code). They draw the switch and the two-line labels (merged in PR #69).
 - **ID-27 changed in PR #70 (merged 2026-12-07):** the capacity toasts on Active Event are replaced by two circles next to each running event in the sidebar (orange: zones at 90 % or more; red: zones over capacity; hidden at 0), `Core/State/CapacityBadges` + `Services/CapacityBadgeService`; `CapacityAlerts` is deleted. Tell the team.
@@ -496,6 +495,31 @@ Sprint 5 (7–10 Dec 2026) was ID-27, ID-34, ID-19, ID-30, ID-31 and ID-32; all 
 5. ✔ Draft PR #82, 2026-12-10. When it is merged: ID-219/199/220/218/224 can go to Done in Jira, and sprint 5 is done; tell the team AC2 must be reworded.
 
 **ID-19 sign in: done, PR #78 merged 2026-12-09** (what was built and decided: `decisions.md` §9.15, summary in §9.15 below). ID-237/198/231/213 can go to Done in Jira.
+
+---
+
+### 9.18 User stories and consent text match the implementation (PR #84, approved by the team 2026-12-10)
+
+`user-stories.md` and the consent text in `mobile-app/index.html` describe what the system does. The team reviewed the texts and the implementation as it is and approved them (2026-12-10); this settles ID-17 (counts, not a heatmap, `CLAUDE.md` §9.13). Jira can be updated with the texts in `user-stories.md`.
+
+| Story / UC | What it says |
+|---|---|
+| ID-15, ID-16, UC1 | The app sends coordinates, accuracy, time, the event's ID and a pseudonymous session ID (accuracy for ID-40, the event's ID for ingestion). |
+| ID-22 | Statuses "Starter deling …", "Deler position" and "Deler ikke". "Deler position" as long as the app sends positions, also when the server does not count them (e.g. outside the area; a message says why); "Deler ikke" when sharing is stopped or no position can be read or sent (`fix/id-22-sharing-status`). |
+| ID-20 | Only the event's zones are shown in the overview (every running event's snapshot reaches every dashboard until HeatmapSnapshot v2 has `eventId`). |
+| ID-40 | Positions less accurate than 50 m are not counted for the event area or the zones. |
+| ID-24 | The sidebar lists events with name and status; time span (tooltip) and zones (event page) can be seen for each event. |
+| ID-27 | At 90 % the zone is marked and the sidebar shows a lasting marking at the event (the amber circle) until the count drops. |
+| ID-17, UC5 | Participants in the event area and per zone on the map; the server aggregates positions into grid cells, used for the event area's total. |
+| ID-41 | Positions outside the area or time span (by the position's timestamp) are rejected and not stored. |
+| ID-37, UC6 | Replay of participant counts for the event and its zones (§1.4). |
+| ID-39, UC6 | History (counts per event and zone) is deleted after 24 months, and the whole event 24 months after it ended (§9.4). |
+
+**Consent text (`index.html`, ID-15/ID-17):** names the event's ID among the data sent (also in the lead above the button), says positions are sent "med jævne mellemrum, så ofte som arrangøren har valgt for eventet", and that positions are counted, and the counts stored, per event and zone.
+
+`afvigelser-user-stories.md`, `non-functional-requirements.md` (NFR-F1, F2, U3, P3, P6, L2) and `CLAUDE.md` (§1 epic ID-9, §1.3, §1.4, §9.13) follow these texts.
+
+**Still open:** ID-31's AC2 (§9.17); UC2 lists ID-20; the questions behind ID-22 (should the app stop outside the area?) and ID-41 (phone's clock or server's clock).
 
 ## Appendix: setup notes from CLAUDE.md
 
