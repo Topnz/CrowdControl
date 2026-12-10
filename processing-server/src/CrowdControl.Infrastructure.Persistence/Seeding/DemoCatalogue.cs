@@ -31,9 +31,11 @@ public sealed record DemoPoint(double East, double North);
 /// <summary>
 /// A zone of a layout. Area is in metres from the layout's centre and lies inside the layout's
 /// area. Share is the part of the event's participants that is usually in the zone; the history
-/// and the simulation vary it.
+/// and the simulation vary it. Busiest, for a zone with a capacity, is how full it gets at its
+/// busiest moments (1 = exactly full); left out, the history picks one.
 /// </summary>
-public sealed record DemoZone(string Name, DemoZoneKind Kind, IReadOnlyList<DemoPoint> Area, int? Capacity, double Share);
+public sealed record DemoZone(string Name, DemoZoneKind Kind, IReadOnlyList<DemoPoint> Area, int? Capacity, double Share,
+    double? Busiest = null);
 
 /// <summary>
 /// One of Smukfest's three areas in Dyrehaven, Skanderborg: the festival site or one of the two
@@ -43,12 +45,26 @@ public sealed record DemoZone(string Name, DemoZoneKind Kind, IReadOnlyList<Demo
 /// </summary>
 public sealed record DemoLayout(DemoPoint Centre, IReadOnlyList<DemoPoint> Area, DemoRhythm Rhythm, IReadOnlyList<DemoZone> Zones);
 
+/// <summary>A span of time in UTC, from Start (included) to End (not included).</summary>
+public sealed record DemoWindow(DateTime Start, DateTime End)
+{
+    public bool Contains(DateTime time) => time >= Start && time < End;
+}
+
 /// <summary>
 /// One event of the catalogue: a layout with its own name, time span (UTC), send interval, peak
-/// (the most participants in the whole area at once) and zones.
+/// (the most participants in the whole area at once) and zones. Rain moves people from the open
+/// stages to the tent, the bars and the camps. Outages are times the Api was down, so the history
+/// has a gap there, as the real recorder leaves one.
 /// </summary>
 public sealed record DemoEvent(string Name, DemoLayout Layout, DateTime StartTime, DateTime EndTime,
-    int SendIntervalSeconds, int Peak, IReadOnlyList<DemoZone> Zones);
+    int SendIntervalSeconds, int Peak, IReadOnlyList<DemoZone> Zones,
+    IReadOnlyList<DemoWindow>? Rain = null, IReadOnlyList<DemoWindow>? Outages = null)
+{
+    public IReadOnlyList<DemoWindow> RainWindows => Rain ?? [];
+
+    public IReadOnlyList<DemoWindow> OutageWindows => Outages ?? [];
+}
 
 /// <summary>
 /// The demo data for the exam (18 January 2027): one installation owned by Smukfest, which runs
@@ -78,8 +94,8 @@ public static class DemoCatalogue
             (700, 330), (620, 400), (-150, 470), (-620, 400), (-700, 330), (-760, -60)),
         DemoRhythm.Festival,
         [
-            new DemoZone("Bøgescenen", DemoZoneKind.Stage, Polygon((-400, -80), (-60, -80), (-20, 170), (-420, 170)), 25000, 0.40),
-            new DemoZone("Stjernescenen", DemoZoneKind.Stage, Polygon((180, -40), (400, -40), (420, 150), (160, 150)), 12000, 0.18),
+            new DemoZone("Bøgescenen", DemoZoneKind.Stage, Polygon((-400, -80), (-60, -80), (-20, 170), (-420, 170)), 25000, 0.40, Busiest: 0.95),
+            new DemoZone("Stjernescenen", DemoZoneKind.Stage, Polygon((180, -40), (400, -40), (420, 150), (160, 150)), 12000, 0.18, Busiest: 1.04),
             new DemoZone("Indgang Syd", DemoZoneKind.Entrance, Rectangle(0, -320, 120, -250), 2000, 0.02),
             new DemoZone("Madtorvet Vest", DemoZoneKind.Food, Rectangle(-260, -300, -60, -170), 3000, 0.05),
             new DemoZone("Toiletter Midt", DemoZoneKind.Facility, Rectangle(-50, -160, -5, -100), 200, 0.004),
@@ -185,30 +201,32 @@ public static class DemoCatalogue
         return
         [
             // Running: the three areas at once, from today until after the exam
-            Create("Smukfest", FestivalSite, today, runningEnd, 30, 45000, 40),
+            Create("Smukfest", FestivalSite, today, runningEnd, 30, 50000, 40),
             Create("Kærligheden", Kaerligheden, today, runningEnd.AddHours(10), 10, 18000, 24),
             Create("Boldbanerne", Boldbanerne, today, runningEnd.AddHours(10), 60, 9000, 12),
 
             // Ended: 2025, the first year with CrowdControl (few zones, long intervals), and 2026
-            .. Year(2025, new DateTime(2025, 8, 2), siteInterval: 60, kaerlighedenInterval: 120, boldbaneInterval: 300,
-                sitePeak: 38000, kaerlighedenPeak: 14000, boldbanePeak: 7000, siteZones: 14, kaerlighedenZones: 8, boldbaneZones: 5,
+            .. Year(2025, new DateTime(2025, 8, 2), rain: (6, 19.0, 20.5), outage: null, siteInterval: 60, kaerlighedenInterval: 120, boldbaneInterval: 300,
+                sitePeak: 44000, kaerlighedenPeak: 14000, boldbanePeak: 7000, siteZones: 14, kaerlighedenZones: 8, boldbaneZones: 5,
                 capacityFactor: 0.9),
-            .. Year(2026, new DateTime(2026, 8, 1), siteInterval: 30, kaerlighedenInterval: 60, boldbaneInterval: 120,
-                sitePeak: 43000, kaerlighedenPeak: 16500, boldbanePeak: 8500, siteZones: 36, kaerlighedenZones: 20, boldbaneZones: 10,
+            .. Year(2026, new DateTime(2026, 8, 1), rain: (7, 15.0, 16.67), outage: (5, 3.68, 3.88), siteInterval: 30, kaerlighedenInterval: 60, boldbaneInterval: 120,
+                sitePeak: 49000, kaerlighedenPeak: 16500, boldbanePeak: 8500, siteZones: 36, kaerlighedenZones: 20, boldbaneZones: 10,
                 capacityFactor: 1.0),
 
             // Upcoming: 2027 fully planned, 2028 only just started (few zones)
-            .. Year(2027, new DateTime(2027, 7, 31), siteInterval: 15, kaerlighedenInterval: 30, boldbaneInterval: 60,
-                sitePeak: 46000, kaerlighedenPeak: 18000, boldbanePeak: 9000, siteZones: 40, kaerlighedenZones: 24, boldbaneZones: 12,
+            .. Year(2027, new DateTime(2027, 7, 31), rain: null, outage: null, siteInterval: 15, kaerlighedenInterval: 30, boldbaneInterval: 60,
+                sitePeak: 52000, kaerlighedenPeak: 18000, boldbanePeak: 9000, siteZones: 40, kaerlighedenZones: 24, boldbaneZones: 12,
                 capacityFactor: 1.05),
-            .. Year(2028, new DateTime(2028, 7, 29), siteInterval: 30, kaerlighedenInterval: 600, boldbaneInterval: 300,
-                sitePeak: 46000, kaerlighedenPeak: 18000, boldbanePeak: 9000, siteZones: 5, kaerlighedenZones: 6, boldbaneZones: 5,
+            .. Year(2028, new DateTime(2028, 7, 29), rain: null, outage: null, siteInterval: 30, kaerlighedenInterval: 600, boldbaneInterval: 300,
+                sitePeak: 52000, kaerlighedenPeak: 18000, boldbanePeak: 9000, siteZones: 5, kaerlighedenZones: 6, boldbaneZones: 5,
                 capacityFactor: 1.05)
         ];
 
         // One year's festival: the camping areas open on the Saturday, the site on the Wednesday
-        // after it; the site closes at 02:00 on the Monday, the camping areas at noon
-        IEnumerable<DemoEvent> Year(int year, DateTime campingOpens, int siteInterval, int kaerlighedenInterval,
+        // after it; the site closes at 02:00 on the Monday, the camping areas at noon. Rain and an
+        // outage are given as (days after the camping areas open, from hour, to hour), Danish time.
+        IEnumerable<DemoEvent> Year(int year, DateTime campingOpens, (int Day, double From, double To)? rain,
+            (int Day, double From, double To)? outage, int siteInterval, int kaerlighedenInterval,
             int boldbaneInterval, int sitePeak, int kaerlighedenPeak, int boldbanePeak, int siteZones,
             int kaerlighedenZones, int boldbaneZones, double capacityFactor)
         {
@@ -216,15 +234,22 @@ public static class DemoCatalogue
             DateTime siteStart = campingOpens.AddDays(4).AddHours(12);
             DateTime siteEnd = campingOpens.AddDays(9).AddHours(2);
             DateTime campingEnd = campingOpens.AddDays(9).AddHours(12);
+            List<DemoWindow> rainWindows = rain is { } r ? [Window(campingOpens, r)] : [];
+            List<DemoWindow> outageWindows = outage is { } o ? [Window(campingOpens, o)] : [];
             return
             [
-                Create($"Smukfest {year}", FestivalSite, siteStart, siteEnd, siteInterval, sitePeak, siteZones, capacityFactor),
+                Create($"Smukfest {year}", FestivalSite, siteStart, siteEnd, siteInterval, sitePeak, siteZones, capacityFactor)
+                    with { Rain = rainWindows, Outages = outageWindows },
                 Create($"Smukfest {year} – Kærligheden", Kaerligheden, campingStart, campingEnd, kaerlighedenInterval,
-                    kaerlighedenPeak, kaerlighedenZones, capacityFactor),
+                    kaerlighedenPeak, kaerlighedenZones, capacityFactor) with { Rain = rainWindows },
                 Create($"Smukfest {year} – Boldbanerne", Boldbanerne, campingStart, campingEnd, boldbaneInterval,
-                    boldbanePeak, boldbaneZones, capacityFactor)
+                    boldbanePeak, boldbaneZones, capacityFactor) with { Rain = rainWindows }
             ];
         }
+
+        DemoWindow Window(DateTime campingOpens, (int Day, double From, double To) window) => new DemoWindow(
+            TimeZoneInfo.ConvertTimeToUtc(campingOpens.AddDays(window.Day).AddHours(window.From), danish),
+            TimeZoneInfo.ConvertTimeToUtc(campingOpens.AddDays(window.Day).AddHours(window.To), danish));
 
         // Start and end are Danish time
         DemoEvent Create(string name, DemoLayout layout, DateTime start, DateTime end, int sendInterval, int peak,

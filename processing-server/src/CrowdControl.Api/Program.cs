@@ -128,7 +128,7 @@ if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Offline"))
     // mode (InMemory would not see it), and never when main-db already has events.
     bool databaseMode = (app.Configuration["Persistence:Mode"] ?? "Database") == "Database";
     if (databaseMode && app.Configuration.GetValue("Seed:DemoData", false)
-        && await MainDbSeeder.SeedIfEmptyAsync(db, DateTime.UtcNow, CancellationToken.None))
+        && await MainDbSeeder.SeedIfEmptyAsync(db, DateTime.UtcNow, app.Logger, CancellationToken.None))
     {
         app.Logger.LogInformation("main-db was empty and has been seeded with demo data (Seed:DemoData)");
     }

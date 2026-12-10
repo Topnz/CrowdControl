@@ -135,18 +135,79 @@ public class MainDbSeederTests
         }
     }
 
+    // As the real recorder: at the event's start + k × send interval, every moment while it runs,
+    // except where the Api was down (one outage in Smukfest 2026)
     [Fact]
-    public void CreateDemoData_SomeZoneReachesItsCapacity_SoTheCapacityMarkingCanBeSeen()
+    public void CreateDemoData_HistoryIsStoredOncePerSendInterval_WithOneGap()
     {
-        Dictionary<Guid, int?> capacities = Data.Events.SelectMany(e => e.Zones).ToDictionary(z => z.Id, z => z.Capacity);
+        ILookup<Guid, HistoryEntry> byEvent = Data.HistoryEntries.ToLookup(entry => entry.EventId);
+        int gaps = 0;
 
-        Assert.Contains(Data.ZoneHistoryEntries, entry =>
-            capacities[entry.ZoneId] is int capacity && entry.ParticipantCount >= capacity);
+        foreach (Event seeded in Data.Events.Where(e => e.StartTime <= Now))
+        {
+            List<DateTime> timestamps = byEvent[seeded.Id].Select(entry => entry.Timestamp).ToList();
+            TimeSpan step = TimeSpan.FromSeconds(seeded.SendInterval);
+
+            Assert.Equal(seeded.StartTime, timestamps[0]);
+            Assert.All(timestamps, timestamp => Assert.Equal(0, (timestamp - seeded.StartTime).Ticks % step.Ticks));
+            gaps += timestamps.Zip(timestamps.Skip(1)).Count(pair => pair.Second - pair.First != step);
+            DateTime lastPossible = (seeded.EndTime <= Now ? seeded.EndTime.AddTicks(-1) : Now);
+            Assert.True(lastPossible - timestamps[^1] < step, seeded.Name);
+        }
+
+        Assert.Equal(1, gaps);
     }
 
+    // The history is about a million rows, as a real festival with short send intervals would give
     [Fact]
-    public void CreateDemoData_TimestampsAreWholeMinutes()
+    public void CreateDemoData_HistoryIsLarge()
     {
-        Assert.All(Data.HistoryEntries, entry => Assert.Equal(0, entry.Timestamp.Ticks % TimeSpan.TicksPerMinute));
+        Assert.InRange(Data.HistoryEntries.Count + Data.ZoneHistoryEntries.Count, 800_000, 2_000_000);
+    }
+
+    // Some zones stay below the 90 % warning, some reach it, some are full and some go over
+    [Fact]
+    public void CreateDemoData_ZonesReachEveryCapacityLevel()
+    {
+        Dictionary<Guid, int?> capacities = Data.Events.SelectMany(e => e.Zones).ToDictionary(z => z.Id, z => z.Capacity);
+        List<double> busiest = Data.ZoneHistoryEntries
+            .Where(entry => capacities[entry.ZoneId] != null)
+            .GroupBy(entry => entry.ZoneId)
+            .Select(zone => zone.Max(entry => entry.ParticipantCount) / (double)capacities[zone.Key]!.Value)
+            .ToList();
+
+        Assert.Contains(busiest, share => share < 0.9);
+        Assert.Contains(busiest, share => share is >= 0.9 and < 1.0);
+        Assert.Contains(busiest, share => share is >= 1.0 and < 1.1);
+        Assert.Contains(busiest, share => share >= 1.1);
+    }
+
+    // A stage's front lies inside the stage, so it never holds more than the stage
+    [Fact]
+    public void CreateDemoData_AFrontNeverHoldsMoreThanItsStage()
+    {
+        Event site = Data.Events.Single(e => e.Name == "Smukfest 2026");
+        Zone stage = site.Zones.Single(zone => zone.Name == "Bøgescenen");
+        Zone front = site.Zones.Single(zone => zone.Name == "Bøgescenen – Front");
+        Dictionary<DateTime, int> stageCounts = Data.ZoneHistoryEntries.Where(entry => entry.ZoneId == stage.Id)
+            .ToDictionary(entry => entry.Timestamp, entry => entry.ParticipantCount);
+
+        Assert.All(Data.ZoneHistoryEntries.Where(entry => entry.ZoneId == front.Id),
+            entry => Assert.True(entry.ParticipantCount <= stageCounts[entry.Timestamp]));
+    }
+
+    // The site is busiest in the evening, the camps at night (Danish time, summer: UTC+2)
+    [Fact]
+    public void CreateDemoData_TheSiteIsBusiestInTheEvening_TheCampsAtNight()
+    {
+        int BusiestHour(string name)
+        {
+            Guid id = Data.Events.Single(e => e.Name == name).Id;
+            HistoryEntry busiest = Data.HistoryEntries.Where(entry => entry.EventId == id).MaxBy(entry => entry.ParticipantCount)!;
+            return busiest.Timestamp.AddHours(2).Hour;
+        }
+
+        Assert.Contains(BusiestHour("Smukfest 2026"), new[] { 20, 21, 22, 23, 0 });
+        Assert.Contains(BusiestHour("Smukfest 2026 – Kærligheden"), new[] { 2, 3, 4, 5, 6, 7 });
     }
 }

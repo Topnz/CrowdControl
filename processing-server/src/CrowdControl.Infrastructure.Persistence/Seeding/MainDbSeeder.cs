@@ -1,37 +1,26 @@
 using CrowdControl.Domain;
 using CrowdControl.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+using NpgsqlTypes;
 
 namespace CrowdControl.Infrastructure.Persistence.Seeding;
 
 /// <summary>
 /// Fills an empty main-db with the demo data for the exam: the Smukfest events of
 /// <see cref="DemoCatalogue"/> (3 running, 6 upcoming and 6 ended) with their zones, and history
-/// entries for the time that has passed. Runs only when the events table is empty, so it seeds
+/// entries for the time that has passed, made up by <see cref="DemoHistory"/> as the real recorder
+/// stores them (once per send interval). Runs only when the events table is empty, so it seeds
 /// once and never touches real data. All data is built through the domain, so it follows the same
 /// rules as data created through the Api (zones inside the area, unique names, ...). The organizer
 /// account is not seeded here (it comes from configuration).
 /// </summary>
 public static class MainDbSeeder
 {
-    /// <summary>Minutes between two seeded history entries.</summary>
-    public const int HistoryStepMinutes = 5;
-
-    // How busy each kind of area is in each hour of the day (Danish time), as a share of its peak
-    private static readonly double[] FestivalActivity =
-    [
-        0.80, 0.65, 0.40, 0.18, 0.08, 0.05, 0.05, 0.06, 0.10, 0.15, 0.22, 0.30,
-        0.38, 0.45, 0.52, 0.58, 0.64, 0.70, 0.78, 0.86, 0.94, 1.00, 1.00, 0.92
-    ];
-
-    private static readonly double[] CampingActivity =
-    [
-        0.55, 0.70, 0.85, 0.95, 1.00, 1.00, 0.98, 0.95, 0.90, 0.85, 0.80, 0.70,
-        0.60, 0.55, 0.50, 0.48, 0.45, 0.42, 0.38, 0.35, 0.32, 0.30, 0.33, 0.42
-    ];
-
     /// <returns>True if demo data was added, false if main-db already had events.</returns>
-    public static async Task<bool> SeedIfEmptyAsync(MainDbContext db, DateTime utcNow, CancellationToken ct)
+    public static async Task<bool> SeedIfEmptyAsync(MainDbContext db, DateTime utcNow, ILogger? logger, CancellationToken ct)
     {
         if (await db.Events.AnyAsync(ct))
         {
@@ -39,20 +28,47 @@ public static class MainDbSeeder
         }
 
         DemoData data = CreateDemoData(utcNow);
-        // Many history rows: no need to track changes while adding them
-        db.ChangeTracker.AutoDetectChangesEnabled = false;
-        try
+        logger?.LogInformation("Seeding main-db with {Events} demo events, {Entries} history entries and {ZoneEntries} zone history entries; this takes a while",
+            data.Events.Count, data.HistoryEntries.Count, data.ZoneHistoryEntries.Count);
+
+        // All or nothing: if seeding fails, main-db stays empty and is seeded at the next start
+        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(ct);
+        db.Events.AddRange(data.Events.Select(seededEvent => seededEvent.ToRecord()));
+        await db.SaveChangesAsync(ct);
+
+        // About a million rows: binary COPY, as EF Core would send them in many small batches
+        NpgsqlConnection connection = (NpgsqlConnection)db.Database.GetDbConnection();
+        await using (NpgsqlBinaryImporter importer = await connection.BeginBinaryImportAsync(
+            "COPY history_entries (event_id, timestamp, participant_count) FROM STDIN (FORMAT BINARY)", ct))
         {
-            db.Events.AddRange(data.Events.Select(seededEvent => seededEvent.ToRecord()));
-            db.HistoryEntries.AddRange(data.HistoryEntries);
-            db.ZoneHistoryEntries.AddRange(data.ZoneHistoryEntries);
-            await db.SaveChangesAsync(ct);
+            foreach (HistoryEntry entry in data.HistoryEntries)
+            {
+                await WriteRowAsync(importer, entry.EventId, entry.Timestamp, entry.ParticipantCount, ct);
+            }
+            await importer.CompleteAsync(ct);
         }
-        finally
+        logger?.LogInformation("Seeded the history entries; now the zone history entries");
+        await using (NpgsqlBinaryImporter importer = await connection.BeginBinaryImportAsync(
+            "COPY zone_history_entries (zone_id, timestamp, participant_count) FROM STDIN (FORMAT BINARY)", ct))
         {
-            db.ChangeTracker.AutoDetectChangesEnabled = true;
+            foreach (ZoneHistoryEntry entry in data.ZoneHistoryEntries)
+            {
+                await WriteRowAsync(importer, entry.ZoneId, entry.Timestamp, entry.ParticipantCount, ct);
+            }
+            await importer.CompleteAsync(ct);
         }
+
+        await transaction.CommitAsync(ct);
         return true;
+    }
+
+    private static async Task WriteRowAsync(NpgsqlBinaryImporter importer, Guid ownerId, DateTime timestamp, int count,
+        CancellationToken ct)
+    {
+        await importer.StartRowAsync(ct);
+        await importer.WriteAsync(ownerId, NpgsqlDbType.Uuid, ct);
+        await importer.WriteAsync(timestamp, NpgsqlDbType.TimestampTz, ct);
+        await importer.WriteAsync(count, NpgsqlDbType.Integer, ct);
     }
 
     /// <summary>
@@ -61,10 +77,7 @@ public static class MainDbSeeder
     /// </summary>
     public static DemoData CreateDemoData(DateTime utcNow)
     {
-        // Whole minutes, so the timestamps look like the recorder's
-        DateTime now = new DateTime(utcNow.Ticks - utcNow.Ticks % TimeSpan.TicksPerMinute, DateTimeKind.Utc);
         TimeZoneInfo danish = DemoCatalogue.DanishTime();
-        Random random = new Random(42);
         List<Event> events = [];
         List<HistoryEntry> history = [];
         List<ZoneHistoryEntry> zoneHistory = [];
@@ -73,7 +86,7 @@ public static class MainDbSeeder
         {
             Event seeded = CreateEvent(template);
             events.Add(seeded);
-            AddHistory(seeded, template, now, danish, random, history, zoneHistory);
+            DemoHistory.Add(seeded, template, utcNow, danish, history, zoneHistory);
         }
 
         return new DemoData(events, history, zoneHistory);
@@ -93,36 +106,6 @@ public static class MainDbSeeder
 
         return newEvent;
     }
-
-    // One entry per step from the start until the end or now, whichever comes first. The count
-    // follows the time of day for the event's rhythm, with some noise; every zone gets an entry
-    // each step (also 0), never above the event's count, as the real history job does.
-    private static void AddHistory(Event seeded, DemoEvent template, DateTime now, TimeZoneInfo danish, Random random,
-        List<HistoryEntry> history, List<ZoneHistoryEntry> zoneHistory)
-    {
-        double[] activity = template.Layout.Rhythm == DemoRhythm.Camping ? CampingActivity : FestivalActivity;
-        DateTime last = seeded.EndTime < now ? seeded.EndTime : now;
-        List<(Zone Zone, DemoZone Template)> zones = seeded.Zones
-            .Select(zone => (zone, template.Zones.Single(candidate => candidate.Name == zone.Name)))
-            .ToList();
-
-        for (DateTime timestamp = seeded.StartTime.AddMinutes(HistoryStepMinutes); timestamp <= last;
-             timestamp = timestamp.AddMinutes(HistoryStepMinutes))
-        {
-            double busy = activity[TimeZoneInfo.ConvertTimeFromUtc(timestamp, danish).Hour];
-            int participants = (int)Math.Round(template.Peak * busy * Jitter(random));
-            history.Add(new HistoryEntry(seeded.Id, timestamp, participants));
-
-            foreach ((Zone zone, DemoZone zoneTemplate) in zones)
-            {
-                int inZone = Math.Min(participants, (int)Math.Round(participants * zoneTemplate.Share * Jitter(random)));
-                zoneHistory.Add(new ZoneHistoryEntry(zone.Id, timestamp, inZone));
-            }
-        }
-    }
-
-    // Between 0.9 and 1.1, so the curves do not look drawn with a ruler
-    private static double Jitter(Random random) => 0.9 + random.NextDouble() * 0.2;
 
     // Metres from the layout's centre to degrees: a degree of longitude is shorter than one of
     // latitude in Denmark
