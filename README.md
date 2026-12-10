@@ -5,7 +5,7 @@ CrowdControl gives the organizer of an event, such as a festival, a live overvie
 ## Contents
 
 - [About the project](#about-the-project)
-- [System overview](#system-overview)
+- [System Overview (C2)](#system-overview-c2)
 - [Repository map](#repository-map)
 - [Running it](#running-it)
   - [Quick look: the dashboard with fake data](#quick-look-the-dashboard-with-fake-data)
@@ -19,9 +19,7 @@ CrowdControl is group 1's project in SEP3, "Semesterprojekt: Heterogene Systemer
 
 CrowdControl is our answer to that task. A Java server receives the participants' positions, a C# server counts them and keeps the history, and a C# dashboard shows the organizer the result live. The analysis, design and the reasons behind our choices are in the project report. This README explains where things are in the code and how to start the system.
 
-## System overview
-
-The C2 (container) diagram shows the parts of the system and how they talk to each other. Its source is [`c2-containere.drawio`](docs/architecture/design/c2/c2-containere.drawio).
+## System Overview (C2)
 
 ![C2 diagram of CrowdControl: mobile app, ingestion server, RabbitMQ, processing server, dashboard and the two databases](assets/c2-containere.png)
 
