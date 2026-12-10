@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -199,7 +200,7 @@ public class HistoryEndpointTests : IDisposable
     private static string PeaksUrl(Guid eventId, DateTime from, DateTime to) =>
         $"/events/{eventId}/history/peaks?from={Iso(from)}&to={Iso(to)}";
 
-    private static string Iso(DateTime utc) => Uri.EscapeDataString(utc.ToString("yyyy-MM-ddTHH:mm:ssZ"));
+    private static string Iso(DateTime utc) => Uri.EscapeDataString(utc.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture));
 
     private async Task<Guid> CreateEventAsync()
     {
