@@ -31,7 +31,7 @@ public class DeleteExpiredHistoryServiceTests
     public async Task DeleteExpiredAsync_DeletesEntriesOlderThan24Months()
     {
         DateTime tooOld = Now.AddMonths(-24).AddSeconds(-1);
-        _repository.Add(tooOld);
+        AddEntries(tooOld);
 
         ExpiredDataDeleted deleted = await _service.DeleteExpiredAsync(Now, CancellationToken.None);
 
@@ -43,7 +43,7 @@ public class DeleteExpiredHistoryServiceTests
     [Fact]
     public async Task DeleteExpiredAsync_KeepsEntriesExactly24MonthsOld()
     {
-        _repository.Add(Now.AddMonths(-24));
+        AddEntries(Now.AddMonths(-24));
 
         ExpiredDataDeleted deleted = await _service.DeleteExpiredAsync(Now, CancellationToken.None);
 
@@ -55,8 +55,8 @@ public class DeleteExpiredHistoryServiceTests
     [Fact]
     public async Task DeleteExpiredAsync_KeepsNewerEntries()
     {
-        _repository.Add(Now.AddMonths(-23));
-        _repository.Add(Now.AddMonths(-25));
+        AddEntries(Now.AddMonths(-23));
+        AddEntries(Now.AddMonths(-25));
 
         await _service.DeleteExpiredAsync(Now, CancellationToken.None);
 
@@ -113,26 +113,10 @@ public class DeleteExpiredHistoryServiceTests
         new GeoPoint { Latitude = 55.010, Longitude = 12.000 }
     ]);
 
-    private sealed class FakeHistoryRepository : IHistoryRepository
+    // One event entry and one zone entry at the given time
+    private void AddEntries(DateTime timestamp)
     {
-        public List<HistoryEntry> EventEntries { get; } = [];
-        public List<ZoneHistoryEntry> ZoneEntries { get; } = [];
-
-        // One event entry and one zone entry at the given time
-        public void Add(DateTime timestamp)
-        {
-            EventEntries.Add(new HistoryEntry(Guid.NewGuid(), timestamp, 1));
-            ZoneEntries.Add(new ZoneHistoryEntry(Guid.NewGuid(), timestamp, 1));
-        }
-
-        public Task SaveAsync(IReadOnlyList<HistoryEntry> eventEntries, IReadOnlyList<ZoneHistoryEntry> zoneEntries,
-            CancellationToken ct) => throw new NotSupportedException("Not used by DeleteExpiredHistoryService");
-
-        public Task<int> DeleteOlderThanAsync(DateTime cutoff, CancellationToken ct)
-        {
-            int deleted = EventEntries.RemoveAll(entry => entry.Timestamp < cutoff)
-                          + ZoneEntries.RemoveAll(entry => entry.Timestamp < cutoff);
-            return Task.FromResult(deleted);
-        }
+        _repository.EventEntries.Add(new HistoryEntry(Guid.NewGuid(), timestamp, 1));
+        _repository.ZoneEntries.Add(new ZoneHistoryEntry(Guid.NewGuid(), timestamp, 1));
     }
 }

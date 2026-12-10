@@ -1,5 +1,4 @@
 using CrowdControl.Application.MonitorEvent;
-using CrowdControl.Application.RecordHistory;
 using CrowdControl.Domain;
 
 namespace CrowdControl.Application;
@@ -18,13 +17,11 @@ public class ReceivePositionService : IReceivePositionUseCase
     public const double MaxAccuracyMeters = 50;
 
     private readonly LiveEventMonitor _liveMonitor;
-    private readonly ParticipantCounter _participantCounter;
     private readonly TimeProvider _time;
 
-    public ReceivePositionService(LiveEventMonitor liveMonitor, ParticipantCounter participantCounter, TimeProvider? time = null)
+    public ReceivePositionService(LiveEventMonitor liveMonitor, TimeProvider? time = null)
     {
         _liveMonitor = liveMonitor;
-        _participantCounter = participantCounter;
         _time = time ?? TimeProvider.System;
     }
 
@@ -35,13 +32,10 @@ public class ReceivePositionService : IReceivePositionUseCase
 
         GeoPoint point = new GeoPoint { Latitude = position.Latitude, Longitude = position.Longitude };
 
-        // Live overview (grid cells and zone counts, ID-17/26). The time of arrival is used, not
-        // the phone's timestamp, so a wrong phone clock cannot keep a participant counted.
+        // Live overview (grid cells and zone counts, ID-17/26), whose counts history also stores
+        // (ID-37). The time of arrival is used, not the phone's timestamp, so a wrong phone clock
+        // cannot keep a participant counted. zoneIds is not used (ID-25, decision 9).
         _liveMonitor.Add(position.EventId, position.SessionId, point, _time.GetUtcNow().UtcDateTime);
-
-        // History (distinct participants per event and zone, ID-37/38). The zones are looked up
-        // in processing-server when the window is recorded; zoneIds is not used (ID-25, decision 9).
-        _participantCounter.Add(position.EventId, position.SessionId, point);
         return Task.CompletedTask;
     }
 }

@@ -1,5 +1,4 @@
 using CrowdControl.Application.MonitorEvent;
-using CrowdControl.Application.RecordHistory;
 using CrowdControl.Domain;
 
 namespace CrowdControl.Application.Tests;
@@ -7,13 +6,12 @@ namespace CrowdControl.Application.Tests;
 public class ReceivePositionServiceTests
 {
     private readonly LiveEventMonitor _liveMonitor = new LiveEventMonitor();
-    private readonly ParticipantCounter _counter = new ParticipantCounter();
     private readonly ReceivePositionService _service;
     private readonly Event _runningEvent;
 
     public ReceivePositionServiceTests()
     {
-        _service = new ReceivePositionService(_liveMonitor, _counter);
+        _service = new ReceivePositionService(_liveMonitor);
         _runningEvent = new Event("Test", DateTime.UtcNow.AddHours(-1), DateTime.UtcNow.AddHours(1), 10,
             AroundPosition());
         _runningEvent.AssignId(Guid.NewGuid());
@@ -39,18 +37,21 @@ public class ReceivePositionServiceTests
         Assert.Empty(snapshot.Cells);
     }
 
+    // History stores these counts (ID-37), so they decide the zone by the position, not by zoneIds
     [Fact]
     public async Task HandleAsync_AccuracyAtThreshold_CountsParticipantByItsPositionNotZoneIds()
     {
         // A zone around the position; zoneIds in the message is left empty on purpose
-        Boundary zoneAroundPosition = AroundPosition();
+        Zone zone = new Zone(Guid.NewGuid(), "Omkring", AroundPosition());
+        _runningEvent.AddZone(zone);
+        _liveMonitor.EventChanged(_runningEvent);
 
         await _service.HandleAsync(CreatePosition(10), CancellationToken.None);
 
-        EventWindow window = Assert.Single(_counter.TakeWindow());
-        Assert.Equal(_runningEvent.Id, window.EventId);
-        Assert.Equal(1, window.ParticipantCount);
-        Assert.Equal(1, window.CountInside(zoneAroundPosition));
+        LiveCounts counts = Assert.Single(_liveMonitor.CountRunningEvents(DateTime.UtcNow));
+        Assert.Equal(_runningEvent.Id, counts.Event.Id);
+        Assert.Equal(1, counts.ParticipantCount);
+        Assert.Equal(new ZoneLiveCount(zone.Id, 1), Assert.Single(counts.Zones));
     }
 
     [Fact]
@@ -58,7 +59,7 @@ public class ReceivePositionServiceTests
     {
         await _service.HandleAsync(CreatePosition(ReceivePositionService.MaxAccuracyMeters + 0.1), CancellationToken.None);
 
-        Assert.Empty(_counter.TakeWindow());
+        Assert.Equal(0, Assert.Single(_liveMonitor.CountRunningEvents(DateTime.UtcNow)).ParticipantCount);
     }
 
     /// <summary>A position in Copenhagen, in the running event, with the given accuracy in metres.</summary>
