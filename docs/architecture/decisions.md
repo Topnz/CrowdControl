@@ -542,12 +542,12 @@ One branch for both stories (decided by the user). ID-39 was done earlier (`Dele
   - `c3-dashboard.drawio`: PastEvent has dropdowns. IHistoryApi and HttpHistoryApi / FakeHistoryApi are new, in the free slots under PastEvent, whose edges now leave on its left side. State and Contracts are updated.
   - `c2-containere.drawio`: the "Senere: historik" texts are replaced, and the two history endpoints are on the dashboard's edge.
   - `sd-slet-zone.puml`: the history note.
+  - `c4-processing-aggregering.asta` (ID-20): `ReceivePositionService` no longer has the `_participantCounter` field or constructor parameter, and the placeholder class is gone (approved by the user).
   - `klassediagram-system.puml` and `class-diagram.asta`: same content. ParticipantCounter and EventWindow are removed. LiveCounts, ZoneLiveCount, HistorySlots, HistoryService, the three records, HistoryController, HistoryMapping and the history DTOs on both sides are added, plus IHistoryApi, HttpHistoryApi, FakeHistoryApi, HistoryCalendar (HistoryDay, HistoryHour) and HistorySummary (HistoryRow).
 - **Astah pitfall:** a type expression must name an existing classifier as a whole (e.g. `Task<HistoryEntry?>`). The model keeps a placeholder class without a presentation for each one, so new placeholders were added in the same way.
 - **Still open:**
   - `protocol-overview.puml`'s note gets `protocol-se-historik` once that protocol exists.
   - The new diagrams (SSD, SD, protocol, C4 in Astah) wait for the user's answer.
-  - `c4-processing-aggregering.asta` (ID-20) still shows `ReceivePositionService` with a `ParticipantCounter` field. Ask before changing it.
   - The system test.
 
 **Next:** the rest of step 4: the new diagrams for ID-37/38 and the system test.
