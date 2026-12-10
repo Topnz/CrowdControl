@@ -317,6 +317,7 @@ body {
     width: 100%;
     max-width: 11rem;                  /* also when the sidebar is stacked above the page */
     height: auto;
+    margin-inline: auto;               /* centred in the sidebar */
 }
 
 .cc-sidebar__section {
