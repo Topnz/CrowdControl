@@ -21,16 +21,9 @@ CrowdControl is our answer to that task. A Java server receives the participants
 
 ## System overview
 
-| Part | Technology | Role |
-|---|---|---|
-| Mobile app | HTML, CSS, JavaScript | The participant's consent and position sharing |
-| Ingestion server | Java 21, Spring Boot | Receives and validates positions; serves the mobile app |
-| Processing server | C#, ASP.NET Core | Sign-in, events, zones, live counts and history |
-| Dashboard | C#, Blazor WebAssembly | The organizer's live overview and administration |
-| RabbitMQ | | Positions and event changes between Java and C# |
-| Event database, main database | PostgreSQL | One database per server |
+The C2 (container) diagram shows the parts of the system and how they talk to each other. Like all our diagrams it is in Danish; its source is [`c2-containere.drawio`](docs/architecture/design/c2/c2-containere.drawio), and the other diagrams are in [`docs/architecture/`](docs/architecture/). The contracts between the parts are in [`contracts/`](contracts/).
 
-The parts talk over REST, AMQP (RabbitMQ) and SignalR. The contracts between them are in [`contracts/`](contracts/), and the diagrams (in Danish) are in [`docs/architecture/`](docs/architecture/).
+![C2 diagram of CrowdControl: mobile app, ingestion server, RabbitMQ, processing server, dashboard and the two databases](assets/c2-containere.png)
 
 ## Repository map
 
