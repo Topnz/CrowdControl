@@ -75,10 +75,14 @@ window.disposeMap = function () {
 // The same values as --cc-info, --cc-warning and --cc-danger in theme.css.
 const zoneColours = { none: '#1a73e8', ok: '#1a73e8', warning: '#fb8c00', over: '#f44335' };
 
+// The drawing tool's colours (Create/Edit Event), the same blue and red as the zones: the outline
+// and corners in blue, a selected corner in red.
+const drawingColours = { line: zoneColours.ok, selected: zoneColours.over };
+
 // Draws an event's area (grey outline) and its zones (blue, with the name) and zooms the map to
 // the area. Called again after a zone is created, so the layer is cleared first. By default both
 // are non-interactive, so a click on them reaches the map, where polygonDrawing listens while a
-// zone is being drawn. With clickableZones (Active Event, where nothing is drawn) a click on a
+// zone is being drawn. With clickableZones (Active Event and History, where nothing is drawn) a click on a
 // zone or its name flies the map to the zone (zoomToZone) and scrolls the page's zone list to it
 // (focusZoneInList).
 // area and zones are GeoPointDto lists and ZoneDtos (camelCase).
@@ -128,15 +132,17 @@ window.showEvent = function (area, zones, clickableZones) {
     window.updateAreaLabel(areaLabelText);
 };
 
-// Scrolls the zone list (.cc-zone-list) to the zone with id "zone-{zoneId}" and highlights it for
-// a moment. Only the list scrolls, not the page, so the map stays where it is.
+// Scrolls the zone list (.cc-zone-list on Active Event, .cc-zone-table on History) to the zone with
+// id "zone-{zoneId}" and highlights it for a moment. Only the list scrolls, not the page, so the
+// map stays where it is. A table's sticky header is left out, so the row is not hidden under it.
 window.focusZoneInList = function (zoneId) {
     const item = document.getElementById(`zone-${zoneId}`);
     if (!item) return;
 
-    const list = item.closest('.cc-zone-list');
+    const list = item.closest('.cc-zone-list, .cc-zone-table');
     if (list) {
-        const listTop = list.getBoundingClientRect().top;
+        const header = list.querySelector('thead');
+        const listTop = list.getBoundingClientRect().top + (header ? header.getBoundingClientRect().height : 0);
         const itemTop = item.getBoundingClientRect().top;
         const padding = parseFloat(getComputedStyle(list).paddingTop) || 0;
         const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -365,7 +371,7 @@ window.polygonDrawing = (function () {
             }
 
             marker.setStyle({
-                color: '#2563eb',
+                color: drawingColours.line,
                 fillColor: '#ffffff'
             });
 
@@ -387,7 +393,7 @@ window.polygonDrawing = (function () {
     function clearMarkerSelection(){
         selectedMarkers.forEach(marker => {
             marker.setStyle({
-                color: '#2563eb',
+                color: drawingColours.line,
                 fillColor: '#ffffff'
             });
         });
@@ -401,7 +407,7 @@ window.polygonDrawing = (function () {
     function addCornerMarker(latLng) {
         const marker = L.circleMarker(latLng, {
             radius: 5,
-            color: '#2563eb',
+            color: drawingColours.line,
             fillColor: '#ffffff',
             fillOpacity: 1
         });
@@ -438,8 +444,8 @@ window.polygonDrawing = (function () {
 
                 // Highlight selected marker
                 m.setStyle({
-                    color: selected ? '#ef4444' : '#2563eb',
-                    fillColor: selected ? '#ef4444' : '#FFFFFF'
+                    color: selected ? drawingColours.selected : drawingColours.line,
+                    fillColor: selected ? drawingColours.selected : '#ffffff'
                 });
             })
         });
@@ -465,7 +471,7 @@ window.polygonDrawing = (function () {
 
         previewLine = L.polyline(coordinates, {
             interactive: false,
-            color: '#2563eb',
+            color: drawingColours.line,
             weight: 2,
             dashArray: '6 6'
         }).addTo(drawingLayer);
@@ -506,9 +512,9 @@ window.polygonDrawing = (function () {
 
         polygon = L.polygon(coordinates, {
             interactive: false,
-            color: '#2563eb',
+            color: drawingColours.line,
             weight: 2,
-            fillColor: '#3b82f6',
+            fillColor: drawingColours.line,
             fillOpacity: 0.2
         }).addTo(drawingLayer);
     }
