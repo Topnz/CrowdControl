@@ -2,18 +2,18 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://crowdcontrol.dk/schemas/rabbitMQ/PositionReceived.v1.json",
   "title": "PositionReceived",
-  "description": "En position, som ingestion-server har godkendt til et aktivt event, publiceret til positions-køen (Java -> C#). Positioner uden for eventets område og tidsrum sendes ikke.",
+  "description": "A position that ingestion-server has accepted for an active event, published to the positions queue (Java -> C#). Positions outside the event's area and time span are not sent.",
   "type": "object",
   "properties": {
     "sessionId": {
       "type": "string",
       "format": "uuid",
-      "description": "Pseudonymt, tilfældigt ID pr. enhed."
+      "description": "A pseudonymous, random ID per device."
     },
     "eventId": { "type": "string", "format": "uuid" },
     "zoneIds": {
       "type": "array",
-      "description": "De zoner, positionen ligger i. Tom, hvis den ligger i eventet, men uden for alle zoner. Flere, hvis zonerne overlapper.",
+      "description": "The zones the position lies in. Empty if it lies in the event but outside every zone; several if zones overlap. Processing-server does not use it: it decides zones itself with Boundary.Contains.",
       "items": { "type": "string", "format": "uuid" },
       "uniqueItems": true
     },
@@ -22,12 +22,12 @@
     "accuracy": {
       "type": "number",
       "minimum": 0,
-      "description": "Nøjagtighed i meter fra Geolocation API. Bruges i processing-server til at frasortere upræcise positioner."
+      "description": "Accuracy in metres from the Geolocation API. Processing-server leaves out positions less accurate than 50 m (ID-40)."
     },
     "timestamp": {
       "type": "string",
       "format": "date-time",
-      "description": "Hvornår positionen blev målt på enheden (UTC)."
+      "description": "When the position was measured on the device (UTC)."
     }
   },
   "required": ["sessionId", "eventId", "zoneIds", "latitude", "longitude", "accuracy", "timestamp"],

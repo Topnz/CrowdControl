@@ -16,6 +16,8 @@ let mapResizeObserver = null;
 // South-west and north-east corner of Denmark (Gedser to Skagen, Esbjerg to Bornholm)
 const denmarkBounds = [[54.55, 8.07], [57.76, 15.20]];
 
+// Draws the map in the element with id "map" (MapService.InitializeAsync). dotnetReference is the
+// page's MapService, which map.js calls with a finished polygon (OnPolygonCompleted).
 window.initMap = function (dotnetReference) {
     mapDotNetReference = dotnetReference
 
@@ -49,6 +51,8 @@ window.zoomTo = function (latitude, longitude, zoom) {
     }
 };
 
+// Removes the map and forgets everything drawn on it (MapService.DisposeAsync, and initMap before
+// it draws a new one).
 window.disposeMap = function () {
     if (mapResizeObserver) {
         mapResizeObserver.disconnect();
@@ -281,6 +285,7 @@ window.polygonDrawing = (function () {
         drawingLayer = L.featureGroup().addTo(map);
     }
 
+    // Starts a new polygon: each click on the map adds a corner (Draw event area, Draw zone).
     function startDrawing(mapInstance, dotNetRef) {
         resetDrawing(mapInstance, dotNetRef);
 
@@ -290,29 +295,12 @@ window.polygonDrawing = (function () {
         map.on('mousemove', onMouseMove);
     }
 
+    // Starts editing an existing polygon (an event's area or a zone on Edit Event).
     function changePolygonDrawing(mapInstance, polygonPoints, dotNetRef) {
         resetDrawing(mapInstance, dotNetRef);
 
         points = [];
         markers = [];
-
-        /* might be usefull later
-        eventLayer.eachLayer(layer => {
-            if (!(layer instanceof L.Polygon)) return;
-
-            const existingCoordinates = layer.getLatLngs()[0];
-
-            const matches = existingCoordinates.length === polygonPoints.length &&
-            existingCoordinates.every((point, index) =>
-                point.lat === polygonPoints[index][0] &&
-                point.lng === polygonPoints[index][1]
-            );
-
-            if (matches) {
-                eventLayer.removeLayer(layer);
-            }
-        });
-        */
 
         // The saved corners become movable markers, like corners clicked while drawing (Edit Event)
         polygonPoints.forEach(point => {
@@ -333,6 +321,8 @@ window.polygonDrawing = (function () {
     }
     
 
+    // A click on the map while drawing: moves the selected corner, adds a corner between the two
+    // selected neighbours, or else adds a corner after the last one.
     function onMapClick(e) {
         if (!isDrawing) return;
 
@@ -403,7 +393,9 @@ window.polygonDrawing = (function () {
         selectedMarkers = [];
     }
 
-    // A corner's marker. Clicking it selects it (red); the next click on the map moves it there.
+    // A corner's marker. Clicking it selects it (red), and the next click on the map moves it there.
+    // Clicking a neighbouring corner too selects both, and the next click on the map adds a corner
+    // between them (onMapClick).
     function addCornerMarker(latLng) {
         const marker = L.circleMarker(latLng, {
             radius: 5,
@@ -471,6 +463,7 @@ window.polygonDrawing = (function () {
         }
     }
 
+    // Draws the polygon through the corners again (from 2 corners; with 2 it is a line).
     function updatePolygon() {
         if (previewLine) {
             drawingLayer.removeLayer(previewLine);
@@ -498,6 +491,7 @@ window.polygonDrawing = (function () {
         }).addTo(drawingLayer);
     }
 
+    // Ends the drawing with at least 3 corners and sends them to MapService.OnPolygonCompleted.
     async function finishDrawing() {
         if (!isDrawing || points.length < 3) {
             return;
@@ -526,6 +520,7 @@ window.polygonDrawing = (function () {
         selectedMarkers = [];
     }
 
+    // Ends the drawing without sending anything and removes it from the map.
     function cancelDrawing() {
         if (map) {
             map.off('click', onMapClick);
@@ -545,6 +540,7 @@ window.polygonDrawing = (function () {
         }
     }
 
+    // Removes the drawing's corners and polygon, before a new drawing starts (resetDrawing).
     function clearDrawing() {
         if (drawingLayer) {
             drawingLayer.clearLayers();
@@ -558,6 +554,7 @@ window.polygonDrawing = (function () {
         selectedMarkers = [];
     }
 
+    // Removes the corner added last.
     function removeLastPoint() {
         if(points.length === 0)
             return
@@ -583,6 +580,7 @@ window.polygonDrawing = (function () {
 
 })();
 
+// The functions MapService calls; they draw on the current map and answer the current page.
 window.startPolygonDrawing = function () {
     window.polygonDrawing.startDrawing(
         map,
