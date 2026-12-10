@@ -551,7 +551,7 @@ One branch for both stories (decided by the user). ID-39 was done earlier (`Dele
 
 ### 9.20 Code and docs review (2026-12-10, requested by the user outside sprint 6)
 
-The user asked for a review of all code against the analysis and design folders, missing diagrams and tests, Javadoc on all Java, accurate comments everywhere, XML docs in C#, and everything in English, as a plan approved step by step. `rapporter/` is left out (the user's choice). Each step has its own branch from `main`, pushed, with a PR to open:
+The user asked for a review of all code against the analysis and design folders, missing diagrams and tests, Javadoc on all Java, accurate comments everywhere, XML docs in C#, and everything in English, as a plan approved step by step. `rapporter/` is left out (the user's choice). Each step had its own branch from `main`; all of them are merged into `review/all` for one PR (the user's choice):
 
 | Step | Branch | Content |
 |---|---|---|
@@ -560,11 +560,10 @@ The user asked for a review of all code against the analysis and design folders,
 | 5 Tests | `test/review-gaps` | Every locked endpoint answers 401 without a token; the dashboard's services (`SessionStore`, `AuthService`, `CapacityBadgeService`, `EventListService`, `SessionExpirationNotifier`) are tested (the test project references the Blazor project); a test without an assert fixed. The dashboard has 302 tests on that branch. |
 | 6 System tests | `docs/system-tests` | `system-test-id37-38.md` (14 TCs), `system-test-id35-36.md` (16), `system-test-mobile-app.md` (15, ID-14/15/16/18/21/22/29). Not run yet. |
 | 7 Java | `fix/review-java` | All public Java was already documented; exception and log messages in English; `ingestion-api.yaml` in English with the 400 for a non-UUID event ID; `Boundary.contains` documents that a point exactly on an edge may count as outside in Java but inside in C#. |
-| 8 C# | `fix/review-csharp` | XML docs on every public type and member (processing-server, dashboard, simulator; `GenerateDocumentationFile` not turned on, the user's choice); English log messages; dead code removed (`Domain.Participant`, `Domain.Position`, `Boundary.AddGeoPoint`, `GridAggregator.Reset` and its constructor without an event); `PUT /events/{eventId}` route name; stale comments fixed; the dashboard's packages on 10.0.16 (`Microsoft.Extensions.Validation` advisory GHSA-rqwp-67g9-2w53). |
+| 8 C# | `fix/review-csharp` | XML docs on every public type and member (processing-server, dashboard, simulator; `GenerateDocumentationFile` not turned on, the user's choice); English log messages; dead code removed (`Domain.Participant`, `Domain.Position`, `Boundary.AddGeoPoint`, `GridAggregator.Reset` and its constructor without an event); `PUT /events/{eventId}` route name; stale comments fixed; the packages of both C# solutions on 10.0.16 (`Microsoft.Extensions.Validation` advisory GHSA-rqwp-67g9-2w53), and `Microsoft.Bcl.Cryptography` 10.0.16 chosen in the Api, since JwtBearer brings the vulnerable 10.0.2 (GHSA-jhxf-6qff-p2jg). |
 | 9 Comments | `fix/review-comments` | `map.js` comments; CSS without the removed toasts; the other contract descriptions in English. Also two drawing fixes (asked for by the user): a dashed preview line from the last corner to the mouse and on to the first corner, and a corner can be added on the edge that closes the polygon (the last and first corner count as neighbours). |
 | 10 | `docs/review-claude-md` | CLAUDE.md and this section. |
 
-- `fix/review-csharp` and `docs/review-design` belong together (the diagrams no longer show the code that branch removes); merge them at about the same time.
 - Kept on purpose: `deleteEndedBefore` in Java uses `<` (an event whose end equals the cut-off is kept until the next hourly run).
 - Found and not fixed (ask first): the DUMMY organizer details on the consent page; "Not implemented yet: zones on Create Event and the Move points tool" in `EventEditor.razor` still holds.
 
