@@ -561,12 +561,12 @@ The user asked for a review of all code against the analysis and design folders,
 | 6 System tests | `docs/system-tests` | `system-test-id37-38.md` (14 TCs), `system-test-id35-36.md` (16), `system-test-mobile-app.md` (15, ID-14/15/16/18/21/22/29). Not run yet. |
 | 7 Java | `fix/review-java` | All public Java was already documented; exception and log messages in English; `ingestion-api.yaml` in English with the 400 for a non-UUID event ID; `Boundary.contains` documents that a point exactly on an edge may count as outside in Java but inside in C#. |
 | 8 C# | `fix/review-csharp` | XML docs on every public type and member (processing-server, dashboard, simulator; `GenerateDocumentationFile` not turned on, the user's choice); English log messages; dead code removed (`Domain.Participant`, `Domain.Position`, `Boundary.AddGeoPoint`, `GridAggregator.Reset` and its constructor without an event); `PUT /events/{eventId}` route name; stale comments fixed; the dashboard's packages on 10.0.16 (`Microsoft.Extensions.Validation` advisory GHSA-rqwp-67g9-2w53). |
-| 9 Comments | `fix/review-comments` | `map.js` comments; CSS without the removed toasts; the other contract descriptions in English. |
+| 9 Comments | `fix/review-comments` | `map.js` comments; CSS without the removed toasts; the other contract descriptions in English. Also two drawing fixes (asked for by the user): a dashed preview line from the last corner to the mouse and on to the first corner, and a corner can be added on the edge that closes the polygon (the last and first corner count as neighbours). |
 | 10 | `docs/review-claude-md` | CLAUDE.md and this section. |
 
 - `fix/review-csharp` and `docs/review-design` belong together (the diagrams no longer show the code that branch removes); merge them at about the same time.
 - Kept on purpose: `deleteEndedBefore` in Java uses `<` (an event whose end equals the cut-off is kept until the next hourly run).
-- Found and not fixed (ask first): A8, `map.js`'s `onMouseMove` never draws its preview line; A9, the closing edge (last to first corner) cannot get a new corner; the DUMMY organizer details on the consent page; "Not implemented yet: zones on Create Event and the Move points tool" in `EventEditor.razor` still holds.
+- Found and not fixed (ask first): the DUMMY organizer details on the consent page; "Not implemented yet: zones on Create Event and the Move points tool" in `EventEditor.razor` still holds.
 
 ## Appendix: setup notes from CLAUDE.md
 
