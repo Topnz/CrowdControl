@@ -8,8 +8,10 @@ namespace CrowdControl.Infrastructure.Persistence.Configurations;
 // UseSnakeCaseNamingConvention (e.g. StartTime -> start_time, EventId -> event_id).
 // Event -> Zone, Perimeter and Boundary are compositions, so deleting the owner cascades.
 
+/// <summary>Table events.</summary>
 public class EventRecordConfiguration : IEntityTypeConfiguration<EventRecord>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<EventRecord> builder)
     {
         builder.ToTable("events");
@@ -35,8 +37,10 @@ public class EventRecordConfiguration : IEntityTypeConfiguration<EventRecord>
     }
 }
 
+/// <summary>Table event_perimeters, keyed by the event and the corner number.</summary>
 public class EventPerimeterRecordConfiguration : IEntityTypeConfiguration<EventPerimeterRecord>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<EventPerimeterRecord> builder)
     {
         builder.ToTable("event_perimeters");
@@ -45,8 +49,10 @@ public class EventPerimeterRecordConfiguration : IEntityTypeConfiguration<EventP
     }
 }
 
+/// <summary>Table zones, with a unique name per event.</summary>
 public class ZoneRecordConfiguration : IEntityTypeConfiguration<ZoneRecord>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<ZoneRecord> builder)
     {
         builder.ToTable("zones");
@@ -65,8 +71,10 @@ public class ZoneRecordConfiguration : IEntityTypeConfiguration<ZoneRecord>
     }
 }
 
+/// <summary>Table zone_boundaries, keyed by the zone and the corner number.</summary>
 public class ZoneBoundaryRecordConfiguration : IEntityTypeConfiguration<ZoneBoundaryRecord>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<ZoneBoundaryRecord> builder)
     {
         builder.ToTable("zone_boundaries");

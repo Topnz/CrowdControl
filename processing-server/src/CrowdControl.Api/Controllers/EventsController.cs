@@ -30,6 +30,10 @@ public class EventsController(EventService eventService) : ControllerBase
         return Ok(events.Select(existingEvent => existingEvent.ToDto()).ToList());
     }
 
+    /// <summary>
+    /// POST /events (ID-13): 201 with the saved event and its Location, 400 naming the field for a
+    /// broken rule. The event is published as event.created.
+    /// </summary>
     [HttpPost]
     public async Task<ActionResult<EventDto>> CreateEvent(CreateEventRequestDto request, CancellationToken ct)
     {
@@ -57,17 +61,20 @@ public class EventsController(EventService eventService) : ControllerBase
     }
 
     // ":guid" like the other routes with an ID, so a path that is not a GUID gives 404 as documented
-    [HttpPut("{id:guid}")]
-    public async Task<ActionResult<EventDto>> EditEvent(Guid id, EditEventRequestDto request, CancellationToken ct)
+    /// <summary>
+    /// PUT /events/{eventId} (ID-33): 200 with the changed event (ID and zones kept), 400 naming the
+    /// field, 404 for an unknown event. Published as event.updated.
+    /// </summary>
+    [HttpPut("{eventId:guid}")]
+    public async Task<ActionResult<EventDto>> EditEvent(Guid eventId, EditEventRequestDto request, CancellationToken ct)
     {
-
         // The attributes on the DTO are checked by [ApiController] before this method runs.
         // The rules that need the domain (end after start, end in the future, valid points)
         // throw ArgumentException, which becomes a 400 here instead of a 500.
         try
         {
             Event editEvent = await eventService.EditAsync(
-                id,
+                eventId,
                 request.Name,
                 request.StartTime.UtcDateTime,
                 request.EndTime.UtcDateTime,
@@ -90,6 +97,9 @@ public class EventsController(EventService eventService) : ControllerBase
     }
 
     // ":guid" makes the route only match an ID, so GET /events/active still reaches GetActiveEvents
+    /// <summary>
+    /// GET /events/{eventId}: 200 with the event and its zones, 404 for an unknown event.
+    /// </summary>
     [HttpGet("{eventId:guid}")]
     public async Task<ActionResult<EventDto>> GetEvent(Guid eventId, CancellationToken ct)
     {
@@ -240,8 +250,12 @@ public class EventsController(EventService eventService) : ControllerBase
         return suffixStart < 0 ? exception.Message : exception.Message[..suffixStart];
     }
 
+    /// <summary>
+    /// GET /events/active: the upcoming and running events, for ingestion-server's startup sync
+    /// (ID-23); ingestion must know an event before it starts. Open without a token, since
+    /// ingestion has none; it holds no personal data.
+    /// </summary>
     [AllowAnonymous]
-    // Upcoming and running events; ingestion-server must know an event before it starts
     [HttpGet("active")]
     public async Task<ActionResult<List<EventDto>>> GetActiveEvents(CancellationToken ct)
     {

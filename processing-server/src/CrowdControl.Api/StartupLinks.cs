@@ -5,12 +5,14 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 
 namespace CrowdControl.Api;
 
-// Prints the Api's address once it has started. If the Api listens on all network interfaces
-// (the "lan" launch profile), an address per LAN IP is printed too. The dashboard's dev server
-// cannot print links of its own, so the dashboard's links (same host names, port 5111) are
-// printed here as well, including the one that runs the dashboard on fake data, and the command
-// that runs the participant simulator (tools/participant-simulator) against this machine, also
-// from a teammate's PC on the same network.
+/// <summary>
+/// Prints the Api's address once it has started. If the Api listens on all network interfaces (the
+/// "lan" launch profile), an address per LAN IP is printed too. The dashboard's dev server cannot print
+/// links of its own, so the dashboard's links (same host names, port 5111) are printed here as well,
+/// including the one that runs the dashboard on fake data, and the command that runs the participant
+/// simulator (tools/participant-simulator) against this machine, also from a teammate's PC on the same
+/// network.
+/// </summary>
 public static class StartupLinks
 {
     // Virtual network interfaces (Docker, WSL, Hyper-V, VPN) that others on the network cannot reach
@@ -19,10 +21,11 @@ public static class StartupLinks
     // See dashboard/src/CrowdControl.Dashboard/Properties/launchSettings.json and Program.cs
     private const int DashboardPort = 5111;
     private const string FakeFeedQuery = "?feed=fake";
-    // ingestion-server's port (server.port in its application.properties)
+    // ingestion-server's port: Spring Boot's default, since its application.properties sets no server.port
     private const int IngestionPort = 8080;
     private const string SimulatorCommand = "dotnet run --project tools/participant-simulator/src/CrowdControl.Simulator --";
 
+    /// <summary>Prints the links once the Api has started and its addresses are known.</summary>
     public static void PrintOnStarted(WebApplication app)
     {
         app.Lifetime.ApplicationStarted.Register(() =>

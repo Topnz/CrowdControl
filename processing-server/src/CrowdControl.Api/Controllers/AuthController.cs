@@ -16,6 +16,10 @@ namespace CrowdControl.Api.Controllers;
 [Route("auth")]
 public class AuthController(SignInService signInService, ChangePasswordService changePasswordService) : ControllerBase
 {
+    /// <summary>
+    /// POST /auth/login (ID-19): 200 with a token, 401 "Wrong username or password" for both a wrong
+    /// username and a wrong password, 400 for an empty field. Open without a token.
+    /// </summary>
     [AllowAnonymous]
     [HttpPost("login")]
     public async Task<ActionResult<LoginResponseDto>> Login(LoginRequestDto loginRequestDto, CancellationToken ct)
@@ -31,6 +35,10 @@ public class AuthController(SignInService signInService, ChangePasswordService c
     }
 
     // Not [AllowAnonymous]: the fallback policy demands a token, and its sub is the organizer
+    /// <summary>
+    /// POST /auth/change-password (ID-30): 200 with a new token whose MustChangePassword is false, 400
+    /// keyed by currentPassword (wrong) or newPassword (too short), 401 without a token.
+    /// </summary>
     [HttpPost("change-password")]
     public async Task<ActionResult<LoginResponseDto>> ChangePassword(ChangePasswordRequestDto request, CancellationToken ct)
     {

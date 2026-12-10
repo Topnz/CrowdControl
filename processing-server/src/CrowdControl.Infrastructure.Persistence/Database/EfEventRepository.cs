@@ -53,6 +53,7 @@ public sealed class EfEventRepository(MainDbContext db) : IEventRepository
 
     internal const string DuplicateMessage = "An event with this name and start time already exists";
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Event>> GetActiveAsync(DateTime now, CancellationToken ct)
     {
         List<EventRecord> records = await WithChildren(db.Events.AsNoTracking())
@@ -62,6 +63,7 @@ public sealed class EfEventRepository(MainDbContext db) : IEventRepository
         return records.Select(record => record.ToDomain()).ToList();
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Event>> GetAllAsync(CancellationToken ct)
     {
         List<EventRecord> records = await WithChildren(db.Events.AsNoTracking()).ToListAsync(ct);
@@ -69,6 +71,7 @@ public sealed class EfEventRepository(MainDbContext db) : IEventRepository
         return records.Select(record => record.ToDomain()).ToList();
     }
 
+    /// <inheritdoc />
     public async Task<Event?> GetEventAsync(Guid id)
     {
         EventRecord? record = await WithChildren(db.Events.AsNoTracking())
@@ -79,6 +82,7 @@ public sealed class EfEventRepository(MainDbContext db) : IEventRepository
 
     // One DELETE run directly in the database; the cascades on the foreign keys remove the
     // perimeter, zones, zone boundaries and all history of the deleted events
+    /// <inheritdoc />
     public Task<int> DeleteEndedBeforeAsync(DateTime cutoff, CancellationToken ct)
     {
         return db.Events.Where(e => e.EndTime < cutoff).ExecuteDeleteAsync(ct);
@@ -86,6 +90,7 @@ public sealed class EfEventRepository(MainDbContext db) : IEventRepository
 
     // One DELETE run directly in the database, like DeleteEndedBeforeAsync; the cascades remove
     // the event's perimeter, zones, zone boundaries and all its history (ID-35)
+    /// <inheritdoc />
     public async Task<bool> DeleteAsync(Guid id, CancellationToken ct)
     {
         int deleted = await db.Events.Where(e => e.Id == id).ExecuteDeleteAsync(ct);

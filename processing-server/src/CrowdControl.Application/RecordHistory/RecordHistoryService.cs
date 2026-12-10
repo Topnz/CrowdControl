@@ -17,6 +17,9 @@ public class RecordHistoryService
     private readonly HistorySlots _slots;
     private readonly IHistoryRepository _repository;
 
+    /// <summary>
+    /// Creates the service for the live counts, the rule for the moments and the history in main-db.
+    /// </summary>
     public RecordHistoryService(LiveEventMonitor monitor, HistorySlots slots, IHistoryRepository repository)
     {
         _monitor = monitor;
@@ -24,6 +27,9 @@ public class RecordHistoryService
         _repository = repository;
     }
 
+    /// <summary>
+    /// Stores the counts of every running event whose next moment has come and has not been stored yet.
+    /// </summary>
     /// <param name="nowUtc">The server's clock (not the phones').</param>
     /// <returns>The number of event entries saved.</returns>
     public async Task<int> RecordAsync(DateTime nowUtc, CancellationToken ct)

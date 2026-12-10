@@ -7,13 +7,19 @@ namespace CrowdControl.Domain;
 /// </summary>
 public class Zone
 {
+    /// <summary>The zone's ID.</summary>
     public Guid Id { get; }
+    /// <summary>The zone's name.</summary>
     public string Name { get; }
+    /// <summary>The zone's area.</summary>
     public Boundary Boundary { get; }
 
     /// <summary>The maximum number of participants, or null when the zone has no capacity (ID-27).</summary>
     public int? Capacity { get; }
 
+    /// <summary>
+    /// Creates a zone; throws ArgumentException for an empty ID or name or a capacity below 1.
+    /// </summary>
     /// <param name="id">The zone's ID. EventService gives it when the zone is created (Guid.CreateVersion7()).</param>
     /// <param name="name">The zone's name; must not be empty.</param>
     /// <param name="boundary">The zone's area.</param>

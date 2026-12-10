@@ -7,6 +7,7 @@ namespace CrowdControl.Api.Contracts;
 /// </summary>
 public static class HeatmapSnapshotMapping
 {
+    /// <summary>The snapshot as the DTO sent over SignalR and GET /heatmap.</summary>
     public static HeatmapSnapshotDto ToDto(this HeatmapSnapshot snapshot)
     {
         HeatmapSnapshotDto dto = new HeatmapSnapshotDto();
