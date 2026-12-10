@@ -213,8 +213,9 @@ function showStopButton(sharing) {
 /**
  * Shows whether the position is being shared right now (ID-22).
  *
- * @param {"on" | "off" | "pending"} state "on" when the server has received the latest position,
- *   "off" when nothing is being counted, and "pending" from consent until the first answer.
+ * @param {"on" | "off" | "pending"} state "on" when the server has answered the latest position,
+ *   also if it did not count it; "off" when sharing is stopped or no position could be read or
+ *   sent; "pending" from consent until the first answer.
  */
 function showSharing(state) {
   const texts = { on: "Deler position", off: "Deler ikke", pending: "Starter deling …" };
@@ -286,27 +287,27 @@ function sendPosition() {
 
 /**
  * Shows the server's response in the indicator and the status line.
+ * Any answer means the position reached the server, so the indicator says "Deler position"
+ * even when the server does not count it (ID-22); the status line says why.
  * fetch only fails on network problems, so the server's status code must be checked here.
- * On errors the app keeps trying, so sharing resumes by itself, e.g. when the participant
- * walks into the event's area.
+ * On errors the app keeps trying, so the position is counted again by itself, e.g. when the
+ * participant walks into the event's area.
  *
  * - 2xx: the position was received.
  * - 422: the position is outside the event's area, or the event is not active (ID-41).
- * - 429: the app has sent too often (rate limiting, ID-28); nothing is changed.
+ * - 429: the app has sent too often (rate limiting, ID-28); the status line is not changed.
  *
  * @param {Response} response the response from POST /positions.
  */
 function showResponse(response) {
+  showSharing("on");
   if (response.ok) {
-    showSharing("on");
     status.textContent = "";
   } else if (response.status === 422) {
-    showSharing("off");
     status.textContent = "Du er uden for eventets område, eller eventet er ikke aktivt.";
   } else if (response.status === 429) {
-    // The app sent slightly too often; it is not the user's fault, so nothing is changed
+    // The app sent slightly too often; it is not the user's fault, so nothing else is changed
   } else {
-    showSharing("off");
     status.textContent = "Der skete en fejl. Prøv at genindlæse siden.";
   }
 }
