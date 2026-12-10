@@ -1,31 +1,33 @@
 # CrowdControl – projektkontekst
 
-Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projektet (SEP3). It is loaded in every session, so it keeps only what still applies; the detailed history of each story (steps, manual checks, test runs) and the original setup notes are in `docs/architecture/decisions.md`, with the same section numbers. New story notes go there; add only a short summary of lasting decisions here.
+Architecture, rules and open items for CrowdControl (SEP3). Loaded in every session, so it keeps only what still applies. The reasoning behind decisions is in `docs/architecture/decisions.md` (same section numbers); story history (steps, test runs) is not kept, it is in git and the PRs.
 
-> **Next session – start here (updated 2026-12-10). Claude must mention this box in the first reply of a session and update or remove it as the items are done:**
+> **Next session – start here (updated 2026-12-10). Mention this box in the first reply of a session; update or remove items as they are done.**
 >
-> **Sprint 5 is done (2026-12-10):** ID-27, ID-34, ID-19, ID-30, ID-31 and ID-32 are merged (PRs #77–#82); their steps and decisions are in `docs/architecture/decisions.md` §9.15–§9.17. **The next sprint is not known here: ask the user which stories it holds (and their Jira subtasks) before starting anything** (§10). History (ID-37/38) was on the backlog in sprint 5. Developer setup (Neon, machine state) is in §4.2.
+> **Sprint 5 is done** (ID-27, 34, 19, 30, 31, 32). **The next sprint is not known here: ask the user which stories it holds (and their Jira subtasks) before starting anything** (§10). History (ID-37/38) is on the backlog.
 >
-> **First in every session:** `git fetch`, then merge `origin/main` into the branch you work on, then `git log --stat <last checked>..origin/main -- processing-server/src dashboard/src ingestion-server mobile-app contracts`, and for each new commit check whether it changes something a diagram describes (controllers, endpoints, services, ports, pages, components, `contracts/`, tables, RabbitMQ messages); add those to the story's list before going on. Last checked against main at `be2efdb` (2026-12-10: all of sprint 5 and PR #84 merged; PR #84 changed only texts, no diagram).
+> **First in every session:** `git fetch`, merge `origin/main` into your branch, then `git log --stat <last checked>..origin/main -- processing-server/src dashboard/src ingestion-server mobile-app contracts`; for each commit that changes something a diagram describes (controllers, endpoints, services, ports, pages, components, `contracts/`, tables, RabbitMQ messages), add it to the story's list. Last checked: `5bc21fe` (2026-12-10, PR #87; its diagrams are done).
 >
-> **Left from sprint 5 (2026-12-10):**
-> - **Jira:** every sprint 5 story and subtask can go to Done: ID-34 (ID-238/212/197), ID-19 (ID-237/198/231/213), ID-27 (ID-202/208/203/205/206/207), ID-30 (ID-227/232/225/200/228/226), ID-32 (ID-234/201/235/233/236) and ID-230 (JWT, done with ID-19), ID-31 (ID-219/199/220/218/224).
-> - **Jira: the story texts reworded in PR #84 (ID-15/16/17/20/22/24/27/37/39/40/41, UC1/UC5/UC6) were approved by the team (2026-12-10)**; copy them from `user-stories.md` into Jira (`decisions.md` §9.18).
-> - **Tell the team: ID-31's AC2 no longer holds.** "Kodeordet skal skiftes, før resten af dashboardet kan bruges" was dropped by the user (2026-12-10): nothing is locked, the password is changed on Settings and a reminder shows until it is (§9.17). Reword AC2 with the team; `user-stories.md` is not changed until then.
-> - **Texts that name the system's parts** ("Is the Api running?" on Sign In, Delete event/zone, Edit Event, Home, Active Event, History; 16 places): the user wants them fixed later, on a branch of their own (§10, decided 2026-12-09). Say what failed and what to do, e.g. "Could not change the password. Please try again later." Ask which story it goes under before starting.
-> - **The diagrams must be split up (raised by the user 2026-12-10):** they have grown into single blobs that are hard to read. Worst is `klassediagram-system.puml` (the whole system in one diagram, over 5000 × 12000 px, with long crossing lines); `class-diagram.asta` has one diagram per container, but the dashboard's is a tangle of crossing lines too, and `c3-dashboard.drawio` is crowded. **Before changing anything, ask the user:** which diagrams, how to split them (e.g. one per package or layer, or one per use case like the C4 files in `design/c4/`), and whether `klassediagram-system.puml` and `class-diagram.asta` must still match one to one (decided 2026-12-04) once they are split. Then propose the split as a list, and keep the diagram rules below (render and look at every result).
+> **Open items:**
+> - **Jira:** sprint 4 and 5 stories and subtasks can go to Done (ID-20, 26; ID-34, 19, 27, 30, 31, 32, ID-230); copy the story texts approved on 2026-12-10 from `user-stories.md` into Jira (`decisions.md` §9.18).
+> - **Tell the team:** ID-31's AC2 no longer holds (nothing is locked, §9.17; reword it together, `user-stories.md` unchanged until then); counts are participants, not positions added up; the capacity toasts became the sidebar's circles.
+> - **Texts that name the system's parts** ("Is the Api running?" etc., 16 places): fix later on their own branch (§10); ask which story first.
+> - **Split the diagrams** (raised 2026-12-10): `klassediagram-system.puml` (over 5000 × 12000 px), the dashboard diagram in `class-diagram.asta` and `c3-dashboard.drawio` are too crowded. **Ask the user first:** which diagrams, how to split (per package/layer or per use case like `design/c4/`), and whether the two class diagrams must still match one to one. Then propose the split as a list.
+> - **Not clicked through in a browser yet:** ID-35's Delete event (Active Event, Edit Event, History), ID-36's Delete zone (Active Event, Edit Event); the mobile app against `Ingestion – offline` (ID-29, sends at the interval).
+> - Open team questions: §9.13.
 >
-> **Branches:** code goes on its own branch per story from `main` (§9.1: do not stack them; to try two together, merge them into a local branch that is never pushed). Diagrams for a story go on the same branch as its code, or on their own docs branch if the code is merged. The PR names the story.
+> **Branches:** one branch per story from `main`, no stacking (§9.1; to try two together, merge them into a local branch never pushed). A story's diagrams go on its branch, or a docs branch if the code is merged. The PR names the story.
 >
-> **Diagram rules (decided by the user 2026-12-03, still apply):** diagrams show only finished stories and the current sprint, nothing dashed for backlog stories. For each diagram, read the code it describes, list every difference, show the list to the user, then fix step by step; the code is the truth (if the code looks wrong, say so and leave the diagram). Danish text with code names in code spelling, quoted UI text in English (§10). Render every changed PlantUML file (`java -DPLANTUML_LIMIT_SIZE=16384 -jar <plantuml.jar> -tpng -o <scratchpad> <file>.puml`; without the flag the class diagram is cut off at 4096 px; the jar comes with the PlantUML plugin of Rider or IntelliJ) and drawio file (draw.io's `-x -f png` export) into the scratchpad and look at the PNG; commit PNGs only where the folder already has them. **Astah files (`.asta`) are edited with the Astah API** of an installed Astah Professional (a small Java program run with Astah's JRE: `ProjectAccessor.open`, `TransactionManager`, `BasicModelEditor`, `save`; delete the `.asta.bak` it leaves) and rendered with `astah-command -image all`. **C4 level 4 (code) is drawn in Astah as UML class diagrams** (decided 2026-12-04). **Both class diagrams are kept and must match** (decided 2026-12-04): `klassediagram-system.puml` and `class-diagram.asta`. **The EER and GR diagrams follow the team's notation standards** (natural keys `{PK}`/`{PPK}` in the EER, keys and `{FK}` as constraints in the GR) and mirror main-db, not the code: change only what the database has changed, never the notation, and ask the user before anything that touches keys, weak entities or multiplicities. Login (ID-19/30/31/32) adds to `organizers`, so check both before changing them.
+> **Every branch:** `dotnet build` + `dotnet test` in `processing-server/` and `dashboard/` (check the counts), render each changed diagram, run the story's system test in a browser (`docs/architecture/test/`).
 >
-> **Every branch:** `dotnet build` + `dotnet test` in `processing-server/` and `dashboard/` (check the counts went up), render each changed `.puml`, run the story's system test in a browser.
->
-> **Left from sprint 4** (details in `docs/architecture/decisions.md` §9.14):
-> - **PR #71 (`docs/review`) and PR #73 (`fix/id-25-draw-mode-pressed`) are merged (2026-12-07).** System tests run on 2026-12-07: ID-20 10/10 OK; ID-25 18/18 OK (TC-05 failed at first and passed again after PR #73, which writes `aria-pressed`/`aria-expanded` as `"true"`/`"false"` so the selected drawing mode and collapsed sidebar lists are styled).
-> - Jira: ID-20 and ID-26 can be set to Done (code, tests, diagrams and system tests are in place); tell the team that counts are participants now, not positions added up, and that the capacity toasts became the sidebar's circles.
-> - Clicked through in a browser by no one yet: ID-35's Delete event (Active Event, Edit Event, History) and ID-36's Delete zone (Active Event, Edit Event). Try the mobile app against `Ingestion – offline` for ID-29 (sends at the interval).
-> - Open team decisions and questions are in §9.13 (sharing outside the area, a phone that keeps sharing after its event is deleted). ID-17 is decided: counts, not a heatmap (2026-12-10).
+> **Diagram rules (decided by the user 2026-12-03/04):**
+> - Show only finished stories and the current sprint; nothing dashed for backlog stories.
+> - For each diagram: read the code, list every difference, show the list to the user, then fix step by step. The code is the truth (if it looks wrong, say so and leave the diagram).
+> - Danish text, code names in code spelling, quoted UI text in English (§10).
+> - Render every changed file into the scratchpad and look at the PNG: PlantUML with `java -DPLANTUML_LIMIT_SIZE=16384 -jar <plantuml.jar> -tpng -o <scratchpad> <file>.puml` (without the flag the class diagram is cut at 4096 px), drawio with draw.io's `-x -f png`. Commit PNGs only where the folder already has them.
+> - **Astah (`.asta`)** is edited with the Astah API (a small Java program with Astah's JRE: `ProjectAccessor.open`, `TransactionManager`, `BasicModelEditor`, `save`; delete the `.asta.bak`) and rendered with `astah-command -image all`. C4 level 4 is drawn in Astah as UML class diagrams.
+> - **Both class diagrams are kept and must match:** `klassediagram-system.puml` and `class-diagram.asta`.
+> - **EER and GR** follow the team's notation (EER: natural keys `{PK}`/`{PPK}`; GR: keys and `{FK}` as constraints) and mirror main-db, not the code: change only what the database changed, never the notation; ask before touching keys, weak entities or multiplicities.
 
 ---
 
@@ -33,39 +35,39 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 
 CrowdControl viser et live overblik over, hvor deltagere befinder sig til et event (fx en festival): antal deltagere pr. zone og i eventets område.
 
-**Personer / aktører** (in C2 and in English: Event-Participant and Event Holder)
+**Aktører** (in C2: Event-Participant and Event Holder)
 
-- **Deltager** – deltager i eventet, giver samtykke og deler sin position via mobil-appen.
-- **Arrangør** – medarbejder hos arrangøren, der overvåger eventet og opretter events/zoner i dashboardet.
+- **Deltager** – giver samtykke og deler sin position via mobil-appen.
+- **Arrangør** – overvåger eventet og opretter events/zoner i dashboardet.
 
-**Én arrangør pr. system (single-tenant).** Hver installation tilhører én arrangør. Ingen kunder/organisationer og ingen brugeradministration: udviklerne opretter arrangørens konto (seedet med hashet kodeord, ikke i repoet), og arrangøren skal ændre kodeordet ved første login.
+**Single-tenant:** each installation belongs to one organizer; no customers, organisations or user administration. The developers create the one organizer account (hashed password from configuration, not in the repo).
 
 **Containere**
 
 | Container | Teknologi | Ansvar |
 |---|---|---|
-| Mobile app | JavaScript, HTML (mobilbrowser) | Læser position via Geolocation API i eventets interval og sender den pseudonymt. Serveres som statisk indhold af ingestion-server. |
-| Ingestion-server | Java, Spring Boot | Modtager positioner, validerer dem mod aktive events og eventområder, rate-limiter og publicerer til køen. Serverer mobil-appen. |
-| Event-database | PostgreSQL | Kopi af aktive events: ID, tidsrum og område. Ejes af ingestion-server. Ended events are deleted automatically (ID-39, §9.5). |
+| Mobile app | JavaScript, HTML (mobilbrowser) | Læser position via Geolocation API i eventets interval og sender den pseudonymt. Serveres af ingestion-server. |
+| Ingestion-server | Java, Spring Boot | Modtager positioner, validerer dem mod aktive events og områder, rate-limiter og publicerer til køen. Serverer mobil-appen. |
+| Event-database | PostgreSQL | Kopi af aktive events (ID, tidsrum, område, zoner). Ejes af ingestion-server; ended events are deleted hourly. |
 | Message broker | RabbitMQ | Kø med positioner (Java → C#) og exchange med event-ændringer (C# → Java). |
-| Processing-server | C#, ASP.NET Core | Login, events, aggregation into grid cells, history, zones. Offers REST + SignalR only; it does not serve the dashboard. |
+| Processing-server | C#, ASP.NET Core | Login, events, zones, live counts (grid aggregation), history. REST + SignalR only. |
 | Main Database | PostgreSQL | organizers, events, zones, history entries (§1.4). Ejes af processing-server. |
-| Dashboard | C# Blazor WebAssembly | Live overview and an admin panel for events and zones. A standalone static site (port 5111), in its own solution `dashboard/`. |
+| Dashboard | C# Blazor WebAssembly | Live overview and admin of events and zones. Standalone static site (port 5111), solution `dashboard/`. |
 
 **Kommunikation**
 
 | Fra → Til | Hvad | Protokol |
 |---|---|---|
-| Mobile app → Ingestion-server | Sender positioner; henter statisk indhold og `GET /events/{eventId}` | REST, JSON/HTTPS |
-| Ingestion-server → Event-database | Læser/skriver aktive events og eventområder | JDBC, SQL |
-| Ingestion-server → RabbitMQ → Processing-server | Positioner (`positions`-kø) | AMQP |
-| Processing-server → RabbitMQ → Ingestion-server | EventCreated / EventUpdated / EventDeleted (`event-changes`) | AMQP |
-| Ingestion-server → Processing-server | Henter aktive events ved opstart | REST, JSON/HTTPS |
-| Processing-server → Main Database | Læser/skriver bruger, events, zoner, historik | EF Core, SQL |
-| Processing-server → Dashboard | Pusher live-opdateringer | SignalR, WebSocket |
-| Dashboard → Processing-server | `GET /heatmap`, `/events`, `/events/{eventId}/zones`; history is planned (`HeatmapHistory` is still TODO, ID-37/38) | REST, JSON/HTTPS |
+| Mobile app → Ingestion | `GET /events/{eventId}`, `POST /positions`, statisk indhold | REST, JSON/HTTPS |
+| Ingestion → Event-database | Aktive events og områder | JDBC, SQL |
+| Ingestion → RabbitMQ → Processing | Positioner (`positions`-kø) | AMQP |
+| Processing → RabbitMQ → Ingestion | EventCreated / EventUpdated / EventDeleted (`event-changes`) | AMQP |
+| Ingestion → Processing | Aktive events ved opstart (`GET /events/active`) | REST |
+| Processing → Main Database | Bruger, events, zoner, historik | EF Core, SQL |
+| Processing → Dashboard | Live-opdateringer (`HeatmapUpdated`) | SignalR |
+| Dashboard → Processing | `/auth/*`, `/events…`, `/heatmap`; history is still `TODO` in the contract (ID-37/38) | REST |
 
-**Epics** (Jira-projekt `ID`; stories, acceptkriterier og use case-resuméer i `docs/architecture/analyse/krav/user-stories.md`)
+**Epics** (Jira-projekt `ID`; stories, acceptkriterier og use cases i `docs/architecture/analyse/krav/user-stories.md`)
 
 | Epic | Stories | Indhold |
 |---|---|---|
@@ -77,82 +79,61 @@ CrowdControl viser et live overblik over, hvor deltagere befinder sig til et eve
 | ID-10 Se historik | ID-37, 38, 39 | Liste over afholdte events; afspil zonetal for et tidsinterval; automatisk sletning efter 24 måneder. |
 | ID-11 Log ind & administrér konto | ID-19, 30, 31, 32 | Log ind (præoprettet konto, ingen adgang uden login); skift kodeord ved første login; ændre kodeord; log ud. |
 
-Konsekvenser for arkitekturen:
+Use cases UC1–UC7, one per epic (in `user-stories.md`; UC3 is fully dressed). Deltager: UC1, UC2. Arrangør: UC2 (secondary), UC3–UC7. System: UC6 (deletion after 24 months).
 
-- Ingestion-server rejects positions outside an active event's area and time span. It sends `sessionId`, the position, `accuracy` and `eventId` on.
-- **Zones are handled only in processing-server (decided 2026-12-01):** `Boundary.Contains` in the C# domain decides which zones a position lies in. Java still looks up zones and sends `zoneIds` in `PositionReceived.v1` (required there); C# ignores it. Removing it is a breaking change (`PositionReceived.v2`, then Java's `FilteredPosition`, `PosData`, `Event.zonesContaining`), to agree with the Java developer.
-- The mobile app gets the send interval and end time from ingestion's `GET /events/{eventId}` (ID-29, ID-21).
-- Raw positions are never persisted; only participant counts per event and zone (§1.4), deleted after 24 months, and an event is deleted completely 24 months after it ended (§9.4). Opbevaringstiden står som fast tekst på samtykkesiden.
+**Consequences for the architecture:**
+- Ingestion rejects positions outside an active event's area and time span, and sends `sessionId`, the position, `accuracy` and `eventId` on.
+- **Zones are handled only in processing-server** (`Boundary.Contains`). Java still sends `zoneIds` in `PositionReceived.v1` (required); C# ignores it. Removing it is a breaking change (`PositionReceived.v2`, then Java's `FilteredPosition`, `PosData`, `Event.zonesContaining`) to agree with the Java developer.
+- Raw positions are never persisted; only participant counts per event and zone (§1.4), deleted after 24 months, and an event is deleted 24 months after it ended. The retention is fixed text on the consent page.
 
 ### 1.1 Begreber
 
 | Begreb | Betydning |
 |---|---|
-| Event | Navn, start- og sluttid, et område (polygon) og et sendeinterval. Status: kommende, aktiv eller afsluttet. |
+| Event | Navn, start- og sluttid, et område (polygon) og et sendeinterval. Kommende, aktiv eller afsluttet. |
 | Zone | Navngivent delområde inden for eventets område med valgfri kapacitet. Notifikation ved 90 %, markering over kapaciteten. |
 | Sendeinterval | Hvor ofte mobil-appen sender positionen. Sættes pr. event. |
 | Samtykke | Aktiv accept; trækkes tilbage med stop-knappen og ophører ved eventets sluttid. |
 | Position | Koordinater, nøjagtighed i meter og tidspunkt, sendt med et tilfældigt session-ID. |
 | Historik | Antal deltagere i eventet og zonerne over tid; slettes efter 24 måneder. |
 
-### 1.2 Use cases
-
-UC1–UC7, én pr. epic (resuméer i `user-stories.md`). Deltager: UC1, UC2. Arrangør: UC2 (sekundær), UC3 Administrér event, UC4 Administrér zone, UC5 Overvåg event, UC6 Se historik, UC7 Log ind & administrér konto. System: UC6 (sletning efter 24 måneder). UC3 is started fully dressed in `user-stories.md`.
-
 ### 1.3 Grid aggregation
 
-The grid is the server's aggregation; the dashboard does not draw it, it only adds the cells up into the event area's total (ID-17, decided 2026-12-10). `GridAggregator.Add` (`Application/MonitorEvent/`): `x = floor((lon - minLon) / cellSizeLon)`, `y = floor((lat - minLat) / cellSizeLat)`. The origin is the south-west corner of the event polygon's bounding box; the cell size is **fixed** (0.0002° lat × 0.00035° lon, about 22 × 22 m at 55° N), so a larger event gets more cells, not larger ones, and counts are comparable as density. Cells outside an irregular polygon never get positions and are not sent. Zone counts do not use the grid (`Boundary.Contains`). Keep the indices (not cell centres); rename `x`/`y` to `column`/`row` only in HeatmapSnapshot v2. Polar cells were rejected. Changing the aggregation or the snapshot affects the contract, both sets of DTOs and history, so agree on it first. Reasoning and alternatives: `decisions.md` §1.3.
+The grid is the server's aggregation; the dashboard only adds the cells up into the event area's total (ID-17: counts, not a heatmap). `GridAggregator` (`Application/MonitorEvent/`): origin at the south-west corner of the area's bounding box, **fixed** cells of 0.0002° lat × 0.00035° lon (about 22 × 22 m), indices `x`/`y` (renamed to `column`/`row` only in HeatmapSnapshot v2). Zone counts do not use the grid. Changing the aggregation or the snapshot affects the contract, both DTO sets and history: agree first. Reasoning: `decisions.md` §1.3.
 
-### 1.4 History is stored as participant counts, not grid cells (team decision, recorded 2026-12-01)
+### 1.4 History is stored as participant counts, not grid cells (team decision)
 
-**Grid cells are not stored in the database.** History (ID-37, ID-38, ID-39) consists of history entries: the number of participants in an event, and in each of its zones, at a given timestamp.
+- **`HistoryEntry`**: weak entity of `Event`; key = the event's key + `timestamp`; attribute `participantCount`.
+- **`ZoneHistoryEntry`**: weak entity of `Zone`; key = the zone's key + `timestamp`; attribute `participantCount`.
+- Do **not** suggest storing grid cells (`x`, `y`, `count`) or a `cell` attribute. Cells exist only in processing-server and the SignalR snapshot.
+- `participantCount` = distinct participants (by `sessionId`). **`sessionId` is never persisted**; it lives only in memory while counting.
 
-- **`HistoryEntry`**: a weak entity of `Event`. Key: the event's key + `timestamp`. Attribute: `participantCount`.
-- **`ZoneHistoryEntry`**: a weak entity of `Zone`. Key: the zone's key + `timestamp`. Attribute: `participantCount`.
-- Do **not** suggest storing grid cells (`x`, `y`, `count`) or a `cell` attribute on `HistoryEntry`.
-- Grid cells exist only in processing-server (`GridAggregator`) and the SignalR snapshot; the dashboard adds them up into the event area's total (ID-17), and the database stores counts.
-- **`participantCount` is the number of distinct participants** (by `sessionId`), not positions. **`sessionId` is never persisted**; it lives only in memory in processing-server while counting.
-- **`PositionReceived` v1 stays as it is**; `zoneIds` is not used (history decides zones with `Boundary.Contains`, §9.4).
-
-The EER and GR diagrams follow this model: `Organizer`, `Event` (natural key `name` + `startTime` as `{PPK}` in the EER), `Zone` (weak, `name {PPK}`), `HistoryEntry` and `ZoneHistoryEntry`. Surrogate keys such as `event_id` appear only in the GR diagram.
+The EER and GR diagrams: `Organizer`, `Event` (natural key `name` + `startTime` as `{PPK}` in the EER), `Zone` (weak, `name {PPK}`), `HistoryEntry`, `ZoneHistoryEntry`. Surrogate keys such as `event_id` only in the GR diagram.
 
 ### 1.5 Dashboard mockup (Balsamiq)
 
-The team's Balsamiq mockup is the **target design for the finished dashboard** (Balsamiq Cloud, project **SEP3**, board "New board 1", <https://balsamiq.cloud/svx64zp/p4fmaj5/rA310>, readable with the Balsamiq MCP tools). Export and screen-by-screen description: `docs/architecture/design/balsamiq/board.png` and `README.md` there. The pages in `dashboard/src/CrowdControl.Dashboard/Pages/` follow its screens. Points still open against it:
-
-- History needs zone counts over time (Now, Peak, Peak at); `HeatmapHistory` is still `TODO` (ID-37/38).
-- A participant count for the whole event area is today the sum of the snapshot's `cells`.
-- Read-only values in Settings (90 %, 50 m, 24 months, time zone, next automatic deletion) must match the fixed values in the code.
-- Password rule "at least 10 characters" (ID-30). ID-31 has no screen on the board.
-- There is no default send interval (decided 2026-12-03); it is set per event only.
-- **The dashboard's UI is English, like the mockup (§10).** Copy the labels as they are.
+The team's Balsamiq mockup is the **target design** (project **SEP3**, board "New board 1", <https://balsamiq.cloud/svx64zp/p4fmaj5/rA310>, readable with the Balsamiq MCP tools; export and description in `docs/architecture/design/balsamiq/`). Pages in `dashboard/src/CrowdControl.Dashboard/Pages/` follow its screens; copy its labels. Still open against it: History needs zone counts over time (ID-37/38). Settings' read-only values (90 %, 50 m, 24 months) must match the code. Password rule: at least 10 characters.
 
 ### 1.6 Visual style: clean and minimal
 
-`docs/architecture/design/balsamiq/material-dashboard.png` (Creative Tim's free Material Dashboard, MIT) decides **how it looks**: light grey page, the sidebar as a floating white card, content in white cards (radius 0.5rem, thin `#e5e5e5` border), small uppercase table headers, tabular numbers. Active nav item: light grey with bold text. **Colour only for meaning:** green for good numbers, amber at 90 % of capacity, red for over capacity and destructive actions.
+`docs/architecture/design/balsamiq/material-dashboard.png` decides how it looks: light grey page, the sidebar as a floating white card, content in white cards (radius 0.5rem, thin `#e5e5e5` border), small uppercase table headers, tabular numbers. **Colour only for meaning:** green good, amber at 90 % of capacity, red over capacity and destructive actions.
 
-- **Stylesheets** in `wwwroot/index.html`, in this order: `lib/material-dashboard/css/material-dashboard.min.css` (includes Bootstrap 5.3.3; its utilities may be used; its JS is not; keep `LICENSE.md` next to it), `css/theme.css` (our look, wins), `css/app.css` (Blazor UI and page helpers).
-- **`theme.css`:** design tokens as `--cc-*` variables and components with the prefix `cc-`. **Pitfall:** Material Dashboard styles bare elements, so element defaults are written as `.cc-app :where(h1)`, not `:where(.cc-app) h1`.
-- **Dark theme:** `wwwroot/js/theme.js` sets `data-theme`/`data-bs-theme` (system choice until the user picks one in Settings, kept in `localStorage` `cc-theme`). **A new colour goes in as a token with a value in both blocks**, never as a fixed colour in a rule. Map tiles are inverted in dark mode; the logo has a dark copy.
-- **Fonts and icons are self-hosted**, with their licences next to them (must stay): Inter 4.1 (`wwwroot/fonts/inter/InterVariable.woff2`, SIL OFL) and Material Symbols Rounded (`wwwroot/fonts/material-symbols/`, Apache 2.0; one static instance, weight 400). An icon is its name as text: `<span class="material-symbols-rounded" aria-hidden="true">add</span>`.
-
----
-
-## 2. Grundprincip: uafhængigt arbejde via Dependency Inversion
-
-D'et i SOLID er *Dependency Inversion*: kode afhænger af abstraktioner (interfaces), ikke af konkrete implementeringer. Målet er, at alle kan arbejde uafhængigt af hinanden på tre niveauer:
-
-1. **Mellem containerne** – fælles kontrakter i `contracts/` (contract-first); hver side bygger mod en fake af den anden.
-2. **Inde i hver container** – Ports & Adapters; hver adapter er sit eget modul.
-3. **Frontends mod backends** – mobil-appen og dashboardet udvikles mod fakes.
-
-**Afhængighedsreglen:** alle pile peger indad: `domain ← application ← adapters ← bootstrap (composition root)`. `domain` har ingen afhængigheder; `application` afhænger kun af `domain` og definerer porte; hver adapter afhænger kun af `application` plus sin egen teknologi; kun `bootstrap` (Java) / `Api` (C#) kender alle moduler. Reglen håndhæves af byggesystemet (Maven-moduler / .NET project references).
-
-**Hver service ejer sin egen database og sine egne migrationer** (Java: Flyway til event-db; C#: EF Core til main-db).
+- **Stylesheets** in `wwwroot/index.html`, in order: `lib/material-dashboard/css/material-dashboard.min.css` (includes Bootstrap 5.3.3; its utilities may be used, its JS not; keep `LICENSE.md`), `css/theme.css` (our look, wins), `css/app.css` (Blazor UI and page helpers).
+- **`theme.css`:** tokens as `--cc-*`, components prefixed `cc-`. **Pitfall:** Material Dashboard styles bare elements, so write element defaults as `.cc-app :where(h1)`, not `:where(.cc-app) h1`.
+- **Dark theme:** `wwwroot/js/theme.js` sets `data-theme`/`data-bs-theme` (system choice until picked in Settings, `localStorage` `cc-theme`). **A new colour is a token with a value in both blocks**, never a fixed colour in a rule.
+- **Self-hosted fonts and icons** with their licences next to them: Inter 4.1 (SIL OFL), Material Symbols Rounded (Apache 2.0, weight 400). An icon is its name as text: `<span class="material-symbols-rounded" aria-hidden="true">add</span>`.
 
 ---
 
-## 3. Repo-struktur (monorepo)
+## 2. Grundprincip: Dependency Inversion
+
+Everyone can work independently at three levels: **between containers** (contract-first in `contracts/`, each side builds against a fake of the other), **inside each container** (ports & adapters, each adapter its own module), **frontends against backends** (developed against fakes).
+
+**Dependency rule:** all arrows point inward: `domain ← application ← adapters ← bootstrap`. `domain` depends on nothing; `application` only on `domain` and defines the ports; each adapter only on `application` plus its technology; only `bootstrap` (Java) / `Api` (C#) knows every module. Enforced by Maven modules / .NET project references. **Each service owns its database and migrations** (Java: Flyway for event-db; C#: EF Core for main-db).
+
+---
+
+## 3. Repo structure (monorepo)
 
 | Folder | Content |
 |---|---|
@@ -162,227 +143,201 @@ D'et i SOLID er *Dependency Inversion*: kode afhænger af abstraktioner (interfa
 | `dashboard/` | C# solution `CrowdControl.Dashboard.sln`: `Core ← Adapters ← Dashboard` (§6.4) |
 | `mobile-app/` | Plain HTML/JS/CSS, no build tool (§7) |
 | `tools/participant-simulator/` | Dev tool, own solution (§4.1) |
-| `docs/architecture/` | `analyse/` (krav, ssd), `design/` (balsamiq, c1–c4, klassediagram, sekvensdiagrammer, kommunikationsprotokol, Databasediagrammer), `test/` (written system tests), `styles/` (PlantUML styles), `decisions.md` |
+| `docs/architecture/` | `analyse/` (krav, ssd), `design/` (balsamiq, c1–c4, klassediagram, sekvensdiagrammer, kommunikationsprotokol, Databasediagrammer), `test/` (system tests), `styles/`, `decisions.md` |
 | root | `docker-compose.yml` (RabbitMQ, main-db 5434, event-db 5433; user/password `crowdcontrol`), `.run/`, `.vscode/`, `README.md` |
 
-There are no project references between `dashboard/` and `processing-server/`: the DTOs exist on both sides, kept in sync by `contracts/` and contract tests on both sides. Java adapters lie flat with the prefix `adapter-`.
+No project references between `dashboard/` and `processing-server/`: DTOs exist on both sides, kept in sync by `contracts/` and contract tests. Java adapters lie flat with the prefix `adapter-`.
 
 ---
 
-## 4. IDE-opsætning
+## 4. Setup and running
 
-- `ingestion-server/` in IntelliJ; `processing-server/` and `dashboard/` each in their own Rider window. Udviklingsmiljøet er Windows (Maven med `.\mvnw.cmd` fra `ingestion-server/`); this machine is Linux (`./mvnw`).
-- Both C# solutions target `net10.0`, so the **.NET 10 SDK** is required (SDK 9 gives `NETSDK1045`; check `TargetFramework` in new projects).
+- `ingestion-server/` in IntelliJ; `processing-server/` and `dashboard/` each in their own Rider window. The team develops on Windows (`.\mvnw.cmd`); this machine is Linux (`./mvnw`).
+- Both C# solutions target `net10.0`: the **.NET 10 SDK** is required (SDK 9 gives `NETSDK1045`).
 
-### 4.1 Kørsel (fælles run-konfigurationer)
+### 4.1 Run configurations (shared, in git; never make local ones)
 
-Alle har de samme konfigurationer; de ligger i git og må ikke laves lokalt i stedet (detaljer og fejlfinding i `README.md`).
-
-| Tilstand | Ingestion (Spring-profil) | Api (launch-profil → miljø) | Docker compose |
+| Mode | Ingestion (Spring profile) | Api (launch profile → environment) | Docker compose |
 |---|---|---|---|
-| `offline` | `offline`: in-memory fakes, ingen RabbitMQ/event-db | `offline` → `Offline`: ingen RabbitMQ (main-db bruges stadig) | Nej |
-| `lokal` | `lokal`: rigtig infrastruktur, kun `127.0.0.1` | `lokal` → `Development`, `localhost:5262` | Ja |
-| `LAN` | `lan`: Cloudflare quick tunnel med HTTPS-link (Geolocation kræver HTTPS) | `lan` → `Development`, `0.0.0.0:5262` | Ja |
+| `offline` | in-memory fakes, no RabbitMQ/event-db | `Offline`: no RabbitMQ (main-db still used) | No |
+| `lokal` | real infrastructure, `127.0.0.1` only | `Development`, `localhost:5262` | Yes |
+| `LAN` | Cloudflare quick tunnel with an HTTPS link (Geolocation needs HTTPS) | `Development`, `0.0.0.0:5262` | Yes |
 
-- **IntelliJ:** root `.run/` (Maven `-pl bootstrap -am spring-boot:run`). **Rider:** `processing-server/.run/` and `dashboard/.run/` (Rider only sees the `.run/` next to the open solution). **VS Code:** `.vscode/launch.json` + `tasks.json`, with compounds `Alt – lokal`/`Alt – LAN`. The `launchSettings.json` files only contain the three profiles (Api 5262, dashboard 5111); do not add `http`/`https` profiles.
-- **Dashboard** (port 5111) calls the Api via `ApiBaseUrl` in `wwwroot/appsettings.json` (`http://{host}:5262`); the Api allows its origin via CORS (`Dashboard:Origins`).
-- **Data modes:** `?feed=fake` (fake data, no Api), `?feed=sim` (`SimulatedHeatmapFeed` in a real event's area) or `?feed=real`, remembered across navigation. Not chosen by environment: .NET 10 fixes a standalone WASM app's environment at build time, so `IsEnvironment(...)` in the dashboard is always `Development`.
-- **Storage in the Api:** `Persistence:Mode` = `Database` (default, EF Core against main-db) or `InMemory`. A hosted PostgreSQL (**Neon**, §4.2) is used when `ConnectionStrings:MainDb` is set in user secrets or the environment, never in `appsettings.json`; the Api logs `main-db: host:port/database` at startup. **Pitfall:** in `Offline`, user secrets win over environment variables, so `Api – offline` writes to Neon when a Neon secret is set; to test against docker, run `lokal` with `ConnectionStrings__MainDb` set and check the logged host. Manual requests: `processing-server/src/CrowdControl.Api/Events.http`.
-- **Participant simulator:** `dotnet run --project tools/participant-simulator/src/CrowdControl.Simulator` (`-- --help` lists options) needs ingestion and the Api in `lokal`/`LAN`. It creates a "Simuleret festival", lets `--participants` phones (default 200) send at the event's interval, adds `--bad-share` invalid positions, and deletes the festival at the end unless `--keep`/`--event <id>`. Exit code 3: a check answered differently; 1: a server was not reachable. From a teammate's PC: host in `LAN`, use the `Simulator (LAN):` line the Api prints.
-- Startup links are printed by `bootstrap/…/startup/` (Java) and `Api/StartupLinks.cs` (C#, also the dashboard's links). New applications must print their link too.
+- **IntelliJ:** root `.run/` (Maven `-pl bootstrap -am spring-boot:run`). **Rider:** `processing-server/.run/` and `dashboard/.run/`. **VS Code:** `.vscode/launch.json` + `tasks.json` (compounds `Alt – lokal`/`Alt – LAN`). `launchSettings.json` has only the three profiles (Api 5262, dashboard 5111). From a shell: `dotnet run --project src/CrowdControl.Api --launch-profile lokal`, same for the dashboard; start ingestion after the Api, or its startup sync fails.
+- The dashboard calls the Api via `ApiBaseUrl` in `wwwroot/appsettings.json`; the Api allows its origin via CORS (`Dashboard:Origins`).
+- **Data modes:** `?feed=fake` (no Api), `?feed=sim` (simulated crowd in a real event's area) or `?feed=real`, remembered across navigation. Not by environment: a standalone WASM app's environment is fixed at build time.
+- **Api storage:** `Persistence:Mode` = `Database` (default) or `InMemory`. Neon (§4.2) is used when `ConnectionStrings:MainDb` is set in user secrets or the environment, never in `appsettings.json`; the Api logs `main-db: host:port/database`. **Pitfall:** in `Offline`, user secrets win over environment variables. Manual requests: `Api/Auth.http` (sign in first) and `Api/Events.http`.
+- **Participant simulator:** `dotnet run --project tools/participant-simulator/src/CrowdControl.Simulator -- --username organizer` (password from `CROWDCONTROL_PASSWORD` or a prompt; `-- --help` for options). Needs ingestion and the Api in `lokal`/`LAN`. Creates a "Simuleret festival" with `--participants` phones (default 200), `--bad-share` adds invalid positions; deletes the festival at the end unless `--keep`/`--event <id>`. Exit 3: a check failed; 1: a server unreachable.
+- Startup links are printed by `bootstrap/…/startup/` (Java) and `Api/StartupLinks.cs`; new applications must print theirs too.
 
 ### 4.2 Developer setup
 
-**Neon (team's main-db):** if the Api logs `main-db: localhost:5434/maindb` instead of a `….neon.tech` host, or the user asks about the database, suggest connecting to Neon. Each developer runs this once in their own terminal, with the team's Neon URL in place of the placeholder:
+**Neon (team's main-db):** if the Api logs `localhost:5434/maindb` instead of a `….neon.tech` host, or the user asks about the database, suggest Neon. Each developer runs once, in their own terminal:
 
 ```bash
 dotnet user-secrets set "ConnectionStrings:MainDb" "postgresql://<user>:<password>@<host>.neon.tech/neondb?sslmode=require&channel_binding=require" --id d0927609-eee8-4d73-90ba-85a6780428e0
 ```
 
-The URL contains the password: it must **never** be written in this file, in git or in the chat; tell the user to paste it only into their own terminal (keep the quotes, the URL contains `&`). Use Neon's direct connection, not the pooler. Check with `dotnet user-secrets list --id …` (own terminal only).
+The URL contains the password: **never** in this file, git or the chat; the user pastes it only in their own terminal (keep the quotes). Direct connection, not the pooler. Neon is shared: test data created there is seen by the team, so delete it afterwards or use a local database.
 
-**Tools for diagrams:** the PlantUML jar comes with Rider's plugin (Linux: `~/.local/share/JetBrains/Rider2026.2/plantuml4idea/lib/plantuml-mit-*.jar`; Windows: `%APPDATA%/JetBrains/Rider2026.2/plugins/plantuml4idea/lib/`). Astah Professional (Windows, `C:/Program Files/astah-professional`): run an API program with `"$A/jre/bin/java" -Xshare:off -cp "$A/astah-api.jar;$A/astah-pro.jar" Edit.java <file>.asta`, render with `astah-command.bat -image all -f <file>.asta -t png -o <scratchpad>`.
+**Diagram tools:** PlantUML jar from Rider's plugin (Linux `~/.local/share/JetBrains/Rider2026.2/plantuml4idea/lib/plantuml-mit-*.jar`; Windows `%APPDATA%/JetBrains/Rider2026.2/plugins/plantuml4idea/lib/`). Astah Professional (Windows, `C:/Program Files/astah-professional`): `"$A/jre/bin/java" -Xshare:off -cp "$A/astah-api.jar;$A/astah-pro.jar" Edit.java <file>.asta`; render with `astah-command.bat -image all -f <file>.asta -t png -o <scratchpad>`.
 
-**Build pitfall:** with Rider open on the same solution, `dotnet build`/`test` can hang or crash ("Internal CLR error") and run an old DLL. Run `dotnet build-server shutdown`, build with `-nodeReuse:false -p:UseSharedCompilation=false`, then `dotnet test --no-build`, and check that the test count changed as expected.
-
-**Machine state** (one developer's Windows machine): .NET 10 SDK, Docker Desktop and `gh` are installed; Docker's `bin` may be missing from an older terminal's PATH. Everyone must have run `docker compose up -d` once after main-db moved to port 5434 (check `docker compose ps`: `0.0.0.0:5434->5432`).
+**Build pitfall:** with Rider open on the solution (or after a crash), `dotnet build` can hang or fail with "Internal CLR error" and `dotnet test` run an old DLL. Run `dotnet build-server shutdown`, build with `-nodeReuse:false -p:UseSharedCompilation=false`, then `dotnet test --no-build`, and check the test count.
 
 ---
 
 ## 5. Ingestion-server (Java)
 
-Maven multi-module: `domain`, `application`, `adapter-rest-in`, `adapter-rabbit-in`, `adapter-rabbit-out`, `adapter-persistence-jdbc` (JDBC + Flyway migrations in `src/main/resources/db/migration/`), `adapter-processing-client`, `adapter-in-memory` (fakes for `offline`), `bootstrap`.
+Modules: `domain`, `application`, `adapter-rest-in`, `adapter-rabbit-in`, `adapter-rabbit-out`, `adapter-persistence-jdbc` (JDBC + Flyway in `src/main/resources/db/migration/`), `adapter-processing-client`, `adapter-in-memory` (fakes for `offline`), `bootstrap`.
 
-- The parent pom has **no** `<dependencies>` and **no** `spring-boot-maven-plugin`; internal module versions come from `<dependencyManagement>`. Only `bootstrap` has `spring-boot-maven-plugin`. Spring Boot 4 has split starters (e.g. `spring-boot-starter-webmvc`), each with its own `-test` starter.
-- **Packages:** `dk.crowdcontrol.ingestion` (Application class in `bootstrap`, so component scanning finds all modules), then `.domain`, `.application` (`.port.in`, `.port.out`, `.service`), `.adapter.rest`, `.adapter.rabbit`, `.adapter.persistence`, `.adapter.processing`, `.adapter.inmemory`. No shared packages between modules.
+- The parent pom has **no** `<dependencies>` and **no** `spring-boot-maven-plugin` (only `bootstrap` has it); internal versions come from `<dependencyManagement>`. Spring Boot 4 has split starters (e.g. `spring-boot-starter-webmvc`), each with a `-test` starter.
+- **Packages:** `dk.crowdcontrol.ingestion` (Application class in `bootstrap`), then `.domain`, `.application` (`.port.in`, `.port.out`, `.service`), `.adapter.rest`, `.adapter.rabbit`, `.adapter.persistence`, `.adapter.processing`, `.adapter.inmemory`. No shared packages between modules.
 - **Domain:** `Event`, `Boundary`, `Zone`, `GeoPoint`, `Position`, `FilteredPosition`, `SessionId`. **In-ports:** `ReceivePositionUseCase`, `ApplyEventChangeUseCase`, `GetEventInfoUseCase`, `SyncActiveEventsUseCase`, `DeleteEndedEventsUseCase`. **Out-ports:** `PositionPublisher`, `ActiveEventRepository`, `ActiveEventSource`, `RateLimiter`.
-- Services have **no** Spring annotations; they are wired as `@Bean`s in `bootstrap` (`UseCaseConfig`). Profiles choose the implementation (`@Profile("!offline")` real adapter, `@Profile("offline")` fake). The `offline` profile also excludes DataSource/JDBC/Flyway/Rabbit autoconfiguration (`application-offline.properties`).
-- `./mvnw clean verify` needs Docker (Testcontainers `postgres:17` in `JdbcActiveEventRepositoryTest`).
+- Services have **no** Spring annotations; they are `@Bean`s in `bootstrap` (`UseCaseConfig`). `@Profile("!offline")` real adapter, `@Profile("offline")` fake; `application-offline.properties` excludes DataSource/JDBC/Flyway/Rabbit autoconfiguration.
+- `./mvnw clean verify` needs Docker (Testcontainers `postgres:17`).
 
 ---
 
 ## 6. Processing-server (C#)
 
-Projects: `CrowdControl.Domain`, `CrowdControl.Application` (one folder per use case, with its ports: `ManageEvent/`, `MonitorEvent/`, `RecordHistory/`, …), `CrowdControl.Infrastructure.Persistence` (EF Core, migrations), `CrowdControl.Infrastructure.Messaging` (RabbitMQ), `CrowdControl.Api` (host, REST, SignalR, `Program.cs`, `Contracts/` DTOs + `ToDto()`); tests `Domain.Tests`, `Application.Tests`, `Api.IntegrationTests`. References follow §2.
+Projects: `Domain`, `Application` (one folder per use case with its ports: `ManageEvent/`, `MonitorEvent/`, `RecordHistory/`, `SignIn/`, …), `Infrastructure.Persistence` (EF Core, migrations), `Infrastructure.Messaging` (RabbitMQ), `Api` (host, REST, SignalR, `Program.cs`, `Contracts/` DTOs + `ToDto()`); tests `Domain.Tests`, `Application.Tests`, `Api.IntegrationTests`.
 
-- `Application` knows no DTOs: it returns its own model (`HeatmapSnapshot`, `GridCell`, `ZoneCount`), and the Api maps it to DTOs that must match `contracts/` (contract tests).
-- Each Infrastructure project exposes an extension method (`AddPersistence`, `AddRabbitMqMessaging`, `AddFakeMessaging`), so `Program.cs` stays thin. `Offline` and `Testing` use `AddFakeMessaging` (no positions received).
-- Main ports: `IEventRepository` (`SaveAsync` new, `UpdateAsync` changes, `DeleteAsync`, …), `IEventChangePublisher`, `ILiveEventMonitor`, `IHistoryRepository`.
-- **EF migrations:** `dotnet tool restore`, then `dotnet dotnet-ef migrations add <Navn> --project src/CrowdControl.Infrastructure.Persistence --startup-project src/CrowdControl.Api`. The Api runs `Database.Migrate()` at startup in Development/Offline. `MainDbModelTests` fail when a configuration changes without a migration.
-- Integration tests use `WebApplicationFactory<Program>` (`ApiFactory`) in the environment `Testing` with `Persistence:Mode = InMemory`.
+- `Application` knows no DTOs; it returns its own model (`HeatmapSnapshot`, `GridCell`, `ZoneCount`) and the Api maps it to DTOs that match `contracts/` (contract tests).
+- Each Infrastructure project has an extension method (`AddPersistence`, `AddRabbitMqMessaging`, `AddFakeMessaging`). `Offline` and `Testing` use `AddFakeMessaging`.
+- Main ports: `IEventRepository` (`SaveAsync` new, `UpdateAsync` changes, `DeleteAsync`, …), `IEventChangePublisher`, `ILiveEventMonitor`, `IHistoryRepository`, `IOrganizerRepository`.
+- **EF migrations:** `dotnet tool restore`, then `dotnet dotnet-ef migrations add <Name> --project src/CrowdControl.Infrastructure.Persistence --startup-project src/CrowdControl.Api`. The Api migrates at startup in Development/Offline; `MainDbModelTests` fail when a configuration changes without a migration.
+- Integration tests: `ApiFactory` (`WebApplicationFactory<Program>`, environment `Testing`, `Persistence:Mode = InMemory`); use `CreateSignedInClient()`.
 
 ### 6.4 Dashboard (C#)
 
-A client, so no domain layer (business rules stay in processing-server); ports & adapters on a small scale:
+A client, so no domain layer.
+- **`Dashboard.Core`** (no packages): `Contracts/` (DTOs after `contracts/`), `Ports/` (`IHeatmapFeed`, `IEventsApi`, provisional `IHistoryApi`, `IAuthApi`), `State/` (UI state and pure UI logic: `EventLists`, `ZoneStatus`, `CapacityBadges`, `HistorySummary`, `SendIntervals`, `DataRetention`, …).
+- **`Dashboard.Adapters`**: real adapters (`SignalRHeatmapFeed`, `HttpEventsApi`, `HttpAuthApi`, `AuthorizationMessageHandler`) and a fake per port (`FakeHeatmapFeed`, `FakeEventsApi`, `FakeHistoryApi`, `FakeAuthApi`, `FakeSmukfest`). Must run in WebAssembly.
+- **`CrowdControl.Dashboard`**: Blazor WASM (Pages, Components, Layout, `Services/MapService` → `map.js`); `Program.cs` is the composition root.
 
-- **`CrowdControl.Dashboard.Core`** (no packages): `Contracts/` (DTOs written against `contracts/`), `Ports/` (`IHeatmapFeed`, `IEventsApi`, provisional `IHistoryApi`, `IAuthApi`), `State/` (UI state and pure UI logic: `EventLists`, `ZoneStatus`, `CapacityBadges`, `HistorySummary`, `SendIntervals`, `DataRetention`, …).
-- **`CrowdControl.Dashboard.Adapters`**: real adapters (`SignalRHeatmapFeed`, `HttpEventsApi`, `HttpAuthApi`, `AuthorizationMessageHandler`), a fake per port (`FakeHeatmapFeed`, `FakeEventsApi`, `FakeHistoryApi`, `FakeAuthApi`, `FakeSmukfest`), `ApiAddress`, `AddHeatmapFeed()`/`AddEventsApi()`/`AddHistoryApi()`. Must run in WebAssembly.
-- **`CrowdControl.Dashboard`**: Blazor WASM (Pages, Components, Layout, `Services/MapService` with JS interop to `map.js`); `Program.cs` is the composition root.
-
-New Api calls from the dashboard become a port in Core, a real adapter and a fake in Adapters, and start in `contracts/` (§10). No automatic page tests (no bUnit).
+A new Api call = a port in Core, a real adapter and a fake, starting in `contracts/`. No automatic page tests (no bUnit).
 
 ---
 
-## 7. Mobile-app
+## 7. Mobile app
 
-- Only a place where the participant consents to sharing their geolocation; to be embedded in another system later.
-- `index.html` (information about data and 24-month retention, consent button, stop button, sharing status), `app.js` (`GET /events/{eventId}` on consent, then Geolocation API → `POST /positions` at the event's interval with a pseudonymous `sessionId`; stops at the end time), `styles.css` (no inline CSS). No frameworks, no build tool.
-- `ingestion-server/bootstrap/pom.xml` copies `mobile-app/` to `static/` (`maven-resources-plugin:copy-resources`), so run ingestion via Maven (`spring-boot:run`) for the app to be served.
-- The payload must follow `contracts/openapi/ingestion-api.yaml`.
+- Only the place where a participant consents to sharing their position; to be embedded in another system later.
+- `index.html` (data and 24-month retention, consent and stop buttons, sharing status), `app.js` (`GET /events/{eventId}` on consent, then `POST /positions` at the event's interval with a pseudonymous `sessionId`; stops at the end time), `styles.css`. No frameworks, no build tool.
+- `bootstrap/pom.xml` copies `mobile-app/` to `static/`, so run ingestion via Maven for the app to be served. The payload follows `contracts/openapi/ingestion-api.yaml`.
 
 ---
 
 ## 8. Git and CI
 
-- The repo root is `CrowdControl/`. `.run/` (both places) and `.vscode/launch.json`, `tasks.json`, `extensions.json` are in git; `dist/` must **not** be ignored (vendored libraries).
+- `.run/` (both places) and `.vscode/launch.json`, `tasks.json`, `extensions.json` are in git; `dist/` must **not** be ignored (vendored libraries).
 - CI path filters: `processing-server/**`, `dashboard/**`, `ingestion-server/**`, `tools/participant-simulator/**` build their own part; `contracts/**` builds all four.
 
 ---
 
 ## 9. Decisions that still apply
 
-Short summaries; the full notes per story (steps, manual checks, test runs) are in `docs/architecture/decisions.md` under the same number.
+Short summaries; reasoning in `decisions.md` under the same number.
 
-**Open to-dos (not in a sprint; only when a story needs them, §10):**
-- **Fields in `contracts/`** still missing: `HeatmapHistory` (ID-37/38), HeatmapSnapshot v2.
-- **HeatmapSnapshot v2:** open decisions are `eventId` in the snapshot and `zoneId` per zone, keep `timestamp`/`eventName`, maybe `windowSeconds`, rename `x`/`y` to `column`/`row`, a `level` per zone (the 90 % rule moves to processing-server, §9.13), and whether `cells` stays or the snapshot sends the event total directly (ID-17, §9.13). Remove `zoneIds` in `PositionReceived.v2`. Background: `decisions.md` §9.
+**Backlog to-dos (only when a story needs them, §10):**
+- `contracts/`: `HeatmapHistory` (ID-37/38); HeatmapSnapshot v2 (`eventId`, `zoneId` per zone, `level` per zone, `column`/`row`, maybe `windowSeconds`, `cells` or a direct event total; `decisions.md` §9); `zoneIds` out in `PositionReceived.v2`.
 - Make acceptance criteria measurable (SMART).
 - Central package management (`Directory.Packages.props` in both C# solutions).
-- Open question: grid aggregation in `Domain` or `Application` (§3 used to say Domain; it is in `Application/MonitorEvent/`).
+- Open question: grid aggregation in `Domain` or `Application` (it is in `Application/MonitorEvent/`).
 - Open question (ID-41): the time check trusts the phone's `timestamp`, not the server's clock.
-- Dashboard: `map.fitBounds` to the data; show a status instead of crashing when the Api is down.
+- Dashboard: `map.fitBounds` to the data; a status instead of a crash when the Api is down.
 - Validation keys in camelCase (`SystemTextJsonValidationMetadataProvider`); `HttpEventsApi` normalizes them today.
 - Docker (optional): a `dashboard` service serving the published output.
 
 ### 9.1 Dashboard as its own solution
-
-The dashboard is a standalone static site; the Api offers REST + SignalR only and allows the dashboard's origin via CORS, so **login must be token based**: JWT bearer in the Api, `[Authorize]` on controllers and the hub, the token sent in `Authorization` and via SignalR's `accessTokenFactory`. Avoid stacked PRs (#22/#23 merged into their base branches instead of `main`).
+Standalone static site; the Api offers REST + SignalR only, so **login is token based** (JWT in `Authorization` and SignalR's `accessTokenFactory`). No stacked PRs.
 
 ### 9.2 Events (ID-13, ID-33)
-
-- IDs are given when an event is saved (`Guid.CreateVersion7()`); `SaveAsync` is for new events, `UpdateAsync` for changes (`Event.Update` keeps ID and zones).
-- The domain validates itself on construction (`Event`, `Boundary`, `GeoPoint`); DTO attributes repeat the simple rules so the 400 names the field. "The end time must be in the future" is checked in `EventService`. "Active" means not ended yet.
-- `PUT /events/{eventId}` has no `id` in the body. Routes use `{eventId:guid}`.
-- Validation messages are English; keys that travel over an API are camelCase; text a user sees is a sentence, never a key (decided 2026-12-04).
+- IDs are assigned on save (`Guid.CreateVersion7()`); `SaveAsync` new, `UpdateAsync` changes (`Event.Update` keeps ID and zones).
+- The domain validates itself (`Event`, `Boundary`, `GeoPoint`); DTO attributes repeat the simple rules so the 400 names the field. "End in the future" is in `EventService`. "Active" = not ended.
+- `PUT /events/{eventId}` has no `id` in the body; routes use `{eventId:guid}`.
+- Validation messages are English; API keys camelCase; text a user sees is a sentence, never a key.
 
 ### 9.3 Zones (ID-25)
-
-1. Own endpoint, one zone per call: `POST /events/{eventId}/zones` → 201 `Zone`; ID-34/36 are `PUT`/`DELETE /events/{eventId}/zones/{zoneId}`. Zones are never sent in `POST`/`PUT /events`.
-2. "Inside the event area" = every corner inside **and** no edge crosses the event's edges; touching counts as inside.
-3. Zones may overlap; a participant then counts in both.
-4. Zone names are unique within an event, ignoring case (the snapshot identifies zones by name).
-5. `EventService` gives the zone its ID; a zone is saved as part of its event.
-6. Capacity came with ID-27 (optional `capacity`).
+Numbered as the system tests cite them:
+1. One zone per call: `POST`/`PUT`/`DELETE /events/{eventId}/zones[/{zoneId}]`; zones are never sent with the event.
+2. Inside the area = all corners inside and no edge crossing out; touching counts as inside.
+3. Zones may overlap; a participant counts in both.
+4. Names unique per event, ignoring case.
+5. `EventService` assigns the ID; a zone is saved as part of its event.
+6. Optional `capacity` (ID-27).
 7. Validation messages are English from the domain; the dashboard shows its own text per key.
-8. `GET /events/{eventId}` exists so the dashboard can draw zones inside the area.
-9. Zones are handled only in processing-server (`Boundary.Contains`, §1).
-10. Edges of an area must not cross each other (event and zone; `Boundary` rejects it with ParamName `area`).
+8. `GET /events/{eventId}` lets the dashboard draw zones inside the area.
+9. Zones are handled only in processing-server (`Boundary.Contains`).
+10. Edges of an area must not cross (`Boundary`, ParamName `area`).
 
-A missing event gives `EventNotFoundException` → 404 ProblemDetails "Event not found".
+A missing event → 404 "Event not found".
 
 ### 9.4 main-db (EF Core)
-
-- Tables follow the GR diagram: `organizers`, `events`, `event_perimeters`, `zones`, `zone_boundaries`, `history_entries`, `zone_history_entries` (migration `InitialGrSchema`).
-- The Event aggregate is stored through persistence records (`Entities/`, `EventRecordMapping`) with a `corner_no` column; history and `Organizer` are mapped directly. Alternate keys are unique indexes (name + start time can be edited). Compositions cascade on delete. `UpdateAsync` adds, updates and deletes zone rows to match the domain event.
-- **ID-39:** `DeleteExpiredHistoryService` (run by `ExpiredHistoryCleaner` at startup and daily) deletes history older than 24 months and events that ended more than 24 months ago (cascade).
-- **Zones in history:** `RecordHistoryService` reads each event's zones per window and counts a participant in a zone if one of their positions is inside it; every zone gets an entry each window, also 0. Positions for events not in main-db are skipped.
-- **Demo data:** `MainDbSeeder` fills an **empty** main-db once (Development/Offline, `Database` mode, `Seed:DemoData = true`); 35 Danish events (`Seeding/DemoCatalogue.cs`). On shared Neon, whoever starts first against an empty database seeds it for the team.
+- Tables follow the GR diagram: `organizers`, `events`, `event_perimeters`, `zones`, `zone_boundaries`, `history_entries`, `zone_history_entries`.
+- The Event aggregate is stored through persistence records (`Entities/`, `EventRecordMapping`, `corner_no`); alternate keys are unique indexes; compositions cascade on delete; `UpdateAsync` syncs zone rows to the domain event.
+- **ID-39:** `DeleteExpiredHistoryService` (startup and daily) deletes history older than 24 months and events that ended more than 24 months ago.
+- **Zones in history:** every zone gets an entry each window, also 0. Positions for events not in main-db are skipped.
+- **Demo data:** `MainDbSeeder` fills an **empty** main-db once (`Seed:DemoData`); on shared Neon the first to start seeds it for the team.
 
 ### 9.5 Ingestion's event-db
-
-- `JdbcActiveEventRepository` stores the active events in event-db (`V1__create_active_events.sql`); `DeleteEndedEventsService` (via `EndedEventCleaner`) deletes ended events hourly.
-- event-db always runs in docker, never on Neon. Plain PostgreSQL, not PostGIS: the containment rule stays in the domain. Areas are numbered corners. Ingestion logs `event-db: host:port/database` at startup.
+Always local docker, never Neon; plain PostgreSQL (containment stays in the domain); areas as numbered corners; ended events deleted hourly; ingestion logs `event-db: host:port/database`.
 
 ### 9.6 Send interval and rate limit (ID-28, ID-29)
-
-- Ingestion's `GET /events/{eventId}` gives `EventInfo` (200 upcoming/running, 404 unknown/ended, 400 not a UUID); `app.js` starts sharing only after it.
-- A device may get one position through per **80 % of the event's send interval**; a 422 counts towards the limit. Order in `ReceivePositionService`: unknown event (422), rate limit (429), area and time (422).
-- The limit is in memory (one ingestion instance) and a new session ID gives a new allowance (cannot be prevented while pseudonymous). The dashboard's 10 s minimum is not in `contracts/` or the domain (1 s).
+- Ingestion's `GET /events/{eventId}` → `EventInfo` (200 upcoming/running, 404 unknown/ended, 400 not a UUID); `app.js` starts sharing only after it.
+- One position per device per **80 % of the send interval**; a 422 counts. Order: unknown event (422), rate limit (429), area and time (422).
+- In memory (one instance); a new session ID gets a new allowance. The dashboard's 10 s minimum is not in `contracts/` or the domain (1 s).
 
 ### 9.7 Sharing stops at the end time (ID-21)
-
-`app.js` checks the end time before each send and has an end timer. **Pitfalls:** `setTimeout` cannot wait more than 2^31 ms, so the timer waits at most a day at a time (`MAX_END_TIMER_MS`); Java sends up to nine decimals, so `parseTime()` cuts them; an unreadable end time means sharing does not start.
+`app.js` checks the end time before each send and has an end timer. Pitfalls: `setTimeout` max 2^31 ms (`MAX_END_TIMER_MS`, a day at a time); Java sends nine decimals (`parseTime()` cuts them); an unreadable end time means sharing does not start.
 
 ### 9.8 Event changes over RabbitMQ (ID-23)
-
-- `EventService` publishes after saving via `IEventChangePublisher`: create → `event.created`, edit / add zone / delete zone → `event.updated` (whole event), delete → `event.deleted`. Exchange `event-changes` (topic, durable, declared by both sides); ingestion's queue `ingestion.event-changes` (durable, `event.*`).
-- RabbitMQ down: the publisher logs and does not throw (3 s timeout); ingestion catches up at its next start. No outbox. Bad messages are discarded; other errors are retried 5 times.
-- Known: a few-ms race between startup sync and the queue.
+Create → `event.created`; edit, add/edit/delete zone → `event.updated` (whole event); delete → `event.deleted`. Exchange `event-changes` (topic, durable, declared by both); queue `ingestion.event-changes` (durable, `event.*`). RabbitMQ down: log, don't throw (3 s); ingestion catches up at its next start. Bad messages discarded, other errors retried 5 times.
 
 ### 9.9 Delete an event (ID-35)
-
-`DELETE /events/{eventId}` → 204 / 404; cascade removes everything incl. history; any event can be deleted, also ended ones; no confirmation in the Api (the dashboard asks). Ingestion's startup sync deletes stored events the Api no longer returns (IDs read before the fetch; the demo event is kept).
+`DELETE /events/{eventId}` → 204/404; cascade incl. history; any event, also ended; the dashboard asks for confirmation. Ingestion's startup sync deletes events the Api no longer returns (the demo event is kept).
 
 ### 9.10 Delete a zone (ID-36)
-
-`DELETE /events/{eventId}/zones/{zoneId}` → 204; 404 "Event not found" or "Zone not found" (`ZoneNotFoundException`). Sent as `EventUpdated`. The zone's history is deleted with it; the event's history is kept. Zones of ended events can be deleted.
+`DELETE /events/{eventId}/zones/{zoneId}` → 204; 404 "Event not found"/"Zone not found". Sent as `EventUpdated`. The zone's history goes with it; the event's stays.
 
 ### 9.11 Live counts (ID-26)
-
-- `LiveEventMonitor` (singleton) keeps each participant's latest position per event in memory and builds a new `GridAggregator(event)` per running event for every snapshot, so counts are **current participants**, and a new zone counts at once.
-- Window: 2 × the event's send interval, at least 30 s, using arrival time (not the phone's `timestamp`). Upcoming events give no snapshot; running events without positions give 0.
-- `EventService` calls `ILiveEventMonitor.EventChanged`/`EventDeleted` after every change. `HeatmapBroadcaster` sends one `HeatmapUpdated` per running event; `GET /heatmap` returns the last snapshot sent.
-- Dashboard: `ZoneStatus.IsFor` keeps only the page's event's snapshots; `ZonesDiffer` refetches the event when zone names change.
-- Limits: renaming a running event makes an open Active Event page ignore snapshots until reloaded (no `eventId` in v1); counts restart at 0 after an Api restart.
+- `LiveEventMonitor` (singleton) keeps each participant's latest position per event and builds a new `GridAggregator(event)` per running event for every snapshot: counts are **current participants**, a new zone counts at once.
+- Window: 2 × the send interval, at least 30 s, by arrival time. Upcoming events give no snapshot; running events without positions give 0.
+- `EventService` calls `ILiveEventMonitor.EventChanged`/`EventDeleted` after every change. `HeatmapBroadcaster` sends one `HeatmapUpdated` per running event; `GET /heatmap` returns the last one sent.
+- Dashboard: `ZoneStatus.IsFor` keeps the page's event's snapshots; `ZonesDiffer` refetches when zone names change.
+- **The 90 % rule** stays in the dashboard (`ZoneStatus.LevelFor`, `CapacityBadges`) while the snapshot is v1; with v2 it moves to the domain `Zone` as a `level` per zone.
+- Limits: renaming a running event makes an open Active Event ignore snapshots until reloaded (no `eventId` in v1); counts restart at 0 after an Api restart.
 
 ### 9.12 Dashboard pages
-
-Every Balsamiq screen is built. Create and Edit Event are one page (`EventEditor.razor`, `/create-event`, `/edit-event/{id}`); Active Event `/events/{id}`; History `/history/{id}` (`PastEvent.razor`, provisional `IHistoryApi`, only `FakeHistoryApi` answers; against the real Api it says history is not available); Settings; Sign In (`AuthLayout`, ID-19). Sidebar order: running then upcoming events; Past Events most recently ended first; an event moves when its end time passes. Fake data is a made-up Smukfest (`FakeSmukfest`). The quick guide on Home and ID-27 disagree (reaches capacity vs. 90 %). Full UI notes and the design profile: `decisions.md` §9.12.
+Create/Edit Event is one page (`EventEditor.razor`, `/create-event`, `/edit-event/{id}`); Active Event `/events/{id}`; History `/history/{id}` (`PastEvent.razor`, only `FakeHistoryApi` answers); Settings; Sign In. Sidebar: running then upcoming; Past Events most recently ended first. **Zones table:** Add zone next to Draw on map; **Redraw is part of Edit** (shown only while editing, pressed while drawing, pressed again cancels the drawing); one Confirm saves name, capacity and area. UI details and the design profile: `decisions.md` §9.12.
 
 ### 9.13 Open team decisions
-
-Questions the whole team has to decide. They are written down here so everyone can see them; nothing below is decided yet. When the team has decided, write the decision and the date here, and do what it says.
-
-**ID-17: counts instead of a heatmap (decided by the team 2026-12-10).** The live map shows participants per zone (against capacity) and in the whole event area, no heatmap. The server aggregates positions into grid cells (`GridAggregator`, `cells` in HeatmapSnapshot v1) and the dashboard adds them up into the event area's total. ID-17, UC5, UC6 and the other stories reworded in PR #84 are approved as they stand in `user-stories.md`, and so is the consent text in `mobile-app/index.html` (counts per event and zone); Jira can be updated with them (`decisions.md` §9.18). Later, HeatmapSnapshot v2 can send the event total directly and maybe drop `cells` (a contract change).
-
-**Raised in sprint 4, not decided yet (moved from the next-session box, 2026-12-07; raised by the user 2026-12-04 and 2026-12-07):**
-
-- **Sharing outside the event area.** Today the mobile app keeps sending at its interval when the participant leaves the area: ingestion answers 422, the app shows "Du er uden for eventets område, eller eventet er ikke aktivt." and sharing resumes by itself when they walk back in (`showResponse` in `app.js`). The consent page says positions are shared "mens du er på eventet" and that sharing only stops with "Stop deling" or when the event ends, so a phone that has gone home still sends its position to ingestion. Decide whether the app should stop (or pause) on 422 and whether the participant must then turn sharing on again, and make the consent text say the same. Belongs to ID-14/16/18 (not in sprint 4).
-- **A phone keeps sharing after its event is deleted** (found 2026-12-07). When an event is deleted (ID-35), ingestion answers 422 to its positions, but `app.js` keeps sending at the interval until the event's original end time or "Stop deling", and shows "Du er uden for eventets område, eller eventet er ikke aktivt.", so the participant has no reason to stop. Nothing is stored or shown, but positions with `sessionId` are still sent without purpose, against the consent text's "Delingen stopper automatisk, når eventet slutter". **Proposed fix (not made; only `mobile-app/app.js`, no contract change):** on a 422 from `POST /positions`, call ingestion's `GET /events/{eventId}` again (`fetchEventInfo()`); 404 (deleted or ended) → `stopSharing(...)` with a message that the event is cancelled or over; 200 → keep sharing as today, and take the new `endTime` and interval, so a changed end time is followed too. The phone stops at most one send interval after the deletion. Belongs to ID-21 (or ID-35); not in sprint 4, so agree on the story first.
-- **Where the 90 % rule lives (decided by the user 2026-12-09):** it stays in the dashboard (`ZoneStatus.LevelFor`, used by the colours and `CapacityBadges`) while the snapshot is v1. With HeatmapSnapshot v2 it moves to processing-server: the domain `Zone` gives the level for a count, each zone in the snapshot gets a `level` (`none`/`ok`/`warning`/`over`), and the dashboard only colours by it. Rejected: a threshold set per event or zone, and separate SignalR messages when a zone crosses 90 % (no story asks for them).
-
+Not decided yet; when the team decides, write the decision and date here and do it.
+- **Sharing outside the event area:** the app keeps sending on 422 and resumes when the participant walks back in, so a phone that went home keeps sending. Should it stop or pause on 422, and must the participant turn it on again? The consent text must say the same. (ID-14/16/18.)
+- **A phone keeps sharing after its event is deleted:** ingestion answers 422 until the original end time. Proposed fix (only `app.js`, no contract change): on a 422, call `GET /events/{eventId}` again; 404 → `stopSharing(...)` saying the event is cancelled or over; 200 → keep sharing and take the new `endTime` and interval. (ID-21 or ID-35; agree on the story first.)
 
 ### 9.15 Sign in (ID-19)
+JWT bearer, 120 minutes, claims `sub` and `must_change_password`. A fallback policy locks everything but `POST /auth/login` and `GET /events/active`. One organizer account, created at startup from `Organizer:Accounts` with `MustChangePassword = true` (existing accounts never change; to reset, delete the row in `organizers` and restart). `Organizer:Accounts` and `Jwt:SigningKey` (≥ 32 bytes) only in user secrets or the environment; the Api does not start without the key. Session in `sessionStorage` (`cc-session`, per tab); `MainLayout` guards every page but `/sign-in`; a 401 opens Sign In.
 
-JWT bearer (§9.1): `POST /auth/login` gives a token for 120 minutes with the claims `sub` and `must_change_password`; a fallback policy locks every endpoint and the hub except `POST /auth/login` and `GET /events/active` (ingestion's startup sync, decided 2026-12-09). One organizer account (decided 2026-12-09), created at startup from `Organizer:Accounts` with `MustChangePassword = true`; `Organizer:Accounts` and `Jwt:SigningKey` (at least 32 bytes) only in user secrets or the environment, and the Api does not start without the key. The dashboard keeps the session in `sessionStorage` (`cc-session`), `MainLayout` guards every page but `/sign-in`, and a 401 opens Sign In. The simulator signs in with `--username` and `CROWDCONTROL_PASSWORD`. Details: `decisions.md` §9.15.
+### 9.16 Edit a zone (ID-34)
+`PUT /events/{eventId}/zones/{zoneId}` → 200 `Zone`; the zone keeps its ID (history follows a rename); unknown zone → 404 "Zone not found".
+
+### 9.17 Password and sign out (ID-30, ID-31, ID-32)
+`POST /auth/change-password` returns a new token; a wrong current password is **400** (`currentPassword`), not 401, since the dashboard signs out on a 401. At first login nothing is locked: Settings opens and a reminder shows until the password is changed. Sign out has no Api call; the live feed stops.
 
 ---
 
+## 10. Rules for Claude Code in this repo
 
-## 10. Regler for Claude Code i dette repo
-
-- **Stay within the sprint (Scrum / Unified Process).** Before starting a feature, refactor or contract change, Claude must check, and ask if it is not clear, which user story in the current sprint the work belongs to (story IDs such as ID-17 are in `docs/architecture/analyse/krav/user-stories.md`; the sprint itself is in Jira project `ID`, which Claude cannot see, so ask). If the work does not fit a story in the sprint, say so before writing code, and suggest putting it on the backlog or agreeing on it with the team instead. This also applies to to-dos in this file and to "while we're at it" changes: they are done only when they belong to the sprint or the user explicitly says to do them anyway. When it fits, name the story in the commit or PR. **Exception: dev tools for testing the system** (such as `tools/participant-simulator/`) are not tied to a story (decided 2026-12-03); say in the PR that it is a dev tool.
-
-- Tilføj **aldrig** Spring-, JDBC-, RabbitMQ- eller andre framework-afhængigheder til `domain` eller `application` (Java) / `Domain` eller `Application` (C#).
-- Nye integrationer bliver en ny port i `application` og en adapter i sit eget modul – ikke kode direkte i en service.
-- Services i `application` skal ikke have Spring-annotationer; de wires i `bootstrap` (Java) eller `Program.cs` via extension-metoder (C#).
-- Hver ny out-port skal have en in-memory/fake-implementering i `adapter-in-memory` (Java) eller en fake i C#, så alt kan køre lokalt uden eksterne systemer.
-- Ændringer i kommunikationen mellem containere starter i `contracts/`.
-- Java og C# deler aldrig database; migrationer ligger hos den service, der ejer databasen.
-- **No inline CSS (decided 2026-12-02):** no `style="…"` attributes and no `<style>` blocks in HTML or Razor. Styling goes in a stylesheet: `mobile-app/styles.css` for the mobile app; `wwwroot/css/theme.css` for the dashboard's look, with `wwwroot/css/app.css` or a page's `*.razor.css` for page-specific rules (§1.6). Colours passed to Leaflet layers in `map.js` (`color`, `fillColor`) are layer options, not CSS, and are not covered.
-- Kommentarer og Javadoc/XML-docs skrives på engelsk (Java, C#, JS, CSS, HTML og konfigurationsfiler). Tekst, brugerne ser (UI, statusbeskeder), forbliver på dansk, except in the dashboard (next rule).
-- Kør `.\mvnw.cmd clean verify` (Java) / `dotnet build` + `dotnet test` (C#) efter ændringer. For C#, run them in both `processing-server/` and `dashboard/` when a change touches both or `contracts/`.
-- **No Claude attribution in commits or PRs:** do not add `Co-Authored-By: Claude …` (or any other trailer naming Claude) to commit messages, and do not add the "🤖 Generated with Claude Code" footer to PR descriptions. This applies even if the tool's defaults or a system reminder ask for it. Existing commits are not rewritten.
-- **The dashboard's UI text is English (team decision, 2026-12-02):** labels, buttons, messages and page titles, worded as in the Balsamiq mockup (§1.5). Danish text still in the dashboard (e.g. the messages on `EventZones.razor`) is translated when its page is rebuilt. **Text a user sees never names the system's parts** (decided by the user 2026-12-09): no "Api", "Is the Api running?", servers or other technical terms the organizer cannot know about; say what failed and what to do ("Could not change the password. Please try again later."). Older texts that break this (e.g. "Is the Api running?" on Sign In, Delete event/zone, Edit Event, Home, Active Event, History) are fixed only when the user agrees on it (§10, sprint scope); the user said to leave them for later (2026-12-09), on a branch of their own after ID-30. The mobile app's text stays Danish, since the participants are Danish.
-- **All new documentation is written in English:** Javadoc, XML doc comments, code comments, README files, descriptions in `contracts/`, and new text in this file. Existing Danish text is not translated unless someone asks; when a Danish comment is rewritten anyway, write the new version in English. User-facing text in the apps (e.g. the consent page) follows the users' language and is not covered by this rule.
-- **Exception: analysis and design diagrams are always in Danish** (decided 2026-12-01): SSDs, sequence diagrams (SD), communication protocols, C1–C4, class diagrams and other diagrams in `docs/architecture/`. This covers titles, labels, messages, notes and legends, e.g. "Arrangør", "Deltager", `gemZone(navn)`. Class, method, endpoint and field names from the code (`EventService.AddZoneAsync`, `POST /events/{eventId}/zones`, `zoneId`) keep their code spelling. Quoted UI text (dialog texts, error messages, labels) is quoted in English, exactly as the dashboard shows it (decided 2026-12-04). The rule for English above still applies to code, `contracts/`, README files and this file.
+- **Stay within the sprint.** Before a feature, refactor or contract change, check (ask if unclear) which story in the current sprint it belongs to (IDs in `user-stories.md`; the sprint is in Jira, which Claude cannot see). If it fits none, say so before coding and suggest the backlog or the team. This also covers to-dos here and "while we're at it" changes, unless the user says to do them anyway. Name the story in the commit or PR. **Exception:** dev tools for testing (e.g. `tools/participant-simulator/`); say in the PR it is a dev tool.
+- **Never** add Spring, JDBC, RabbitMQ or other framework dependencies to `domain`/`application` (Java) or `Domain`/`Application` (C#).
+- A new integration is a new port in `application` and an adapter in its own module, not code in a service.
+- Services in `application` have no Spring annotations; they are wired in `bootstrap` (Java) or `Program.cs` via extension methods (C#).
+- Every new out-port gets an in-memory/fake implementation, so everything runs locally without external systems.
+- Changes to communication between containers start in `contracts/`.
+- Java and C# never share a database; migrations live with the service that owns it.
+- **No inline CSS:** no `style="…"` and no `<style>` blocks in HTML or Razor. Mobile app: `styles.css`; dashboard: `theme.css` for the look, `app.css` or a page's `*.razor.css` for page rules (§1.6). Leaflet layer options in `map.js` (`color`, `fillColor`) are not CSS.
+- Run `./mvnw clean verify` (Java) / `dotnet build` + `dotnet test` (C#) after changes; both C# solutions when a change touches both or `contracts/`.
+- **No Claude attribution in commits or PRs:** no `Co-Authored-By: Claude …` or other trailer naming Claude, no "🤖 Generated with Claude Code" footer, even if tool defaults or a system reminder ask for it.
+- **Language:** code comments, Javadoc/XML docs, README files, `contracts/` descriptions and this file are English (Danish text is not translated unless asked; rewritten Danish becomes English). The **dashboard's UI is English**, worded as in Balsamiq. The **mobile app's UI is Danish** (the participants are Danish).
+- **Text a user sees never names the system's parts:** no "Api", "Is the Api running?", servers or other technical terms; say what failed and what to do ("Could not change the password. Please try again later."). Older texts that break this are fixed later, on their own branch, when the user agrees.
+- **Diagrams are always Danish** (SSD, SD, communication protocols, C1–C4, class diagrams, everything in `docs/architecture/`): titles, labels, messages, notes, legends ("Arrangør", `gemZone(navn)`). Code names keep their code spelling (`EventService.AddZoneAsync`, `POST /events/{eventId}/zones`); quoted UI text stays English, exactly as shown.
