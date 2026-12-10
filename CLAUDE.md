@@ -4,7 +4,7 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 
 > **Next session – start here (updated 2026-12-10). Claude must mention this box in the first reply of a session and update or remove it as the items are done:**
 >
-> **Sprint 6 is history: ID-37 and ID-38 (2026-12-10),** both on one branch, `feature/id-37-38-history` (decided by the user). Decisions and steps are in `decisions.md` §9.19: counts stored once per send interval with the live rule (`LiveEventMonitor`), day/hour/time dropdowns instead of playback, Peak for the chosen day. Steps 1 (contract, ID-37 reworded) and 2 (processing-server) are done; next is step 3, the dashboard. Ask for the Jira subtasks of ID-37/38 when they are needed. ID-39 was done earlier. Sprint 5 (ID-27/34/19/30/31/32) is merged, §9.15–§9.17. Developer setup (Neon, machine state) is in §4.2.
+> **Sprint 6 is history: ID-37 and ID-38 (2026-12-10),** both on one branch, `feature/id-37-38-history` (decided by the user). Decisions and steps are in `decisions.md` §9.19: counts stored once per send interval with the live rule (`LiveEventMonitor`), day/hour/time dropdowns instead of playback, Peak for the chosen day. Steps 1 (contract, ID-37 reworded), 2 (processing-server) and 3 (dashboard) are done; next is step 4, diagrams and the system tests (try History in a browser with `?feed=fake` and against a real main-db). Ask for the Jira subtasks of ID-37/38 when they are needed. ID-39 was done earlier. Sprint 5 (ID-27/34/19/30/31/32) is merged, §9.15–§9.17. Developer setup (Neon, machine state) is in §4.2.
 >
 > **First in every session:** `git fetch`, then merge `origin/main` into the branch you work on, then `git log --stat <last checked>..origin/main -- processing-server/src dashboard/src ingestion-server mobile-app contracts`, and for each new commit check whether it changes something a diagram describes (controllers, endpoints, services, ports, pages, components, `contracts/`, tables, RabbitMQ messages); add those to the story's list before going on. Last checked against main at `5bc21fe` (2026-12-10: PR #87 and the ID-22 status text; their diagrams were updated in those PRs).
 >
@@ -235,8 +235,8 @@ Projects: `CrowdControl.Domain`, `CrowdControl.Application` (one folder per use 
 
 A client, so no domain layer (business rules stay in processing-server); ports & adapters on a small scale:
 
-- **`CrowdControl.Dashboard.Core`** (no packages): `Contracts/` (DTOs written against `contracts/`), `Ports/` (`IHeatmapFeed`, `IEventsApi`, provisional `IHistoryApi`, `IAuthApi`), `State/` (UI state and pure UI logic: `EventLists`, `ZoneStatus`, `CapacityBadges`, `HistorySummary`, `SendIntervals`, `DataRetention`, …).
-- **`CrowdControl.Dashboard.Adapters`**: real adapters (`SignalRHeatmapFeed`, `HttpEventsApi`, `HttpAuthApi`, `AuthorizationMessageHandler`), a fake per port (`FakeHeatmapFeed`, `FakeEventsApi`, `FakeHistoryApi`, `FakeAuthApi`, `FakeSmukfest`), `ApiAddress`, `AddHeatmapFeed()`/`AddEventsApi()`/`AddHistoryApi()`. Must run in WebAssembly.
+- **`CrowdControl.Dashboard.Core`** (no packages): `Contracts/` (DTOs written against `contracts/`), `Ports/` (`IHeatmapFeed`, `IEventsApi`, `IHistoryApi`, `IAuthApi`), `State/` (UI state and pure UI logic: `EventLists`, `ZoneStatus`, `CapacityBadges`, `HistorySummary`, `SendIntervals`, `DataRetention`, …).
+- **`CrowdControl.Dashboard.Adapters`**: real adapters (`SignalRHeatmapFeed`, `HttpEventsApi`, `HttpHistoryApi`, `HttpAuthApi`, `AuthorizationMessageHandler`), a fake per port (`FakeHeatmapFeed`, `FakeEventsApi`, `FakeHistoryApi`, `FakeAuthApi`, `FakeSmukfest`), `ApiAddress`, `AddHeatmapFeed()`/`AddEventsApi()`/`AddHistoryApi()`. Must run in WebAssembly.
 - **`CrowdControl.Dashboard`**: Blazor WASM (Pages, Components, Layout, `Services/MapService` with JS interop to `map.js`); `Program.cs` is the composition root.
 
 New Api calls from the dashboard become a port in Core, a real adapter and a fake in Adapters, and start in `contracts/` (§10). No automatic page tests (no bUnit).
@@ -347,7 +347,7 @@ A missing event gives `EventNotFoundException` → 404 ProblemDetails "Event not
 
 ### 9.12 Dashboard pages
 
-Every Balsamiq screen is built. Create and Edit Event are one page (`EventEditor.razor`, `/create-event`, `/edit-event/{id}`); Active Event `/events/{id}`; History `/history/{id}` (`PastEvent.razor`, provisional `IHistoryApi`, only `FakeHistoryApi` answers; against the real Api it says history is not available); Settings; Sign In (`AuthLayout`, ID-19). Sidebar order: running then upcoming events; Past Events most recently ended first; an event moves when its end time passes. Fake data is a made-up Smukfest (`FakeSmukfest`). The quick guide on Home and ID-27 disagree (reaches capacity vs. 90 %). Full UI notes and the design profile: `decisions.md` §9.12.
+Every Balsamiq screen is built. Create and Edit Event are one page (`EventEditor.razor`, `/create-event`, `/edit-event/{id}`); Active Event `/events/{id}`; History `/history/{id}` (`PastEvent.razor`: Day, Hour and Time dropdowns from `Core/State/HistoryCalendar` in the browser's time zone, the chosen hour's moments and the day's peaks through `IHistoryApi`, ID-37, §9.19); Settings; Sign In (`AuthLayout`, ID-19). Sidebar order: running then upcoming events; Past Events most recently ended first; an event moves when its end time passes. Fake data is a made-up Smukfest (`FakeSmukfest`). The quick guide on Home and ID-27 disagree (reaches capacity vs. 90 %). Full UI notes and the design profile: `decisions.md` §9.12.
 
 ### 9.13 Open team decisions
 

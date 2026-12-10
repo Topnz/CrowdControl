@@ -58,14 +58,14 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Registers the access to an event's history (ID-37/38): in <see cref="DataMode.AllFake"/>
-    /// made-up history for the fake events, otherwise a stand-in that says the Api has no history
-    /// yet. Needs <see cref="AddEventsApi"/> and <see cref="AddDataMode"/>.
+    /// Registers the access to an event's history (ID-37): the real Api over HTTP, or in
+    /// <see cref="DataMode.AllFake"/> made-up history for the fake events. Needs an HttpClient,
+    /// <see cref="AddEventsApi"/> and <see cref="AddDataMode"/>.
     /// </summary>
-    public static IServiceCollection AddHistoryApi(this IServiceCollection services)
+    public static IServiceCollection AddHistoryApi(this IServiceCollection services, ApiAddress api)
     {
         services.AddScoped<IHistoryApi>(serviceProvider => DataModes.UsesApi(Mode(serviceProvider))
-            ? new UnavailableHistoryApi()
+            ? new HttpHistoryApi(api, serviceProvider.GetRequiredService<HttpClient>())
             : new FakeHistoryApi(serviceProvider.GetRequiredService<IEventsApi>()));
         return services;
     }
