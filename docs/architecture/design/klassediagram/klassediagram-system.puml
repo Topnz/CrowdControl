@@ -1,13 +1,8 @@
 @startuml klassediagram-system
-' Class diagram for the whole system, drawn from the code as it is now (checked 2026-12-07).
-' One package per Maven module / .NET project. Only finished stories and the current sprint are
-' shown; the demo data behind MainDbSeeder (DemoCatalogue etc.) is left out. ID-27 (zone capacity)
-' is drawn although it is not in sprint 4, since it is merged (decided by the user, 2026-12-07).
-' Sign-in (ID-19, sprint 5) is drawn from feat/id-19-sign-in (2026-12-09), and changing the
-' password (ID-30, sprint 5) from feat/id-30-change-password (2026-12-09), and signing out
-' (ID-32, sprint 5) from feat/id-32-sign-out (2026-12-09); the first sign-in (ID-31, sprint 5)
-' from feat/id-31-first-login (2026-12-10). History (ID-37/38, sprint 6) is drawn from
-' feature/id-37-38-history (2026-12-10).
+' Class diagram for the whole system, drawn from the code as it is now (checked 2026-12-10).
+' One package per Maven module / .NET project; only finished stories and the current sprint are shown.
+' Left out: the demo data behind MainDbSeeder (DemoCatalogue etc.), EF Core configurations and
+' migrations, Program.cs, App.razor and generated attributes.
 ' class-diagram.asta holds the same model in Astah.
 !include ../../styles/class-style.iuml
 left to right direction
@@ -1148,7 +1143,6 @@ package "dashboard (C#)" {
       + OnPolygonCompleted(coordinates : List<GeoPointDto>) : Task
     }
     class CapacityBadgeService {
-      - _badges : CapacityBadges
       + Changed : event Action
       + StartAsync() : Task
       + For(e : EventDto) : ZoneWarnings
@@ -1195,6 +1189,14 @@ package "dashboard (C#)" {
       + OnDeleted : EventCallback<Guid>
     }
     class PlaceSearch <<razor>>
+    class PasswordInput <<razor>> {
+      + Id : string
+      + Value : string?
+      + ValueChanged : EventCallback<string?>
+      + AutoComplete : string
+      + Invalid : bool
+      + DescribedBy : string?
+    }
     class SignIn <<razor>> {
       + ReturnUrl : string?
     }
@@ -1540,6 +1542,7 @@ MainLayout ..> SignInAddress
 SignIn --> AuthService
 SignIn ..> ReturnUrls : AfterSignIn()
 SignIn ..> AuthLayout
+SignIn ..> PasswordInput
 AuthService --> IAuthApi
 AuthService --> SessionStore
 SessionStore ..|> ITokenSource
@@ -1560,6 +1563,7 @@ Home --> EventListService
 Home ..> ZoneStatus : WarningShare
 Settings --> EventListService
 Settings ..> DataRetention
+Settings ..> PasswordInput
 ActiveEvent --> IEventsApi
 ActiveEvent --> IHeatmapFeed
 ActiveEvent --> MapService
