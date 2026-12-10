@@ -10,11 +10,14 @@ CrowdControl gives the organizer of an event, such as a festival, a live overvie
 - [Running it](#running-it)
   - [Quick look: the dashboard with fake data](#quick-look-the-dashboard-with-fake-data)
   - [The whole system on one machine](#the-whole-system-on-one-machine)
+  - [Data modes: real, sim and fake](#data-modes-real-sim-and-fake)
   - [Tests](#tests)
 
 ## About the project
 
-CrowdControl is the semester project of group 1 in **SEP3, "Semesterprojekt: Heterogene Systemer"**, Software Engineering, 3rd semester, VIA University College, autumn 2026. The course asks for a distributed, heterogeneous system built in Java and C# with several network protocols. The analysis, design and the reasoning behind them are in the project report; this README is a guide to the code and how to run it.
+CrowdControl is group 1's project in SEP3, "Semesterprojekt: Heterogene Systemer", on the 3rd semester of Software Engineering at VIA University College, autumn 2026. The task was to build a heterogeneous, distributed system: several parts written in Java and C# that run on their own and talk to each other over more than one network protocol.
+
+CrowdControl is our answer to that task. A Java server receives the participants' positions, a C# server counts them and keeps the history, and a C# dashboard shows the organizer the result live. The analysis, design and the reasons behind our choices are in the project report. This README explains where things are in the code and how to start the system.
 
 ## System overview
 
@@ -34,7 +37,7 @@ The parts talk over REST, AMQP (RabbitMQ) and SignalR. The contracts between the
 | Folder | Content |
 |---|---|
 | [`contracts/`](contracts/) | OpenAPI, AsyncAPI and JSON Schema contracts between the containers |
-| [`ingestion-server/`](ingestion-server/) | Java, Maven multi-module (`domain`, `application`, one module per adapter, `bootstrap`) |
+| [`ingestion-server/`](ingestion-server/) | Java, Maven multi-module: `domain`, `application`, one module per adapter, and `bootstrap`, the main module that holds the Spring Boot application, wires the others together and is the one that is started |
 | [`processing-server/`](processing-server/) | C# solution: `Domain`, `Application`, `Infrastructure.Persistence`, `Infrastructure.Messaging`, `Api`, and tests |
 | [`dashboard/`](dashboard/) | C# Blazor WebAssembly solution: `Core`, `Adapters`, `Dashboard` |
 | [`mobile-app/`](mobile-app/) | The participants' web app, served by the ingestion server |
@@ -81,7 +84,7 @@ Needs the .NET 10 SDK, Java 21 (JDK) and Docker.
 3. **Start the three applications**, each in its own terminal from the repository root:
 
    ```bash
-   # Ingestion server (port 8080); on Windows use .\mvnw.cmd
+   # Ingestion server (port 8080), started through its main module bootstrap; on Windows use .\mvnw.cmd
    cd ingestion-server && ./mvnw -pl bootstrap -am spring-boot:run -Dspring-boot.run.profiles=lokal
 
    # Processing server (port 5262)
@@ -104,6 +107,16 @@ Needs the .NET 10 SDK, Java 21 (JDK) and Docker.
    The festival appears under Active Events with live counts per zone. Stop it with Ctrl+C; it deletes the festival again (`-- --help` lists the options, e.g. `-- --keep`). The mobile app itself is at the link the ingestion server prints at startup; a real phone needs HTTPS for its location, which LAN mode provides (see the developer guide).
 
 Stop everything with Ctrl+C in each terminal and `docker compose down`.
+
+### Data modes: real, sim and fake
+
+The dashboard's address chooses where its data comes from, so each part can be shown without starting all of it. The choice is remembered in the browser until another one is given.
+
+| Address | Events and zones | Live counts | Needs |
+|---|---|---|---|
+| http://localhost:5111/?feed=real | From the processing server | From real positions (phones or the participant simulator) | The whole system |
+| http://localhost:5111/?feed=sim | From the processing server | Made up in the dashboard for the open event | Only the processing server |
+| http://localhost:5111/?feed=fake | Made up in the dashboard | Made up in the dashboard | Nothing; any password signs in as `organizer` |
 
 ### Tests
 
