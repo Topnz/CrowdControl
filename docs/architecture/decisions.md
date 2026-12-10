@@ -155,6 +155,25 @@ A zone's history is deleted with it (cascade); the event's history is kept. Zone
 - **First login (ID-31, decided 2026-12-10):** nothing is locked and the contract is unchanged. After sign-in with `mustChangePassword`, the dashboard opens Settings, and an amber "!" in the sidebar and an alert on Settings show until the password is changed. This breaks AC2 ("før resten af dashboardet kan bruges"); the team must reword it.
 - **Sign out (ID-32):** no Api call (stateless JWT; a copied token stays valid until it expires). `SessionStore.Cleared` stops the live feed and clears the sidebar circles; the same on a 401.
 
-### 9.18 User stories match the implementation (approved by the team 2026-12-10)
+### 9.18 User stories and consent text match the implementation (PR #84, approved by the team 2026-12-10)
 
-`user-stories.md` and the consent text in `mobile-app/index.html` describe what the system does (PR #84); this settled ID-17 (counts, not a heatmap). Jira should be updated from `user-stories.md`. Still open: ID-31's AC2, and the questions behind ID-22 (stop sharing outside the area?) and ID-41 (phone's or server's clock).
+`user-stories.md` and the consent text in `mobile-app/index.html` describe what the system does. The team reviewed the texts and the implementation as it is and approved them (2026-12-10); this settles ID-17 (counts, not a heatmap, `CLAUDE.md` §9.13). Jira can be updated with the texts in `user-stories.md`.
+
+| Story / UC | What it says |
+|---|---|
+| ID-15, ID-16, UC1 | The app sends coordinates, accuracy, time, the event's ID and a pseudonymous session ID (accuracy for ID-40, the event's ID for ingestion). |
+| ID-22 | Statuses "Starter deling …", "Deler position" and "Deler ikke". "Deler position" as long as the app sends positions, also when the server does not count them (e.g. outside the area; a message says why); "Deler ikke" when sharing is stopped or no position can be read or sent (`fix/id-22-sharing-status`). |
+| ID-20 | Only the event's zones are shown in the overview (every running event's snapshot reaches every dashboard until HeatmapSnapshot v2 has `eventId`). |
+| ID-40 | Positions less accurate than 50 m are not counted for the event area or the zones. |
+| ID-24 | The sidebar lists events with name and status; time span (tooltip) and zones (event page) can be seen for each event. |
+| ID-27 | At 90 % the zone is marked and the sidebar shows a lasting marking at the event (the amber circle) until the count drops. |
+| ID-17, UC5 | Participants in the event area and per zone on the map; the server aggregates positions into grid cells, used for the event area's total. |
+| ID-41 | Positions outside the area or time span (by the position's timestamp) are rejected and not stored. |
+| ID-37, UC6 | Replay of participant counts for the event and its zones (§1.4). |
+| ID-39, UC6 | History (counts per event and zone) is deleted after 24 months, and the whole event 24 months after it ended (§9.4). |
+
+**Consent text (`index.html`, ID-15/ID-17):** names the event's ID among the data sent (also in the lead above the button), says positions are sent "med jævne mellemrum, så ofte som arrangøren har valgt for eventet", and that positions are counted, and the counts stored, per event and zone.
+
+`afvigelser-user-stories.md`, `non-functional-requirements.md` (NFR-F1, F2, U3, P3, P6, L2) and `CLAUDE.md` (§1 epic ID-9, §1.3, §1.4, §9.13) follow these texts.
+
+**Still open:** ID-31's AC2 (§9.17); UC2 lists ID-20; the questions behind ID-22 (should the app stop outside the area?) and ID-41 (phone's clock or server's clock).
