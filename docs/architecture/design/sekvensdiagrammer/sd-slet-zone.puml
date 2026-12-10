@@ -90,8 +90,9 @@ Apply -> JRepo : createOrReplace(event)
 JRepo -> JRepo : DELETE FROM zones WHERE event_id = eventId,\nINSERT de resterende zoner
 
 note over Svc, MQ
-  Historikken: RecordHistoryService læser eventets zoner
-  i hvert vindue, så zonen får ingen nye historikrækker.
+  Historikken: RecordHistoryService gemmer LiveEventMonitors tal
+  (CountRunningEvents), og EventChanged har fjernet zonen dér,
+  så zonen får ingen nye historikrækker.
 end note
 
 @enduml

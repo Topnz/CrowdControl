@@ -536,7 +536,21 @@ One branch for both stories (decided by the user). ID-39 was done earlier (`Dele
 
 **Step 3, dashboard (2026-12-10):** the DTOs follow the contract (`EventHistoryDto` with `HistoryZoneCountDto`, `HistoryPeaksDto`); `IHistoryApi` has `GetHistoryAsync` and `GetPeaksAsync` (half-open ranges). `HttpHistoryApi` replaces `UnavailableHistoryApi` (deleted) outside `?feed=fake`; `AddHistoryApi(api)`. `FakeHistoryApi` gives one moment per send interval (was every 5 minutes) and computes peaks the same way as the Api. `Core/State/HistoryCalendar` gives the Day and Hour choices in the browser's time zone (days from the start until the end or now, hours stepped in UTC, so 23 or 25 on daylight saving days) and the Time labels (`HH:mm:ss`). `HistorySummary.For(event, moment, peaks)`: Now from the moment, Peak/Peak at from the day's peaks, names and capacities from the event, red when the day's peak was over the capacity. `PastEvent.razor`: Day → the day's peaks, then the hour of the day's peak and its moment are chosen first (the busiest moment, as before); Hour → that hour's moments; Time → the map and the table. Answers to an older choice are ignored. New texts: "Nothing has been recorded yet: the event has not started.", "Nothing was recorded in this hour.", "The history could not be loaded. Please try again later." and the note "Peak is the highest count on the chosen day. Zones whose peak went over their capacity are marked in red." Tests: `HistoryCalendarTests`, `HttpHistoryApiTests`, `HistoryContractTests` (new), `FakeHistoryApiTests`, `HistorySummaryTests` and `DataModeRegistrationTests` (changed); dashboard 262 → 281. Not tried in a browser yet: the browser tool could not open `localhost:5111` in this session.
 
-**Next:** step 4, diagrams and system tests for ID-37/38.
+**Step 4, diagrams (started 2026-12-10, approved by the user point by point):**
+- **Updated** (each rendered and looked at):
+  - `c3-processing-server.drawio`: RecordHistoryService + HistorySlots reads `CountRunningEvents`, and HistoryRecorder ticks every second. HistoryController + HistoryService are new, in a row of their own.
+  - `c3-dashboard.drawio`: PastEvent has dropdowns. IHistoryApi and HttpHistoryApi / FakeHistoryApi are new, in the free slots under PastEvent, whose edges now leave on its left side. State and Contracts are updated.
+  - `c2-containere.drawio`: the "Senere: historik" texts are replaced, and the two history endpoints are on the dashboard's edge.
+  - `sd-slet-zone.puml`: the history note.
+  - `klassediagram-system.puml` and `class-diagram.asta`: same content. ParticipantCounter and EventWindow are removed. LiveCounts, ZoneLiveCount, HistorySlots, HistoryService, the three records, HistoryController, HistoryMapping and the history DTOs on both sides are added, plus IHistoryApi, HttpHistoryApi, FakeHistoryApi, HistoryCalendar (HistoryDay, HistoryHour) and HistorySummary (HistoryRow).
+- **Astah pitfall:** a type expression must name an existing classifier as a whole (e.g. `Task<HistoryEntry?>`). The model keeps a placeholder class without a presentation for each one, so new placeholders were added in the same way.
+- **Still open:**
+  - `protocol-overview.puml`'s note gets `protocol-se-historik` once that protocol exists.
+  - The new diagrams (SSD, SD, protocol, C4 in Astah) wait for the user's answer.
+  - `c4-processing-aggregering.asta` (ID-20) still shows `ReceivePositionService` with a `ParticipantCounter` field. Ask before changing it.
+  - The system test.
+
+**Next:** the rest of step 4: the new diagrams for ID-37/38 and the system test.
 
 ## Appendix: setup notes from CLAUDE.md
 
