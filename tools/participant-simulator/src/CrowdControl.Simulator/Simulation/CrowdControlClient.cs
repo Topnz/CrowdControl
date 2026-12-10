@@ -15,6 +15,7 @@ public sealed class CrowdControlClient : IDisposable
     private readonly HttpClient _api;
     private readonly HttpClient _ingestion;
 
+    /// <summary>Creates the client for the Api and ingestion-server.</summary>
     public CrowdControlClient(Uri api, Uri ingestion)
     {
         _api = new HttpClient { BaseAddress = api, Timeout = TimeSpan.FromSeconds(15) };
@@ -77,6 +78,7 @@ public sealed class CrowdControlClient : IDisposable
         }
     }
 
+    /// <summary>POST /events: creates the festival (ID-13).</summary>
     public async Task<EventDto> CreateEventAsync(CreateEventRequestDto request, CancellationToken ct)
     {
         using HttpResponseMessage response = await _api.PostAsJsonAsync("events", request, ct);
@@ -84,6 +86,7 @@ public sealed class CrowdControlClient : IDisposable
         return (await response.Content.ReadFromJsonAsync<EventDto>(ct))!;
     }
 
+    /// <summary>POST /events/{eventId}/zones: adds a stage as a zone (ID-25).</summary>
     public async Task<ZoneDto> CreateZoneAsync(Guid eventId, CreateZoneRequestDto request, CancellationToken ct)
     {
         using HttpResponseMessage response = await _api.PostAsJsonAsync($"events/{eventId}/zones", request, ct);
@@ -163,6 +166,7 @@ public sealed class CrowdControlClient : IDisposable
         throw new SimulatorException($"{call} gave {(int)response.StatusCode} {response.StatusCode}: {body}");
     }
 
+    /// <summary>Closes both HTTP clients.</summary>
     public void Dispose()
     {
         _api.Dispose();
