@@ -46,7 +46,7 @@ class ActiveEventSync implements ApplicationRunner
     catch (RestClientException e)
     {
       // The cause's type (e.g. ConnectException) says more than its message, which can be null
-      log.warn("Couldnt sync any active events from processing-server, runs without them: {} ({})",
+      log.warn("Could not sync the active events from processing-server, running without them: {} ({})",
           e.getMessage(), e.getMostSpecificCause().getClass().getSimpleName());
     }
   }

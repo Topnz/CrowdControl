@@ -25,7 +25,7 @@ public class Position
   public Position(SessionId sessionId, GeoPoint geoPoint, double accuracy, Instant timestamp)
   {
     if (accuracy < 0)
-      throw new IllegalArgumentException("accuracy kan ikke være negativ");
+      throw new IllegalArgumentException("accuracy cannot be negative");
     this.sessionId = Objects.requireNonNull(sessionId, "sessionId");
     this.geoPoint = Objects.requireNonNull(geoPoint, "geoPoint");
     this.accuracy = accuracy;

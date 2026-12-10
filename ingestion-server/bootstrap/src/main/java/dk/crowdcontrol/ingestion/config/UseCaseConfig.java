@@ -45,7 +45,7 @@ class UseCaseConfig
   }
 
   /**
-   * @param activeEventRepository InMemoryActiveEventRepository
+   * @param activeEventRepository JdbcActiveEventRepository, or InMemoryActiveEventRepository with the "offline" profile
    * @return the use case used by EventInfoController; the system clock decides whether an event has ended
    */
   @Bean
