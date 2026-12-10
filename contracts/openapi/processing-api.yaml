@@ -72,7 +72,7 @@ paths:
       summary: List every event with its zones (called by the dashboard)
       description: |
         Upcoming, running and ended events, so the dashboard can show Active Events and
-        Past Events (ID-24, ID-37). The list is in no particular order: the dashboard decides
+        Past Events (ID-24, ID-38). The list is in no particular order: the dashboard decides
         from startTime and endTime which list an event belongs to, and sorts them, so an event
         moves to Past Events when its end time passes without a new call. Events are deleted
         24 months after they ended (ID-39), so the list does not grow without limit.
@@ -283,19 +283,73 @@ paths:
                 $ref: '#/components/schemas/HeatmapSnapshot'
         '204':
           description: No snapshot yet (the first one is taken 3 seconds after startup)
-  /history:
+  /events/{eventId}/history:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
     get:
-      summary: Get the heatmap history (called by the dashboard)
-      operationId: getHistory
+      summary: Get an event's history in a time range (ID-37)
+      description: |
+        The participant counts stored for the event and its zones from `from` (included) to `to`
+        (not included), oldest first. While an event runs, the server stores the live counts once
+        per send interval, at the event's start time plus a whole number of intervals, so the
+        dashboard can list the moments of a chosen hour and show the counts at one of them. Works
+        for running and ended events; an upcoming event has no entries. Counts are kept for
+        24 months (ID-39).
+      operationId: getEventHistory
       responses:
         '200':
-          description: Historiske heatmap-data
+          description: The entries in the range; an empty array of entries when nothing was stored in it
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HeatmapHistory'
+                $ref: '../schemas/rest/EventHistory.v1.json'
+        '400':
+          $ref: '#/components/responses/InvalidRange'
+        '404':
+          $ref: '#/components/responses/EventNotFound'
+  /events/{eventId}/history/peaks:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+    get:
+      summary: Get the highest counts in a time range (ID-37)
+      description: |
+        For the event and each zone, the highest count stored from `from` (included) to `to`
+        (not included) and the first moment it was reached. The dashboard asks for the chosen
+        day (Peak and Peak at on the History page).
+      operationId: getEventHistoryPeaks
+      responses:
+        '200':
+          description: The peaks in the range
+          content:
+            application/json:
+              schema:
+                $ref: '../schemas/rest/HistoryPeaks.v1.json'
+        '400':
+          $ref: '#/components/responses/InvalidRange'
+        '404':
+          $ref: '#/components/responses/EventNotFound'
 components:
   parameters:
+    From:
+      name: from
+      in: query
+      required: true
+      description: The start of the range, included (ISO 8601 with a time zone, e.g. 2026-07-01T10:00:00Z)
+      schema:
+        type: string
+        format: date-time
+    To:
+      name: to
+      in: query
+      required: true
+      description: The end of the range, not included; must be after from
+      schema:
+        type: string
+        format: date-time
     EventId:
       name: eventId
       in: path
@@ -320,6 +374,13 @@ components:
           schema:
             type: object
             description: ProblemDetails
+    InvalidRange:
+      description: "from or to is missing or not a date and time, or to is not after from. The errors are keyed by the parameter (from, to)."
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            description: ValidationProblemDetails
     Unauthorized:
       description: Missing, expired or invalid token, or wrong username or password (the answer does not say which)
       content: 
@@ -333,10 +394,6 @@ components:
       $ref: '../schemas/shared/common.v1.json#/$defs/Event'
     HeatmapSnapshot:
       $ref: '../schemas/signalr/HeatmapSnapshot.v1.json'
-    HeatmapHistory:
-      type: object
-      description: TODO – the fields are to be agreed in the team
-      properties: {}
   securitySchemes: 
     bearerAuth:
       type: http

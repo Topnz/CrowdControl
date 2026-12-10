@@ -4,9 +4,9 @@ Denne fil samler arkitektur, beslutninger og opsætning for CrowdControl-projekt
 
 > **Next session – start here (updated 2026-12-10). Claude must mention this box in the first reply of a session and update or remove it as the items are done:**
 >
-> **Sprint 5 is done (2026-12-10):** ID-27, ID-34, ID-19, ID-30, ID-31 and ID-32 are merged (PRs #77–#82); their steps and decisions are in `docs/architecture/decisions.md` §9.15–§9.17. **The next sprint is not known here: ask the user which stories it holds (and their Jira subtasks) before starting anything** (§10). History (ID-37/38) was on the backlog in sprint 5. Developer setup (Neon, machine state) is in §4.2.
+> **Sprint 6 is history: ID-37 and ID-38 (2026-12-10),** both on one branch, `feature/id-37-38-history` (decided by the user). Decisions and steps are in `decisions.md` §9.19: counts stored once per send interval with the live rule (`LiveEventMonitor`), day/hour/time dropdowns instead of playback, Peak for the chosen day. Steps 1 (contract, ID-37 reworded), 2 (processing-server) and 3 (dashboard) are done. Step 4 is under way: C2, both C3s, `sd-slet-zone`, both class diagrams and `c4-processing-aggregering.asta` are updated and pushed (draft PR). Left: new diagrams for ID-37/38 (SSD, SD, protocol, C4; ask the user which), `protocol-overview`'s note, and the system test (try History in a browser with `?feed=fake` and against a real main-db). Ask for the Jira subtasks of ID-37/38 when they are needed. ID-39 was done earlier. Sprint 5 (ID-27/34/19/30/31/32) is merged, §9.15–§9.17. Developer setup (Neon, machine state) is in §4.2.
 >
-> **First in every session:** `git fetch`, then merge `origin/main` into the branch you work on, then `git log --stat <last checked>..origin/main -- processing-server/src dashboard/src ingestion-server mobile-app contracts`, and for each new commit check whether it changes something a diagram describes (controllers, endpoints, services, ports, pages, components, `contracts/`, tables, RabbitMQ messages); add those to the story's list before going on. Last checked against main at `be2efdb` (2026-12-10: all of sprint 5 and PR #84 merged; PR #84 changed only texts, no diagram).
+> **First in every session:** `git fetch`, then merge `origin/main` into the branch you work on, then `git log --stat <last checked>..origin/main -- processing-server/src dashboard/src ingestion-server mobile-app contracts`, and for each new commit check whether it changes something a diagram describes (controllers, endpoints, services, ports, pages, components, `contracts/`, tables, RabbitMQ messages); add those to the story's list before going on. Last checked against main at `5bc21fe` (2026-12-10: PR #87 and the ID-22 status text; their diagrams were updated in those PRs).
 >
 > **Left from sprint 5 (2026-12-10):**
 > - **Jira:** every sprint 5 story and subtask can go to Done: ID-34 (ID-238/212/197), ID-19 (ID-237/198/231/213), ID-27 (ID-202/208/203/205/206/207), ID-30 (ID-227/232/225/200/228/226), ID-32 (ID-234/201/235/233/236) and ID-230 (JWT, done with ID-19), ID-31 (ID-219/199/220/218/224).
@@ -63,7 +63,7 @@ CrowdControl viser et live overblik over, hvor deltagere befinder sig til et eve
 | Ingestion-server → Processing-server | Henter aktive events ved opstart | REST, JSON/HTTPS |
 | Processing-server → Main Database | Læser/skriver bruger, events, zoner, historik | EF Core, SQL |
 | Processing-server → Dashboard | Pusher live-opdateringer | SignalR, WebSocket |
-| Dashboard → Processing-server | `GET /heatmap`, `/events`, `/events/{eventId}/zones`; history is planned (`HeatmapHistory` is still TODO, ID-37/38) | REST, JSON/HTTPS |
+| Dashboard → Processing-server | `GET /heatmap`, `/events`, `/events/{eventId}/zones`; `/events/{eventId}/history` and `…/history/peaks` (ID-37, in the contract; being built) | REST, JSON/HTTPS |
 
 **Epics** (Jira-projekt `ID`; stories, acceptkriterier og use case-resuméer i `docs/architecture/analyse/krav/user-stories.md`)
 
@@ -120,7 +120,7 @@ The EER and GR diagrams follow this model: `Organizer`, `Event` (natural key `na
 
 The team's Balsamiq mockup is the **target design for the finished dashboard** (Balsamiq Cloud, project **SEP3**, board "New board 1", <https://balsamiq.cloud/svx64zp/p4fmaj5/rA310>, readable with the Balsamiq MCP tools). Export and screen-by-screen description: `docs/architecture/design/balsamiq/board.png` and `README.md` there. The pages in `dashboard/src/CrowdControl.Dashboard/Pages/` follow its screens. Points still open against it:
 
-- History needs zone counts over time (Now, Peak, Peak at); `HeatmapHistory` is still `TODO` (ID-37/38).
+- History: the counts at a chosen moment (day, hour, time) and the day's Peak/Peak at, not From/To (ID-37, §9.19; departs from Balsamiq, accepted by the user).
 - A participant count for the whole event area is today the sum of the snapshot's `cells`.
 - Read-only values in Settings (90 %, 50 m, 24 months, time zone, next automatic deletion) must match the fixed values in the code.
 - Password rule "at least 10 characters" (ID-30). ID-31 has no screen on the board.
@@ -235,8 +235,8 @@ Projects: `CrowdControl.Domain`, `CrowdControl.Application` (one folder per use 
 
 A client, so no domain layer (business rules stay in processing-server); ports & adapters on a small scale:
 
-- **`CrowdControl.Dashboard.Core`** (no packages): `Contracts/` (DTOs written against `contracts/`), `Ports/` (`IHeatmapFeed`, `IEventsApi`, provisional `IHistoryApi`, `IAuthApi`), `State/` (UI state and pure UI logic: `EventLists`, `ZoneStatus`, `CapacityBadges`, `HistorySummary`, `SendIntervals`, `DataRetention`, …).
-- **`CrowdControl.Dashboard.Adapters`**: real adapters (`SignalRHeatmapFeed`, `HttpEventsApi`, `HttpAuthApi`, `AuthorizationMessageHandler`), a fake per port (`FakeHeatmapFeed`, `FakeEventsApi`, `FakeHistoryApi`, `FakeAuthApi`, `FakeSmukfest`), `ApiAddress`, `AddHeatmapFeed()`/`AddEventsApi()`/`AddHistoryApi()`. Must run in WebAssembly.
+- **`CrowdControl.Dashboard.Core`** (no packages): `Contracts/` (DTOs written against `contracts/`), `Ports/` (`IHeatmapFeed`, `IEventsApi`, `IHistoryApi`, `IAuthApi`), `State/` (UI state and pure UI logic: `EventLists`, `ZoneStatus`, `CapacityBadges`, `HistorySummary`, `SendIntervals`, `DataRetention`, …).
+- **`CrowdControl.Dashboard.Adapters`**: real adapters (`SignalRHeatmapFeed`, `HttpEventsApi`, `HttpHistoryApi`, `HttpAuthApi`, `AuthorizationMessageHandler`), a fake per port (`FakeHeatmapFeed`, `FakeEventsApi`, `FakeHistoryApi`, `FakeAuthApi`, `FakeSmukfest`), `ApiAddress`, `AddHeatmapFeed()`/`AddEventsApi()`/`AddHistoryApi()`. Must run in WebAssembly.
 - **`CrowdControl.Dashboard`**: Blazor WASM (Pages, Components, Layout, `Services/MapService` with JS interop to `map.js`); `Program.cs` is the composition root.
 
 New Api calls from the dashboard become a port in Core, a real adapter and a fake in Adapters, and start in `contracts/` (§10). No automatic page tests (no bUnit).
@@ -264,7 +264,7 @@ New Api calls from the dashboard become a port in Core, a real adapter and a fak
 Short summaries; the full notes per story (steps, manual checks, test runs) are in `docs/architecture/decisions.md` under the same number.
 
 **Open to-dos (not in a sprint; only when a story needs them, §10):**
-- **Fields in `contracts/`** still missing: `HeatmapHistory` (ID-37/38), HeatmapSnapshot v2.
+- **Fields in `contracts/`** still missing: HeatmapSnapshot v2 (history is in the contract since sprint 6, §9.19).
 - **HeatmapSnapshot v2:** open decisions are `eventId` in the snapshot and `zoneId` per zone, keep `timestamp`/`eventName`, maybe `windowSeconds`, rename `x`/`y` to `column`/`row`, a `level` per zone (the 90 % rule moves to processing-server, §9.13), and whether `cells` stays or the snapshot sends the event total directly (ID-17, §9.13). Remove `zoneIds` in `PositionReceived.v2`. Background: `decisions.md` §9.
 - Make acceptance criteria measurable (SMART).
 - Central package management (`Directory.Packages.props` in both C# solutions).
@@ -305,7 +305,7 @@ A missing event gives `EventNotFoundException` → 404 ProblemDetails "Event not
 - Tables follow the GR diagram: `organizers`, `events`, `event_perimeters`, `zones`, `zone_boundaries`, `history_entries`, `zone_history_entries` (migration `InitialGrSchema`).
 - The Event aggregate is stored through persistence records (`Entities/`, `EventRecordMapping`) with a `corner_no` column; history and `Organizer` are mapped directly. Alternate keys are unique indexes (name + start time can be edited). Compositions cascade on delete. `UpdateAsync` adds, updates and deletes zone rows to match the domain event.
 - **ID-39:** `DeleteExpiredHistoryService` (run by `ExpiredHistoryCleaner` at startup and daily) deletes history older than 24 months and events that ended more than 24 months ago (cascade).
-- **Zones in history:** `RecordHistoryService` reads each event's zones per window and counts a participant in a zone if one of their positions is inside it; every zone gets an entry each window, also 0. Positions for events not in main-db are skipped.
+- **History is the live counts (ID-37, §9.19):** `RecordHistoryService` (ticked every second by `HistoryRecorder`) stores `LiveEventMonitor`'s counts once per send interval at the event's start + k × interval (`HistorySlots`), also 0, for the event and every zone; not within one window after the Api started (no false drop), and a moment already in main-db is not stored again. `HistoryService` reads a range (from included, to not) and the peaks for `GET /events/{eventId}/history` and `…/peaks`.
 - **Demo data:** `MainDbSeeder` fills an **empty** main-db once (Development/Offline, `Database` mode, `Seed:DemoData = true`); 35 Danish events (`Seeding/DemoCatalogue.cs`). On shared Neon, whoever starts first against an empty database seeds it for the team.
 
 ### 9.5 Ingestion's event-db
@@ -347,7 +347,7 @@ A missing event gives `EventNotFoundException` → 404 ProblemDetails "Event not
 
 ### 9.12 Dashboard pages
 
-Every Balsamiq screen is built. Create and Edit Event are one page (`EventEditor.razor`, `/create-event`, `/edit-event/{id}`); Active Event `/events/{id}`; History `/history/{id}` (`PastEvent.razor`, provisional `IHistoryApi`, only `FakeHistoryApi` answers; against the real Api it says history is not available); Settings; Sign In (`AuthLayout`, ID-19). Sidebar order: running then upcoming events; Past Events most recently ended first; an event moves when its end time passes. Fake data is a made-up Smukfest (`FakeSmukfest`). The quick guide on Home and ID-27 disagree (reaches capacity vs. 90 %). Full UI notes and the design profile: `decisions.md` §9.12.
+Every Balsamiq screen is built. Create and Edit Event are one page (`EventEditor.razor`, `/create-event`, `/edit-event/{id}`); Active Event `/events/{id}`; History `/history/{id}` (`PastEvent.razor`: Day, Hour and Time dropdowns from `Core/State/HistoryCalendar` in the browser's time zone, the chosen hour's moments and the day's peaks through `IHistoryApi`, ID-37, §9.19); Settings; Sign In (`AuthLayout`, ID-19). Sidebar order: running then upcoming events; Past Events most recently ended first; an event moves when its end time passes. Fake data is a made-up Smukfest (`FakeSmukfest`). The quick guide on Home and ID-27 disagree (reaches capacity vs. 90 %). Full UI notes and the design profile: `decisions.md` §9.12.
 
 ### 9.13 Open team decisions
 

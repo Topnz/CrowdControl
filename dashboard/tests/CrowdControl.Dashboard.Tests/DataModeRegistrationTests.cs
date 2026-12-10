@@ -12,8 +12,8 @@ namespace CrowdControl.Dashboard.Tests;
 public class DataModeRegistrationTests
 {
     [Theory]
-    [InlineData(DataMode.Real, typeof(SignalRHeatmapFeed), typeof(HttpEventsApi), typeof(UnavailableHistoryApi))]
-    [InlineData(DataMode.SimulatedPositions, typeof(SimulatedHeatmapFeed), typeof(HttpEventsApi), typeof(UnavailableHistoryApi))]
+    [InlineData(DataMode.Real, typeof(SignalRHeatmapFeed), typeof(HttpEventsApi), typeof(HttpHistoryApi))]
+    [InlineData(DataMode.SimulatedPositions, typeof(SimulatedHeatmapFeed), typeof(HttpEventsApi), typeof(HttpHistoryApi))]
     [InlineData(DataMode.AllFake, typeof(FakeHeatmapFeed), typeof(FakeEventsApi), typeof(FakeHistoryApi))]
     public async Task EachMode_GivesItsDataSources(DataMode mode, Type feed, Type events, Type history)
     {
@@ -59,7 +59,7 @@ public class DataModeRegistrationTests
         services.AddHeatmapFeed(api);
         services.AddEventsApi(api);
         services.AddAuthApi(api);
-        services.AddHistoryApi();
+        services.AddHistoryApi(api);
         // The real feed sends the session's token (ID-19); no one is signed in here
         services.AddScoped<ITokenSource>(_ => new NoToken());
         ServiceProvider provider = services.BuildServiceProvider();

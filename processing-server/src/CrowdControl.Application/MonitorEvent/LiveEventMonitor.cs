@@ -142,5 +142,51 @@ public sealed class LiveEventMonitor : ILiveEventMonitor
         return snapshots;
     }
 
+    /// <summary>
+    /// The live counts of every running event at <paramref name="nowUtc"/>, by zone ID, for
+    /// history (ID-37): the same participants as in <see cref="TakeSnapshots"/>, so history shows
+    /// what the organizer saw live. A running event without participants gives 0. Changes
+    /// nothing: forgetting old participants and ended events is left to <see cref="TakeSnapshots"/>.
+    /// </summary>
+    public IReadOnlyList<LiveCounts> CountRunningEvents(DateTime nowUtc)
+    {
+        List<LiveCounts> counts = new List<LiveCounts>();
+        lock (_lock)
+        {
+            foreach (Event monitoredEvent in _events.Values)
+            {
+                if (monitoredEvent.StartTime > nowUtc || monitoredEvent.EndTime <= nowUtc)
+                {
+                    continue;
+                }
+
+                DateTime oldestCounted = nowUtc - WindowFor(monitoredEvent);
+                List<GeoPoint> counted = _positions.TryGetValue(monitoredEvent.Id, out Dictionary<Guid, LatestPosition>? sessions)
+                    ? sessions.Values
+                        .Where(latest => latest.ReceivedAtUtc >= oldestCounted)
+                        .Select(latest => latest.Position)
+                        .ToList()
+                    : new List<GeoPoint>();
+
+                // The domain's rule, as in GridAggregator: a participant in overlapping zones, or
+                // on an edge two zones share, counts in each of them
+                List<ZoneLiveCount> zones = monitoredEvent.Zones
+                    .Select(zone => new ZoneLiveCount(zone.Id, counted.Count(zone.Boundary.Contains)))
+                    .ToList();
+                counts.Add(new LiveCounts(monitoredEvent, counted.Count, zones));
+            }
+        }
+        return counts;
+    }
+
     private sealed record LatestPosition(GeoPoint Position, DateTime ReceivedAtUtc);
 }
+
+/// <summary>One running event's live counts at a moment (ID-37).</summary>
+/// <param name="Event">The event as the monitor knows it, with its current zones and send interval.</param>
+/// <param name="ParticipantCount">Distinct participants counted in the event.</param>
+/// <param name="Zones">One count per zone of the event, also 0.</param>
+public sealed record LiveCounts(Event Event, int ParticipantCount, IReadOnlyList<ZoneLiveCount> Zones);
+
+/// <summary>Distinct participants counted in one zone.</summary>
+public sealed record ZoneLiveCount(Guid ZoneId, int ParticipantCount);

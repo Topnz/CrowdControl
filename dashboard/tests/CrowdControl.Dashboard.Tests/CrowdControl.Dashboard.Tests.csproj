@@ -33,6 +33,8 @@
     <None Include="..\..\..\contracts\schemas\rest\LoginRequest.v1.json" Link="contracts\LoginRequest.v1.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\contracts\schemas\rest\LoginResponse.v1.json" Link="contracts\LoginResponse.v1.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\contracts\schemas\rest\ChangePasswordRequest.v1.json" Link="contracts\ChangePasswordRequest.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\contracts\schemas\rest\EventHistory.v1.json" Link="contracts\EventHistory.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\contracts\schemas\rest\HistoryPeaks.v1.json" Link="contracts\HistoryPeaks.v1.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\contracts\schemas\shared\common.v1.json" Link="contracts\common.v1.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

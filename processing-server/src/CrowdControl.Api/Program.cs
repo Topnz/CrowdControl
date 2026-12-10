@@ -6,6 +6,7 @@ using CrowdControl.Application.ManageEvent;
 using CrowdControl.Application.MonitorEvent;
 using CrowdControl.Application.RecordHistory;
 using CrowdControl.Application.SignIn;
+using CrowdControl.Application.ViewHistory;
 using CrowdControl.Infrastructure.Messaging;
 using CrowdControl.Infrastructure.Persistence;
 using CrowdControl.Infrastructure.Persistence.Seeding;
@@ -46,9 +47,11 @@ builder.Services.AddSingleton<ILiveEventMonitor>(sp => sp.GetRequiredService<Liv
 builder.Services.AddScoped<LiveOverviewService>();
 builder.Services.AddSingleton<LatestHeatmap>();
 builder.Services.AddHostedService<HeatmapBroadcaster>();
-builder.Services.AddSingleton<ParticipantCounter>();
+// History (ID-37): the live counts stored once per send interval, and read by the History page
+builder.Services.AddSingleton<HistorySlots>();
 builder.Services.AddScoped<RecordHistoryService>();
 builder.Services.AddHostedService<HistoryRecorder>();
+builder.Services.AddScoped<HistoryService>();
 builder.Services.AddScoped<DeleteExpiredHistoryService>();
 builder.Services.AddHostedService<ExpiredHistoryCleaner>();
 builder.Services.AddSingleton<IReceivePositionUseCase, ReceivePositionService>();
