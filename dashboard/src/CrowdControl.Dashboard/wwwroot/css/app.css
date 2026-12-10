@@ -233,6 +233,10 @@ h1:focus {
     table-layout: fixed;
 }
 
+/* Wide enough for Draw on map + Add zone and for Redraw + Confirm + Delete; the other columns
+   share the rest, so the buttons never stick out of the card */
+.cc-zones-card__actions-col { width: 19rem; }
+
 .edit-confirm-button {
   width: 90px;
   min-width: 90px;

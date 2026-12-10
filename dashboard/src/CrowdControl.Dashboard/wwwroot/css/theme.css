@@ -314,7 +314,8 @@ body {
 /* The logo image (img/crowdcontrol-logo.svg) inside .cc-sidebar__logo; it links to Home */
 .cc-sidebar__logo-img {
     display: block;
-    width: 100%;                       /* the sidebar's full width minus the brand's padding */
+    width: 100%;
+    max-width: 11rem;                  /* also when the sidebar is stacked above the page */
     height: auto;
 }
 
