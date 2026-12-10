@@ -17,6 +17,7 @@ public static class PositionMessage
         RespectNullableAnnotations = true
     };
 
+    /// <summary>Reads a PositionReceived message from the positions queue.</summary>
     /// <exception cref="JsonException">If the message is not valid JSON or is missing fields.</exception>
     public static PositionReceived Deserialize(ReadOnlySpan<byte> body)
     {
