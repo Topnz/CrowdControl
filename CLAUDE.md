@@ -352,6 +352,8 @@ Every Balsamiq screen is built. Create and Edit Event are one page (`EventEditor
 
 Questions the whole team has to decide. They are written down here so everyone can see them; nothing below is decided yet. When the team has decided, write the decision and the date here, and do what it says.
 
+**Update 2026-12-10:** on the user's request, ID-17, UC5 and UC6 in `user-stories.md` and the consent text in `mobile-app/index.html` now say counts instead of a heatmap/grid cells (branch `docs/user-stories-wording`). Confirm with the team before Jira is changed; §1, §1.3 and §1.4 are not changed yet.
+
 **ID-17 after the heatmap dots (raised 2026-12-04).** Since PR #65 (ID-20), the live map in the dashboard shows participant counts instead of heatmap dots: each zone's count against its capacity, and the event area's total. ID-17 was accepted with:
 
 - *Beskrivelse:* "Dashboardet viser et heatmap over eventets område, hvor positioner er samlet i grid-celler, og antal deltagere pr. zone."
