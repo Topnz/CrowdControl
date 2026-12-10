@@ -11,6 +11,6 @@ public class EventNotFoundException extends RuntimeException
   /** @param eventId the ID the mobile app asked for; included in the response */
   public EventNotFoundException(UUID eventId)
   {
-    super("Event " + eventId + " findes ikke eller er afsluttet");
+    super("Event " + eventId + " does not exist or has ended");
   }
 }

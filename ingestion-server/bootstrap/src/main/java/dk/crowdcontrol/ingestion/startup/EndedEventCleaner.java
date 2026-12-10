@@ -39,7 +39,7 @@ class EndedEventCleaner
     }
     catch (DataAccessException e)
     {
-      log.warn("Couldnt delete ended events from event-db, tries again later: {}",
+      log.warn("Could not delete ended events from event-db, trying again later: {}",
           e.getMostSpecificCause().getMessage());
     }
   }

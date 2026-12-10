@@ -42,7 +42,7 @@ public class ReceivePositionService implements ReceivePositionUseCase
   {
     // 1. Find the event, since it decides the rate limit
     Event event = activeEventRepository.findById(eventId)
-        .orElseThrow(() -> new OutsideActiveEventException("Event " + eventId + " findes ikke"));
+        .orElseThrow(() -> new OutsideActiveEventException("Event " + eventId + " does not exist"));
 
     // 2. Rate limit with the event's send interval (ID-28). Before the area check, so a position
     //    outside the area also uses the device's allowance and cannot be sent as often as the client likes
@@ -52,7 +52,7 @@ public class ReceivePositionService implements ReceivePositionUseCase
     // 3. Filter against the event's area and time span, and find the zones (the rule lives in the domain)
     FilteredPosition filteredPosition = FilteredPosition.from(event, position)
         .orElseThrow(() -> new OutsideActiveEventException(
-            "Positionen ligger uden for område eller tidsrum for event " + eventId));
+            "The position is outside the area or time span of event " + eventId));
 
     // 4. Forward to processing-server
     positionPublisher.publish(filteredPosition);

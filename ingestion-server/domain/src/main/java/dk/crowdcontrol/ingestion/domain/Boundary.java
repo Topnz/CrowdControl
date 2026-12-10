@@ -19,7 +19,7 @@ public class Boundary
   public Boundary(List<GeoPoint> geoPoints)
   {
     if (geoPoints == null || geoPoints.size() < 3)
-      throw new IllegalArgumentException("En polygon skal have mindst 3 hjørner");
+      throw new IllegalArgumentException("A polygon must have at least 3 corners");
     this.geoPoints = List.copyOf(geoPoints);
     this.polygon = toPolygon(this.geoPoints);
   }
