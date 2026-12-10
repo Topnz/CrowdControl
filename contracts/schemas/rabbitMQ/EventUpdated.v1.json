@@ -2,6 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://crowdcontrol.dk/schemas/rabbitMQ/EventUpdated.v1.json",
   "title": "EventUpdated",
-  "description": "Et event eller en af dets zoner er ændret, oprettet eller slettet i processing-server (C# -> Java). Indeholder hele eventet inkl. den aktuelle zoneliste, som erstatter ingestion-serverens kopi.",
+  "description": "An event, or one of its zones, was changed, created or deleted in processing-server (C# -> Java). Holds the whole event with its current zones, which replace ingestion-server's copy.",
   "$ref": "../shared/common.v1.json#/$defs/Event"
 }

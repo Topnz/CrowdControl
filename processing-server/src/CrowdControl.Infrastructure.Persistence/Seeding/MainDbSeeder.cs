@@ -5,17 +5,20 @@ using Microsoft.EntityFrameworkCore;
 namespace CrowdControl.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Fills an empty main-db with demo data, so the dashboard and history playback have something
+/// Fills an empty main-db with demo data, so the dashboard and History have something
 /// to show: the events of <see cref="DemoCatalogue"/> (5 running, 10 upcoming and 20 ended, at
 /// real venues in Denmark) with their zones, and history entries for the time that has passed.
 /// Runs only when the events table is empty, so it seeds once and never touches real data. All
 /// data is built through the domain, so it follows the same rules as data created through the Api
-/// (zones inside the area, unique names, ...). The organizer account is not seeded here (separate
-/// to-do, the password must come from configuration).
+/// (zones inside the area, unique names, ...). The organizer account is not seeded here: it is
+/// created at startup from configuration (OrganizerAccountSeeder, CLAUDE.md §9.15).
 /// </summary>
 public static class MainDbSeeder
 {
-    /// <summary>Minutes between two seeded history entries, as the Api's history job.</summary>
+    /// <summary>
+    /// Minutes between two seeded history entries. The Api stores one per send interval; demo data
+    /// uses a longer step to stay small.
+    /// </summary>
     public const int HistoryStepMinutes = 5;
 
     // How busy each kind of event is in each hour of the day (Danish time), as a share of its peak
@@ -37,6 +40,7 @@ public static class MainDbSeeder
         0.62, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 1.00, 0.95, 0.80, 0.60, 0.40
     ];
 
+    /// <summary>Adds the demo events, their zones and their history if main-db has no events.</summary>
     /// <returns>True if demo data was added, false if main-db already had events.</returns>
     public static async Task<bool> SeedIfEmptyAsync(MainDbContext db, DateTime utcNow, CancellationToken ct)
     {

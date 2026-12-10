@@ -1,16 +1,31 @@
 namespace CrowdControl.Domain;
 
+/// <summary>
+/// An event with its area and zones (ID-13). It validates itself on construction; its ID is given when
+/// it is saved.
+/// </summary>
 public class Event
 {
+    /// <summary>The event's ID; empty until the event is saved.</summary>
     public Guid Id { get; private set; }
+    /// <summary>The event's name.</summary>
     public string Name { get; private set; }
+    /// <summary>When the event starts (UTC).</summary>
     public DateTime StartTime { get; private set; }
+    /// <summary>When the event ends (UTC); after the start.</summary>
     public DateTime EndTime { get; private set; }
+    /// <summary>How often the mobile app sends its position, in seconds; at least 1.</summary>
     public int SendInterval { get; private set; }
+    /// <summary>The event's area.</summary>
     public Boundary Perimeter { get; private set; }
     private List<Zone> _zones = [];
+    /// <summary>The event's zones.</summary>
     public IReadOnlyList<Zone> Zones => _zones.AsReadOnly();
 
+    /// <summary>
+    /// Creates an event. Throws ArgumentException for an empty name, an end not after the start or a
+    /// send interval below 1.
+    /// </summary>
     public Event(string name, DateTime startTime, DateTime endTime,
         int sendInterval, Boundary perimeter)
     {
@@ -61,6 +76,9 @@ public class Event
         ArgumentNullException.ThrowIfNull(perimeter);
     }
 
+    /// <summary>
+    /// Gives a new event its ID when it is saved; throws InvalidOperationException if it has one.
+    /// </summary>
     public void AssignId(Guid id)
     {
         if (Id != Guid.Empty)

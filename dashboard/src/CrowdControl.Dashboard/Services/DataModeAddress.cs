@@ -15,6 +15,7 @@ namespace CrowdControl.Dashboard.Services;
 /// </summary>
 public sealed class DataModeAddress(NavigationManager navigation, IJSRuntime js, CurrentDataMode current)
 {
+    /// <summary>Starts keeping the address bar in step after every navigation.</summary>
     public async Task StartAsync()
     {
         navigation.LocationChanged += OnLocationChanged;

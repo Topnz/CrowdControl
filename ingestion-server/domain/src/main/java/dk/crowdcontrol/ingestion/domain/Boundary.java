@@ -19,7 +19,7 @@ public class Boundary
   public Boundary(List<GeoPoint> geoPoints)
   {
     if (geoPoints == null || geoPoints.size() < 3)
-      throw new IllegalArgumentException("En polygon skal have mindst 3 hjørner");
+      throw new IllegalArgumentException("A polygon must have at least 3 corners");
     this.geoPoints = List.copyOf(geoPoints);
     this.polygon = toPolygon(this.geoPoints);
   }
@@ -34,6 +34,11 @@ public class Boundary
    * Determines whether the point lies inside the polygon.
    * Treats lat/lon as planar coordinates (x = longitude, y = latitude), which
    * is accurate enough for areas the size of a festival.
+   *
+   * <p>A point exactly on an edge may count as outside here (Path2D's rule), while
+   * processing-server's Boundary.Contains counts it as inside. The difference is a strip far
+   * narrower than a phone's accuracy, so a position on the event's very edge may be rejected
+   * with 422 here although it would have counted there.
    *
    * @param point the point to check
    * @return true if the point lies inside the polygon

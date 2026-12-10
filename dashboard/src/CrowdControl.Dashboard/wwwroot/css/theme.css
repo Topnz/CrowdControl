@@ -317,6 +317,7 @@ body {
     width: 100%;
     max-width: 11rem;                  /* also when the sidebar is stacked above the page */
     height: auto;
+    margin-inline: auto;               /* centred in the sidebar */
 }
 
 .cc-sidebar__section {
@@ -1403,7 +1404,7 @@ body {
 .cc-event-status strong { color: var(--cc-text); }
 
 /* ------------------------------------------------------------------ */
-/* 11. Alerts, dialogs and toasts                                     */
+/* 11. Alerts and dialogs                                             */
 /* ------------------------------------------------------------------ */
 
 /* Inline message, e.g. "Wrong username or password" or "Api cannot be reached" */

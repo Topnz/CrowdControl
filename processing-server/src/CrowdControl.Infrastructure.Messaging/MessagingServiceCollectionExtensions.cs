@@ -4,8 +4,12 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CrowdControl.Infrastructure.Messaging;
 
+/// <summary>Registers RabbitMQ messaging (AddRabbitMqMessaging).</summary>
 public static class MessagingServiceCollectionExtensions
 {
+    /// <summary>
+    /// Registers the position consumer and the event-change publisher with the "RabbitMq" section.
+    /// </summary>
     public static IServiceCollection AddRabbitMqMessaging(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<RabbitMqOptions>(configuration.GetSection("RabbitMq"));

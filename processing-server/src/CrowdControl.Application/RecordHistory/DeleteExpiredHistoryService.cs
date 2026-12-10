@@ -10,11 +10,15 @@ namespace CrowdControl.Application.RecordHistory;
 /// </summary>
 public class DeleteExpiredHistoryService
 {
+    /// <summary>
+    /// How long history and ended events are kept, in months; also stated on the consent page.
+    /// </summary>
     public const int RetentionMonths = 24;
 
     private readonly IHistoryRepository _history;
     private readonly IEventRepository _events;
 
+    /// <summary>Creates the service for the history and the events in main-db.</summary>
     public DeleteExpiredHistoryService(IHistoryRepository history, IEventRepository events)
     {
         _history = history;
@@ -36,6 +40,9 @@ public class DeleteExpiredHistoryService
         return new ExpiredDataDeleted(events, entries);
     }
 
+    /// <summary>
+    /// The moment before which data is deleted: <paramref name="now"/> minus 24 months.
+    /// </summary>
     public static DateTime CutoffFor(DateTime now) => now.AddMonths(-RetentionMonths);
 }
 

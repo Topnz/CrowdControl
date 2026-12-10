@@ -4,8 +4,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CrowdControl.Infrastructure.Persistence.Database;
 
+/// <summary>The organizer accounts in main-db's table organizers.</summary>
 public class EfOrganizerRepository(MainDbContext db) : IOrganizerRepository
 {
+    /// <inheritdoc />
     public async Task<Organizer?> GetByUsernameAsync(string username,
         CancellationToken ct)
     {
@@ -16,12 +18,14 @@ public class EfOrganizerRepository(MainDbContext db) : IOrganizerRepository
         return organizer;
     }
 
+    /// <inheritdoc />
     public async Task AddAsync(Organizer organizer, CancellationToken ct)
     {
         db.Organizers.Add(organizer);
         await db.SaveChangesAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task UpdateAsync(Organizer organizer, CancellationToken ct)
     {
         // GetByUsernameAsync does not track, so load the stored row and copy the values onto it;

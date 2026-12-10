@@ -5,23 +5,29 @@ using CrowdControl.Dashboard.Core.Ports;
 
 namespace CrowdControl.Dashboard.Adapters;
 
+/// <summary>
+/// The real IAuthApi: POST /auth/login and POST /auth/change-password on the Api (ID-19, ID-30).
+/// </summary>
 public class HttpAuthApi : IAuthApi
 {
     private readonly ApiAddress _api;
     private readonly HttpClient _httpClient;
 
+    /// <summary>Creates the client for the Api's address.</summary>
     public HttpAuthApi(ApiAddress api, HttpClient httpClient)
     {
         _api = api;
         _httpClient = httpClient;
     }
 
+    /// <inheritdoc />
     public async Task<LoginResponseDto?> SignInAsync(LoginRequestDto request, CancellationToken cancellationToken = default)
     {
         using HttpResponseMessage response = await _httpClient.PostAsJsonAsync(_api.Resolve("/auth/login"), request, cancellationToken);
         return await ReadAsync<LoginResponseDto>(response, cancellationToken);
     }
 
+    /// <inheritdoc />
     public async Task<LoginResponseDto?> ChangePasswordAsync(ChangePasswordRequestDto request, CancellationToken cancellationToken = default)
     {
         using HttpResponseMessage response = await _httpClient.PostAsJsonAsync(_api.Resolve("/auth/change-password"), request, cancellationToken);

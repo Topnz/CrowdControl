@@ -39,6 +39,7 @@ public sealed class ZoneStatus
         Capacity = capacity;
     }
 
+    /// <summary>The zone.</summary>
     public ZoneDto Zone { get; }
 
     /// <summary>The latest count, or null when the snapshot has no count for the zone.</summary>
@@ -52,6 +53,7 @@ public sealed class ZoneStatus
         ? (int)Math.Round(100.0 * count / capacity, MidpointRounding.AwayFromZero)
         : null;
 
+    /// <summary>The zone's level: none, ok, warning (90 % or more) or over capacity (ID-27).</summary>
     public ZoneLevel Level => LevelFor(Count, Capacity);
 
     /// <summary>How full a zone with this count and capacity is; also used for history (ID-38).</summary>

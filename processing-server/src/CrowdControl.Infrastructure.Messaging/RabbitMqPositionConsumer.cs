@@ -41,7 +41,7 @@ public class RabbitMqPositionConsumer(
         consumer.ReceivedAsync += (_, delivery) => HandleDeliveryAsync(channel, delivery, stoppingToken);
 
         await channel.BasicConsumeAsync(_options.PositionsQueue, autoAck: false, consumer, stoppingToken);
-        logger.LogInformation("Lytter på køen {Queue} på {Host}:{Port}", _options.PositionsQueue, _options.Host, _options.Port);
+        logger.LogInformation("Listening on the queue {Queue} at {Host}:{Port}", _options.PositionsQueue, _options.Host, _options.Port);
 
         // The consumer runs on the RabbitMQ client's threads; here we just wait until the server shuts down
         await Task.Delay(Timeout.Infinite, stoppingToken);
@@ -66,13 +66,13 @@ public class RabbitMqPositionConsumer(
         catch (JsonException e)
         {
             // The message does not follow the contract and will never become valid, so it is discarded
-            logger.LogWarning(e, "Ugyldig besked på {Queue} kasseres", _options.PositionsQueue);
+            logger.LogWarning(e, "Discarded an invalid message on {Queue}", _options.PositionsQueue);
             await channel.BasicNackAsync(delivery.DeliveryTag, multiple: false, requeue: false, stoppingToken);
         }
         catch (Exception e)
         {
             // No requeue: a position is only interesting right now, and requeue can cause an infinite loop
-            logger.LogError(e, "Position fra {Queue} kunne ikke behandles og kasseres", _options.PositionsQueue);
+            logger.LogError(e, "Could not handle a position from {Queue}; it is discarded", _options.PositionsQueue);
             await channel.BasicNackAsync(delivery.DeliveryTag, multiple: false, requeue: false, stoppingToken);
         }
     }
@@ -100,7 +100,7 @@ public class RabbitMqPositionConsumer(
             }
             catch (BrokerUnreachableException e)
             {
-                logger.LogWarning("RabbitMQ på {Host}:{Port} svarer ikke ({Message}). Prøver igen om {Delay}s",
+                logger.LogWarning("RabbitMQ at {Host}:{Port} does not answer ({Message}). Trying again in {Delay}s",
                     _options.Host, _options.Port, e.Message, RetryDelay.TotalSeconds);
                 await Task.Delay(RetryDelay, stoppingToken);
             }

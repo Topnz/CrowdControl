@@ -294,7 +294,7 @@ function sendPosition() {
  * participant walks into the event's area.
  *
  * - 2xx: the position was received.
- * - 422: the position is outside the event's area, or the event is not active (ID-41).
+ * - 422: the position is outside the event's area or time span, or the event is unknown (ID-41).
  * - 429: the app has sent too often (rate limiting, ID-28); the status line is not changed.
  *
  * @param {Response} response the response from POST /positions.

@@ -2,6 +2,12 @@
 
 namespace CrowdControl.Application.MonitorEvent;
 
+/// <summary>
+/// Places positions in grid cells over one event's area and counts them per zone, for one
+/// snapshot (CLAUDE.md §1.3). LiveEventMonitor makes a new aggregator per running event for every
+/// snapshot and adds each participant's latest position once, so the counts are participants.
+/// Zones are decided with <see cref="Boundary.Contains"/>, not with the grid.
+/// </summary>
 public class GridAggregator
 {
     private readonly string _eventName;
@@ -16,19 +22,11 @@ public class GridAggregator
     private readonly List<ZoneCount> _zoneCounts = new List<ZoneCount>();
     private readonly object _lock = new object();
 
-
-    // Without an event: the grid starts at (0, 0), so all positions from the queue can be placed, and there are no zones
-    public GridAggregator(string eventName, double cellSizeLat = 0.0002, double cellSizeLon = 0.00035)
-    {
-        _eventName = eventName;
-        _cellSizeLat = cellSizeLat;
-        _cellSizeLon = cellSizeLon;
-        _zones = new List<Zone>();
-        _minLat = 0;
-        _minLon = 0;
-    }
-
-    // Lat = 0.0002 and Lon = 0.00035 make squares of roughly 22 metres according to the AI; not sure these are actually the right numbers.
+    /// <summary>
+    /// Creates an empty grid whose origin is the south-west corner of the event's bounding box.
+    /// The default cell size is fixed: 0.0002° of latitude × 0.00035° of longitude, about
+    /// 22 × 22 m at 55° N, so a larger event gets more cells, not larger ones.
+    /// </summary>
     public GridAggregator(Event monitoredEvent, double cellSizeLat = 0.0002, double cellSizeLon = 0.00035)
     {
         _eventName = monitoredEvent.Name;
@@ -65,6 +63,10 @@ public class GridAggregator
         }
     }
 
+    /// <summary>
+    /// Places a position in its cell and counts it in every zone it lies in; a position on a shared
+    /// edge or in overlapping zones counts in each.
+    /// </summary>
     public void Add(double latitude, double longitude)
     {
         int x = (int)Math.Floor((longitude - _minLon) / _cellSizeLon);
@@ -107,6 +109,7 @@ public class GridAggregator
         }
     }
 
+    /// <summary>A copy of the cells with positions and of the zone counts, made now.</summary>
     public HeatmapSnapshot GetSnapshot()
     {
         HeatmapSnapshot snapshot = new HeatmapSnapshot();
@@ -139,18 +142,5 @@ public class GridAggregator
         }
 
         return snapshot;
-    }
-
-    public void Reset()
-    {
-        lock (_lock)
-        {
-            _cells.Clear();
-
-            for (int i = 0; i < _zoneCounts.Count; i++)
-            {
-                _zoneCounts[i].Count = 0;
-            }
-        }
     }
 }

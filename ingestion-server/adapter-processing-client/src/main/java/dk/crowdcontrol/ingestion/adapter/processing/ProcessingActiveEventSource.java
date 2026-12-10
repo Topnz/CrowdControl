@@ -74,7 +74,7 @@ public class ProcessingActiveEventSource implements ActiveEventSource
     }
     catch (IllegalArgumentException | NullPointerException e)
     {
-      log.warn("Springer event {} over, ugyldige data fra processing-server: {}",
+      log.warn("Skipped event {}, invalid data from processing-server: {}",
           dto.eventId(), e.getMessage());
       return Optional.empty();
     }

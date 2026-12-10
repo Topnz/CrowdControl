@@ -23,6 +23,7 @@ public sealed class CapacityBadgeService : IDisposable
     private readonly CapacityBadges _badges = new CapacityBadges();
     private Task? _started;
 
+    /// <summary>Creates the service, which follows the live feed while someone is signed in.</summary>
     public CapacityBadgeService(IHeatmapFeed feed, SessionStore sessions)
     {
         _feed = feed;
@@ -72,6 +73,7 @@ public sealed class CapacityBadgeService : IDisposable
         return Task.CompletedTask;
     }
 
+    /// <summary>Stops listening to the feed and the session.</summary>
     public void Dispose()
     {
         _sessions.Cleared -= StopAsync;

@@ -6,10 +6,14 @@ namespace CrowdControl.Domain;
 /// </summary>
 public class ZoneHistoryEntry
 {
+    /// <summary>The zone the count belongs to.</summary>
     public Guid ZoneId { get; private set; }
+    /// <summary>The stored moment (UTC).</summary>
     public DateTime Timestamp { get; private set; }
+    /// <summary>The distinct participants in the zone at the moment.</summary>
     public int ParticipantCount { get; private set; }
 
+    /// <summary>Creates an entry; throws for a negative count.</summary>
     public ZoneHistoryEntry(Guid zoneId, DateTime timestamp, int participantCount)
     {
         if (zoneId == Guid.Empty)
