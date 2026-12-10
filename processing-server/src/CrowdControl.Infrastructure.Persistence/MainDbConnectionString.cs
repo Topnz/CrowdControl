@@ -12,6 +12,10 @@ public static class MainDbConnectionString
 {
     private const int DefaultPort = 5432;
 
+    /// <summary>
+    /// The connection string in Npgsql's format; a postgresql:// or postgres:// URL is converted,
+    /// anything else is returned trimmed.
+    /// </summary>
     public static string Normalize(string connectionString)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
