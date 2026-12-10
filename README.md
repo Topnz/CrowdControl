@@ -13,11 +13,7 @@ CrowdControl gives the organizer of an event, such as a festival, a live overvie
 
 - [Project facts](#project-facts)
 - [About the project](#about-the-project)
-- [Problem and solution](#problem-and-solution)
-- [Architecture](#architecture)
-  - [Containers](#containers)
-  - [Communication](#communication)
-  - [Design principles](#design-principles)
+- [System overview](#system-overview)
 - [Repository map](#repository-map)
 - [Running it](#running-it)
   - [Quick look: the dashboard with fake data](#quick-look-the-dashboard-with-fake-data)
@@ -26,66 +22,20 @@ CrowdControl gives the organizer of an event, such as a festival, a live overvie
 
 ## About the project
 
-CrowdControl is the semester project of group 1 in **SEP3, "Semesterprojekt: Heterogene Systemer"**, Software Engineering, 3rd semester, VIA University College, autumn 2026. The course asks for a distributed, heterogeneous system built in Java and C# with several network protocols, analysed and designed with the C4 model and UML, and developed with a well-defined method.
+CrowdControl is the semester project of group 1 in **SEP3, "Semesterprojekt: Heterogene Systemer"**, Software Engineering, 3rd semester, VIA University College, autumn 2026. The course asks for a distributed, heterogeneous system built in Java and C# with several network protocols. The analysis, design and the reasoning behind them are in the project report; this README is a guide to the code and how to run it.
 
-## Problem and solution
+## System overview
 
-At large events the organizer has little overview of how the crowd is spread out, so crowded areas are noticed late. CrowdControl lets participants share their position voluntarily and turns those positions into participant counts that the organizer can act on.
-
-There are two actors:
-
-- **Participant:** opens the mobile web app from a link, reads what is shared and for how long it is kept, and gives active consent. The phone then sends its position at the event's send interval with a random session ID, until the participant presses stop or the event ends.
-- **Organizer:** signs in to the dashboard, creates events with an area and a send interval, draws zones with an optional capacity, follows the counts live and looks at the history of past events.
-
-The requirements are written as user stories grouped into seven use cases (UC1–UC7), one per epic. Stories, acceptance criteria and use case summaries are in [`docs/architecture/analyse/krav/user-stories.md`](docs/architecture/analyse/krav/user-stories.md).
-
-| Use case | Actor |
-|---|---|
-| UC1 Manage consent and privacy | Participant |
-| UC2 Share position | Participant |
-| UC3 Manage event | Organizer |
-| UC4 Manage zone | Organizer |
-| UC5 Monitor event | Organizer |
-| UC6 View history (and automatic deletion after 24 months) | Organizer, system |
-| UC7 Sign in and manage account | Organizer |
-
-Privacy is part of the design: sharing needs active consent, the phone is identified only by a random session ID, positions outside the event's area and time are rejected at the door, raw positions are never written to a database, and history is deleted automatically after 24 months.
-
-## Architecture
-
-The diagrams are in Danish and are in [`docs/architecture/design/`](docs/architecture/design/): C1 (system context), C2 (containers), C3 (components of each server and the dashboard), C4 (code, as UML class diagrams per use case), the full class diagram, sequence diagrams, communication protocols, and the EER and relational database diagrams. System sequence diagrams are in [`docs/architecture/analyse/ssd/`](docs/architecture/analyse/ssd/). The reasoning behind the larger decisions is in [`docs/architecture/decisions.md`](docs/architecture/decisions.md).
-
-### Containers
-
-| Container | Technology | Responsibility |
+| Part | Technology | Role |
 |---|---|---|
-| Mobile app | HTML, CSS and JavaScript in the phone's browser | Consent; reads the position with the Geolocation API and sends it at the event's interval |
-| Ingestion server | Java 21, Spring Boot | Receives positions, rejects those outside an active event's area and time span, rate-limits each phone, and passes the rest on. Serves the mobile app |
-| Event database | PostgreSQL | Ingestion's copy of the active events |
-| Message broker | RabbitMQ | Positions from Java to C#, and event changes from C# to Java |
-| Processing server | C#, ASP.NET Core | Sign-in, events and zones, live counting, history. REST and SignalR |
-| Main database | PostgreSQL (EF Core) | Organizer, events, zones and history |
-| Dashboard | C#, Blazor WebAssembly | The organizer's live overview and administration of events and zones |
+| Mobile app | HTML, CSS, JavaScript | The participant's consent and position sharing |
+| Ingestion server | Java 21, Spring Boot | Receives and validates positions; serves the mobile app |
+| Processing server | C#, ASP.NET Core | Sign-in, events, zones, live counts and history |
+| Dashboard | C#, Blazor WebAssembly | The organizer's live overview and administration |
+| RabbitMQ | | Positions and event changes between Java and C# |
+| Event database, main database | PostgreSQL | One database per server |
 
-### Communication
-
-| From → to | What | Protocol |
-|---|---|---|
-| Mobile app → ingestion | Positions; the event's send interval and end time | REST, JSON over HTTPS |
-| Ingestion → processing (via RabbitMQ) | Accepted positions | AMQP |
-| Processing → ingestion (via RabbitMQ) | Events created, changed and deleted | AMQP |
-| Ingestion → processing | The active events at startup | REST, JSON |
-| Dashboard → processing | Sign-in, events, zones, history | REST, JSON, JWT bearer token |
-| Processing → dashboard | Live counts | SignalR (WebSocket) |
-| Ingestion → event database | Active events | JDBC, SQL |
-| Processing → main database | Everything the processing server stores | EF Core, SQL |
-
-### Design principles
-
-- **Contract first.** Everything that crosses a container boundary is described in [`contracts/`](contracts/) before it is built: OpenAPI for REST, AsyncAPI for RabbitMQ and SignalR, and JSON Schema for each message. Java and C# share no code; the C# sides test their DTOs against the schemas.
-- **Ports and adapters (dependency inversion).** Each server has a domain and an application layer without framework dependencies, ports defined by the application layer, and one adapter per technology (REST, RabbitMQ, database). All dependencies point inwards, and the build (Maven modules, .NET project references) enforces it. Every external dependency has a fake, so each part can be developed and run on its own.
-- **Each service owns its database** and its migrations: Flyway in Java, EF Core in C#.
-- **Counting in one place.** The processing server decides which zones a position lies in and counts distinct participants, both live and for history.
+The parts talk over REST, AMQP (RabbitMQ) and SignalR. The contracts between them are in [`contracts/`](contracts/), and the diagrams (in Danish) are in [`docs/architecture/`](docs/architecture/).
 
 ## Repository map
 
