@@ -12,8 +12,8 @@ o	Acceptkriterier: Stop-knappen stopper delingen med det samme. Session-ID'et sl
 o	Beskrivelse: Appen kender eventets sluttid og stopper selv delingen, når den er nået, også selvom deltageren ikke har trykket stop.
 o	Acceptkriterier: Appen kender eventets sluttid. Delingen stopper automatisk, når eventet slutter, også uden at deltageren har trukket sit samtykke tilbage.
 •	ID-22. Som Deltager, ønsker jeg at kunne se, om min position bliver delt lige nu, så jeg ved, hvornår jeg bidrager.
-o	Beskrivelse: Appen viser en tydelig status ("Starter deling …" / "Deler position" / "Deler ikke"), der opdateres, når delingen starter, stoppes eller fejler. "Deler ikke" vises også, når positionen ikke tælles med, fx uden for eventets område; appen prøver igen i sit interval.
-o	Acceptkriterier: Appen viser status "Starter deling …", "Deler position" eller "Deler ikke". "Deler ikke" vises, når positionen ikke tælles med. Status opdateres, når delingen starter, stopper eller fejler.
+o	Beskrivelse: Appen viser en tydelig status ("Starter deling …" / "Deler position" / "Deler ikke"), der opdateres, når delingen starter, stoppes eller fejler. "Deler position" vises, så længe appen sender positioner, også når serveren ikke tæller dem med (fx uden for eventets område); en besked siger da hvorfor. "Deler ikke" vises, når delingen er stoppet, eller når der ikke kan læses eller sendes en position.
+o	Acceptkriterier: Appen viser status "Starter deling …", "Deler position" eller "Deler ikke". "Deler position" vises, så længe appen sender positioner, også når serveren ikke tæller dem med. "Deler ikke" vises, når delingen er stoppet, eller når der ikke kan læses eller sendes en position. Status opdateres, når delingen starter, stopper eller fejler.
 ID-6 Del position
 •	ID-16. Som Deltager, ønsker jeg at dele min position pseudonymt, så jeg bidrager til arrangørens visuelle overblik over deres event, uden at jeg kan identificeres.
 o	Beskrivelse: Appen sender kun koordinater, nøjagtighed, tidspunkt, eventets ID og et tilfældigt session-ID. Der sendes og gemmes intet, der kan knyttes til en person, fx navn, IP-adresse eller device-ID.

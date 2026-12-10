@@ -122,7 +122,7 @@ loop hvert sendeinterval, indtil deltageren stopper delingen, eller eventet slut
         Spring -> Spring : JSON → PositionRequest + @Valid
         alt validering fejler
             Spring --> D : 400 Bad Request\n(Springs standard-fejl, ikke ProblemDetail)
-            D -> D : "Deler ikke", "Der skete en fejl. Prøv at genindlæse siden."
+            D -> D : "Deler position", "Der skete en fejl. Prøv at genindlæse siden."
         else gyldig
             Spring -> Ctrl : receivePosition(request)
             Ctrl -> Ctrl : request.toDomain() → Position
@@ -133,7 +133,7 @@ loop hvert sendeinterval, indtil deltageren stopper delingen, eller eventet slut
                 Svc -->x Ctrl : OutsideActiveEventException
                 note over Ctrl, Spring : RestExceptionHandler
                 Spring --> D : 422 (ProblemDetail)
-                D -> D : "Deler ikke", "Du er uden for eventets område,\neller eventet er ikke aktivt."
+                D -> D : "Deler position", "Du er uden for eventets område,\neller eventet er ikke aktivt."
             else kendt event
                 Svc -> Svc : event.minTimeBetweenPositions()\n(80 % af sendeintervallet, ID-28)
                 Svc -> RL : allow(sessionId, minTimeBetween)
@@ -142,7 +142,7 @@ loop hvert sendeinterval, indtil deltageren stopper delingen, eller eventet slut
                     Svc -->x Ctrl : RateLimitExceededException
                     note over Ctrl, Spring : RestExceptionHandler
                     Spring --> D : 429 (ProblemDetail)
-                    D -> D : ignoreres; intet ændres
+                    D -> D : "Deler position"; statuslinjen ændres ikke
                 else true
                     note right of RL : Positionen er nu talt med i grænsen,\nogså hvis den afvises med 422 nedenfor.
                     Svc -> Svc : FilteredPosition.from(event, position)
@@ -150,7 +150,7 @@ loop hvert sendeinterval, indtil deltageren stopper delingen, eller eventet slut
                         Svc -->x Ctrl : OutsideActiveEventException
                         note over Ctrl, Spring : RestExceptionHandler
                         Spring --> D : 422 (ProblemDetail)
-                        D -> D : "Deler ikke", "Du er uden for eventets område,\neller eventet er ikke aktivt."
+                        D -> D : "Deler position", "Du er uden for eventets område,\neller eventet er ikke aktivt."
                     else OK
                         Svc -> Pub : publish(filteredPosition)
                         Pub --> Svc : (sendt til køen / logget)
