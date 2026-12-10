@@ -17,8 +17,8 @@ Kravene er afledt af arkitekturen (C2, `CLAUDE.md`) og user stories i `docs/arch
 
 | ID | Krav | Måling / verifikation | Relation |
 |---|---|---|---|
-| NFR-F1 | Deltagere er pseudonyme: der sendes og gemmes kun koordinater, nøjagtighed, tidspunkt og et tilfældigt session-ID. Ingen navne, IP-adresser eller device-ID'er gemmes. | Gennemgang af `contracts/` og databaseskemaer; test af at IP-adresser ikke logges sammen med positioner. | ID-16, ID-40 |
-| NFR-F2 | Rå positioner persisteres ikke. Processing-server gemmer kun aggregerede grid-celler og zonetal. | Skemagennemgang af Main Database og Event-database. | ID-39, arkitektur |
+| NFR-F1 | Deltagere er pseudonyme: der sendes kun koordinater, nøjagtighed, tidspunkt, eventets ID og et tilfældigt session-ID, og hverken positioner eller session-ID gemmes. Ingen navne, IP-adresser eller device-ID'er gemmes. | Gennemgang af `contracts/` og databaseskemaer; test af at IP-adresser ikke logges sammen med positioner. | ID-16, ID-40 |
+| NFR-F2 | Rå positioner persisteres ikke. Processing-server gemmer kun antal deltagere pr. event og pr. zone over tid (historik); grid-celler gemmes ikke. | Skemagennemgang af Main Database og Event-database. | ID-39, arkitektur |
 | NFR-F3 | Al trafik mellem browser og servere sker over HTTPS. | Konfigurationsgennemgang; HTTP omdirigeres til HTTPS i produktion. | C2 |
 | NFR-F4 | Dashboard og API kræver login. Kun `POST /positions`, event-indstillinger til mobil-appen og statisk indhold er åbne. | Integrationstest: kald uden token giver HTTP 401. | ID-19 |
 | NFR-F5 | Kodeord gemmes kun hashet med en anerkendt algoritme (fx ASP.NET Core `PasswordHasher` / PBKDF2). Det udleverede kodeord ligger ikke i repoet. | Kodegennemgang; seed læser kodeord fra konfiguration. | ID-19, ID-30, ID-31 |
@@ -32,7 +32,7 @@ Kravene er afledt af arkitekturen (C2, `CLAUDE.md`) og user stories i `docs/arch
 |---|---|---|---|
 | NFR-U1 | Mobil-appen kan bruges på en smartphone-skærm (fra 360 px bredde) uden zoom og uden at installere noget. | Manuel test på Android (Chrome) og iOS (Safari). | ID-14 |
 | NFR-U2 | En deltager kan give samtykke med ét tryk, og samtykketeksten kan læses på under 30 sekunder **(forslag)**. | Brugertest med 3–5 personer. | ID-14, ID-15 |
-| NFR-U3 | Delingsstatus ("Deler position" / "Deler ikke") er synlig hele tiden og opdateres inden for 2 sekunder efter ændring. | Manuel test. | ID-22 |
+| NFR-U3 | Delingsstatus ("Starter deling …" / "Deler position" / "Deler ikke") er synlig hele tiden og opdateres inden for 2 sekunder efter ændring. | Manuel test. | ID-22 |
 | NFR-U4 | Brugerflader er på dansk. | Gennemgang. | – |
 | NFR-U5 | Zoner, der når 90 % af kapaciteten, og zoner over kapacitet markeres med både farve og tekst/ikon, så det ikke kun afhænger af farvesyn. | UI-gennemgang. | ID-27 |
 | NFR-U6 | En ny arrangør kan oprette et event med område og mindst én zone på under 5 minutter uden vejledning **(forslag)**. | Brugertest. | ID-13, ID-25 |
@@ -55,10 +55,10 @@ Kravene er afledt af arkitekturen (C2, `CLAUDE.md`) og user stories i `docs/arch
 |---|---|---|---|
 | NFR-P1 | Systemet kan håndtere 10.000 samtidige deltagere i ét event med et sendeinterval på 30 sekunder (≈ 333 positioner/s) **(forslag)**. | Loadtest af `POST /positions` og aggregering. | ID-16, ID-29 |
 | NFR-P2 | `POST /positions` svarer på under 200 ms (p95) ved belastningen i NFR-P1. | Loadtest. | ID-16 |
-| NFR-P3 | En position er synlig i dashboardets heatmap senest 10 sekunder efter, at den er sendt (p95). | Ende-til-ende-test med tidsstempler. | ID-17 |
+| NFR-P3 | En position tælles med i dashboardets antal deltagere (eventets område og zoner) senest 10 sekunder efter, at den er sendt (p95). | Ende-til-ende-test med tidsstempler. | ID-17 |
 | NFR-P4 | Et oprettet eller ændret event modtager positioner inden for 30 sekunder. | Integrationstest. | ID-23 |
 | NFR-P5 | En ny eller ændret zone vises med antal deltagere i overblikket inden for 5 sekunder **(forslag)**. | Integrationstest. | ID-26, ID-34 |
-| NFR-P6 | Notifikation ved 90 % af en zones kapacitet vises senest 10 sekunder efter, at grænsen er nået. | Test med syntetiske positioner. | ID-27 |
+| NFR-P6 | Markeringen ved 90 % af en zones kapacitet (zonen og cirklen ved eventet i sidemenuen) vises senest 10 sekunder efter, at grænsen er nået. | Test med syntetiske positioner. | ID-27 |
 | NFR-P7 | Historik for et event på 8 timer kan hentes og vises på under 3 sekunder **(forslag)**. | Måling mod testdata. | ID-37 |
 | NFR-P8 | Mobil-appen må ikke dræne batteriet mærkbart; med et sendeinterval på 30 sekunder bruger appen højst 5 % batteri i timen **(forslag)**. | Manuel måling på testtelefon. | ID-29 |
 
@@ -90,6 +90,6 @@ Kravene er afledt af arkitekturen (C2, `CLAUDE.md`) og user stories i `docs/arch
 | NFR-IF2 | Interface | Java ↔ C#: AMQP efter `contracts/asyncapi/messaging.yaml` og versionerede JSON Schemas (`*.v1.json`); brudændringer kræver ny version. | C2 |
 | NFR-IF3 | Interface | Processing-server → dashboard: SignalR/WebSocket til live-data, REST/JSON til historik og administration. | C2 |
 | NFR-L1 | Juridisk | Behandling af positionsdata overholder GDPR: informeret, aktivt samtykke, som kan trækkes tilbage når som helst. | ID-14, ID-15, ID-18 |
-| NFR-L2 | Juridisk | Aggregerede data slettes automatisk efter 24 måneder (dataminimering og opbevaringsbegrænsning). | ID-39 |
+| NFR-L2 | Juridisk | Historik (antal deltagere pr. event og zone) slettes automatisk efter 24 måneder, og et event slettes helt 24 måneder efter, det sluttede (dataminimering og opbevaringsbegrænsning). | ID-39 |
 | NFR-L3 | Juridisk | Positionsdeling stopper automatisk ved eventets sluttid, så der ikke indsamles data ud over formålet. | ID-21 |
 | NFR-PH1 | Fysisk | Deltagerens enhed skal have en browser med Geolocation API og GPS; positionens nøjagtighed afhænger af enheden og rapporteres i meter. | ID-40 |
