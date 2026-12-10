@@ -24,8 +24,9 @@ end
 note over Dash, Proc
   Content-Type: application/json (fejl: application/problem+json).
   {eventId} og {zoneId} skal være GUID'er.
-  Hele zonen sendes, også de værdier, der ikke ændres: "Edit" sender det gemte
-  område, "Redraw" det gemte navn og den gemte kapacitet. capacity er valgfri:
+  Hele zonen sendes i ét kald, når der klikkes "Confirm": navn og kapacitet fra
+  felterne, og det nye område, hvis zonen er tegnet om ("Redraw"), ellers det
+  gemte område. capacity er valgfri:
   et heltal ≥ 1, eller null/udeladt for ingen kapacitet.
   area er mindst 3 hjørner; første hjørne gentages ikke til sidst.
   Zonen beholder sit zoneId, så dens historik følger med. Navnet må være

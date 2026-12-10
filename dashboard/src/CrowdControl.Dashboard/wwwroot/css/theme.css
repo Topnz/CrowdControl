@@ -314,7 +314,8 @@ body {
 /* The logo image (img/crowdcontrol-logo.svg) inside .cc-sidebar__logo; it links to Home */
 .cc-sidebar__logo-img {
     display: block;
-    width: 100%;                       /* the sidebar's full width minus the brand's padding */
+    width: 100%;
+    max-width: 11rem;                  /* also when the sidebar is stacked above the page */
     height: auto;
 }
 
@@ -792,6 +793,14 @@ body {
     color: var(--cc-text-muted);
 }
 .cc-btn--ghost:hover { background: var(--cc-hover); color: var(--cc-text); }
+
+/* A ghost toggle that is on, e.g. Redraw while a zone is redrawn on Edit Event; colour only,
+   so the button keeps its size */
+.cc-btn--ghost[aria-pressed="true"],
+.cc-btn--ghost[aria-pressed="true"]:hover {
+    background: var(--cc-hover-strong);
+    color: var(--cc-text);
+}
 
 /* A ghost button that always shows its grey background, e.g. Undo last point under the map */
 .cc-btn--tonal {

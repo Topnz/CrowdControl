@@ -174,7 +174,7 @@ else
     @if (IsEdit)
     {
         <section class="cc-card cc-zones-card" aria-label="Zones">
-            @* Add zone sits next to the title, and the new zone's row is the table's first row, so a
+            @* The new zone's row, with Draw on map and Add zone, is the table's first row, so a
                long list never has to be scrolled to add a zone *@
             <div class="cc-card__header cc-card__header--center">
                 <div class="cc-zones-card__heading">
@@ -182,9 +182,6 @@ else
                     <span class="cc-zones-card__dot" aria-hidden="true">·</span>
                     <span class="cc-hint">Zones must be drawn inside the event area. New zones show in the live overview straight away.</span>
                 </div>
-                <button type="button" class="cc-btn cc-btn--primary cc-btn--sm" disabled="@savingZone" @onclick="AddZoneAsync">
-                    <span class="material-symbols-rounded" aria-hidden="true">add</span> Add zone
-                </button>
             </div>
             <div class="cc-card__body">
                 @if (zoneError is not null)
@@ -202,7 +199,7 @@ else
                             <th scope="col">Zone name</th>
                             <th scope="col">Max capacity (optional)</th>
                             <th scope="col">Notify at 90 %</th>
-                            <th scope="col"><span class="visually-hidden">Actions</span></th>
+                            <th scope="col" class="cc-zones-card__actions-col"><span class="visually-hidden">Actions</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -228,6 +225,9 @@ else
                             <td class="cc-zones-card__actions">
                                 <button type="button" class="cc-btn cc-btn--secondary cc-btn--sm" @onclick="DrawZoneAsync">
                                     <span class="material-symbols-rounded" aria-hidden="true">draw</span> Draw on map
+                                </button>
+                                <button type="button" class="cc-btn cc-btn--primary cc-btn--sm cc-zones-card__add" disabled="@savingZone" @onclick="AddZoneAsync">
+                                    <span class="material-symbols-rounded" aria-hidden="true">add</span> Add zone
                                 </button>
                             </td>
                         </tr>
@@ -263,7 +263,17 @@ else
                                 }
                                 <td class="cc-muted">@NotifyAtText(zone.Capacity)</td>
                                 <td class="cc-zones-card__actions">
-                                    <button type="button" class="cc-btn cc-btn--ghost cc-btn--sm" @onclick="() => OnRedrawZoneAsync(zone.ZoneId)" > @(redrawZoneId==zone.ZoneId ? "Confirm" : "Redraw")</button>
+                                    @* Redraw is part of Edit: it shows only while the zone is edited and stays
+                                       pressed while the zone is redrawn (pressed again, it cancels the drawing);
+                                       Confirm saves the name, capacity and any new area together *@
+                                    @if (editZoneId == zone.ZoneId)
+                                    {
+                                        <button type="button" class="cc-btn cc-btn--ghost cc-btn--sm"
+                                                aria-pressed="@(redrawZoneId == zone.ZoneId ? "true" : "false")"
+                                                @onclick="() => OnRedrawZoneAsync(zone.ZoneId)">
+                                            Redraw
+                                        </button>
+                                    }
                                     <button type="button"
                                         class="cc-btn cc-btn--ghost cc-btn--sm edit-confirm-button"
                                         @onclick="() => OnEditZoneAsync(zone.ZoneId)">
@@ -887,60 +897,29 @@ else
         }
     }
 
-    // Redraw (ID-34): the zone's corners become movable on the map; Confirm saves the new area
+    // Redraw (ID-34), part of Edit: the zone's corners become movable on the map, and the name and
+    // capacity being edited are kept; Confirm saves them together
     private async Task OnRedrawZoneAsync(Guid zoneId)
     {
+        // The pressed Redraw cancels the drawing only: the saved area stays, the edits are kept
         if (redrawZoneId == zoneId)
         {
-            await ConfirmRedrawZoneAsync(zoneId);
+            redrawZoneId = null;
+            zoneError = null;
+            await MapService.CancelPolygonDrawingAsync();
             return;
         }
 
         ZoneDto? zone = GetZoneDto(zoneId);
-        if (zone is null)
+        if (zone is null || editZoneId != zoneId)
         {
             return;
         }
 
         redrawZoneId = zoneId;
-        editZoneId = null;
         zoneError = null;
         zoneNotice = null;
         await MapService.ChangePolygonDrawing(zone.Area);
-    }
-
-    private async Task ConfirmRedrawZoneAsync(Guid zoneId)
-    {
-        ZoneDto? zone = GetZoneDto(zoneId);
-        if (zone is null)
-        {
-            return;
-        }
-
-        // finishPolygonDrawing calls OnPolygonCompleted before it returns, so polygon holds the corners
-        polygon = null;
-        await MapService.FinishPolygonDrawingAsync();
-        List<GeoPointDto>? redrawn = polygon;
-        polygon = null;
-        if (redrawn is not { Count: >= 3 })
-        {
-            zoneError = "Draw the zone with at least 3 points.";
-            return;
-        }
-
-        bool saved = await SaveZoneEditAsync(zone, zone.Name, redrawn, zone.Capacity);
-        if (!saved && redrawZoneId == zoneId)
-        {
-            // The drawing is finished, so it is opened again to be corrected
-            await MapService.ChangePolygonDrawing(redrawn);
-            return;
-        }
-
-        // Saved, or the zone was deleted meanwhile (SaveZoneEditAsync then clears redrawZoneId):
-        // finishPolygonDrawing leaves the drawn outline and its corners on the map, so remove them;
-        // the zone itself is drawn by ShowEventAsync
-        redrawZoneId = null;
-        await MapService.CancelPolygonDrawingAsync();
     }
 
     // Edit (ID-34): the name and capacity become inputs in the row; Confirm saves them
@@ -958,6 +937,7 @@ else
             return;
         }
 
+        // Editing another zone drops the drawing of the one edited before
         if (redrawZoneId is not null)
         {
             redrawZoneId = null;
@@ -970,6 +950,7 @@ else
         zoneNotice = null;
     }
 
+    // Saves the name, the capacity and, while the zone is redrawn, its new area in one PUT
     private async Task ConfirmEditZoneAsync(Guid zoneId)
     {
         ZoneDto? zone = GetZoneDto(zoneId);
@@ -988,7 +969,39 @@ else
             return;
         }
 
-        if (await SaveZoneEditAsync(zone, editZoneName.Trim(), zone.Area, editZoneCapacity))
+        List<GeoPointDto>? redrawn = null;
+        if (redrawZoneId == zoneId)
+        {
+            // finishPolygonDrawing calls OnPolygonCompleted before it returns, so polygon holds the corners
+            polygon = null;
+            await MapService.FinishPolygonDrawingAsync();
+            redrawn = polygon;
+            polygon = null;
+            if (redrawn is not { Count: >= 3 })
+            {
+                zoneError = "Draw the zone with at least 3 points.";
+                return;
+            }
+        }
+
+        bool saved = await SaveZoneEditAsync(zone, editZoneName.Trim(), redrawn ?? zone.Area, editZoneCapacity);
+        if (!saved && redrawn is not null && redrawZoneId == zoneId)
+        {
+            // The drawing is finished, so it is opened again to be corrected
+            await MapService.ChangePolygonDrawing(redrawn);
+            return;
+        }
+
+        if (redrawn is not null)
+        {
+            // Saved, or the zone was deleted meanwhile (SaveZoneEditAsync then clears redrawZoneId):
+            // finishPolygonDrawing leaves the drawn outline and its corners on the map, so remove them;
+            // the zone itself is drawn by ShowEventAsync
+            redrawZoneId = null;
+            await MapService.CancelPolygonDrawingAsync();
+        }
+
+        if (saved)
         {
             editZoneId = null;
             editZoneName = null;

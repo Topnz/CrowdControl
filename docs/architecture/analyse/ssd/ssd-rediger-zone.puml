@@ -20,27 +20,28 @@ else eventet findes ikke
 end
 
 loop for hver zone arrangøren vil rette
-    alt navn og kapacitet ("Edit")
-        A -> S : vælgRedigérZone(zoneId)
-        S --> A : zonens navn og kapacitet kan rettes i tabellen
-        A -> S : angivNavn(navn)
-        A -> S : angivKapacitet(kapacitet?)
-        A -> S : bekræftRedigering(zoneId)
-        alt intet navn
-            S --> A : "Enter the zone's name."
-        else kapaciteten er mindre end 1
-            S --> A : "Capacity must be at least 1, or empty for none."
-        end
-    else område ("Redraw")
+    A -> S : vælgRedigérZone(zoneId)
+    S --> A : zonens navn og kapacitet kan rettes i tabellen
+    A -> S : angivNavn(navn)
+    A -> S : angivKapacitet(kapacitet?)
+    opt området tegnes om ("Redraw", en del af "Edit")
         A -> S : vælgTegnZoneOm(zoneId)
-        S --> A : zonens hjørner kan flyttes på kortet
+        S --> A : zonens hjørner kan flyttes på kortet;\nnavn og kapacitet kan stadig rettes
         loop for hvert hjørne der flyttes eller tilføjes
             A -> S : flytHjørne(hjørne, position)
         end
-        A -> S : bekræftTegning(zoneId)
-        opt færre end 3 hjørner
-            S --> A : "Draw the zone with at least 3 points."
+        opt arrangøren fortryder tegningen ("Redraw" igen)
+            A -> S : annullérTegning(zoneId)
+            S --> A : det gemte område står;\nrettelser i navn og kapacitet beholdes
         end
+    end
+    A -> S : bekræftRedigering(zoneId)
+    alt intet navn
+        S --> A : "Enter the zone's name."
+    else kapaciteten er mindre end 1
+        S --> A : "Capacity must be at least 1, or empty for none."
+    else zonen tegnes om med færre end 3 hjørner
+        S --> A : "Draw the zone with at least 3 points."
     end
 
     alt zonen er gyldig
@@ -50,8 +51,9 @@ loop for hver zone arrangøren vil rette
     else zonen ligger ikke inden for eventets område,\neller dens kanter krydser hinanden
         S --> A : "The zone must lie inside the event's saved area,\nand its edges must not cross."
         note right of S
-          Efter "Redraw" kan tegningen
-          rettes og bekræftes igen.
+          Felterne og en evt. tegning
+          er stadig åbne og kan rettes
+          og bekræftes igen.
         end note
     else zonen er slettet i mellemtiden
         S --> A : zonen fjernes fra tabellen, "Zone "navn" no longer exists."
@@ -63,6 +65,7 @@ loop for hver zone arrangøren vil rette
 end
 
 note right of S
+  "Confirm" gemmer navn, kapacitet og et evt. nyt område samlet.
   Zonen beholder sit ID, så dens historik følger med,
   også når den får et nyt navn.
   Det live overblik bruger de nye værdier straks (ID-26).

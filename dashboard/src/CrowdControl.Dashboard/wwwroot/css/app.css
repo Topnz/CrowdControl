@@ -170,6 +170,9 @@ h1:focus {
     text-align: right;
 }
 
+/* Space between Draw on map and Add zone in the new zone's row */
+.cc-zones-card__add { margin-left: var(--cc-space-2); }
+
 .cc-zones-card .cc-table td { vertical-align: middle; }
 
 /* Home fills the window's height (minus .cc-main's padding), so the Quick guide and Privacy
@@ -202,14 +205,18 @@ h1:focus {
     box-sizing: border-box;
     font: inherit;
     line-height: inherit;
+    border: 1px solid transparent;
 }
 
+/* A visible box while a zone is edited; the padding is offset by the negative margin, so the
+   text stays where the plain name and capacity were and the row does not jump */
 .cc-zone-edit__input {
-    padding: 0;
-    margin: 0;
-    border: 1px solid transparent;
+    width: calc(100% + 0.75rem);
+    padding: 0.125rem 0.375rem;
+    margin: -0.125rem -0.375rem;
+    border-color: var(--cc-border-strong);
     border-radius: var(--cc-radius);
-    background: transparent;
+    background: var(--cc-surface);
     color: inherit;
     font-size: inherit;
     font-weight: inherit;
@@ -217,23 +224,18 @@ h1:focus {
     height: auto;
 }
 
-/* Show the input outline when editing/focused */
 .cc-zone-edit__input:focus {
     outline: none;
-    border-color: var(--cc-border-strong);
-    background: var(--cc-surface);
     box-shadow: var(--cc-focus-ring);
-    padding: 0 0.375rem;
-}
-
-/* Subtle hover indication */
-.cc-zone-edit__input:hover:not(:focus) {
-    border-color: var(--cc-border);
 }
 
 .cc-zones-card .cc-table {
     table-layout: fixed;
 }
+
+/* Wide enough for Draw on map + Add zone and for Redraw + Confirm + Delete; the other columns
+   share the rest, so the buttons never stick out of the card */
+.cc-zones-card__actions-col { width: 19rem; }
 
 .edit-confirm-button {
   width: 90px;
