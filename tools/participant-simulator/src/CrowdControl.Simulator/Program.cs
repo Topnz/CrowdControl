@@ -41,9 +41,13 @@ options = options with { Password = password };
 Console.WriteLine("CrowdControl participant simulator");
 Console.WriteLine($"  Api:            {options.Api}");
 Console.WriteLine($"  Ingestion:      {options.Ingestion}");
-Console.WriteLine($"  Participants:   {options.Participants}");
+Console.WriteLine($"  Participants:   {(options.Participants is int count ? $"{count} per event" : "auto (enough for every zone's capacity level)")}");
 Console.WriteLine($"  Signed in as:   {options.Username}");
-if (options.EventId is { } eventId)
+if (options.AllRunning)
+{
+    Console.WriteLine("  Events:         every running event (existing, not deleted)");
+}
+else if (options.EventId is { } eventId)
 {
     Console.WriteLine($"  Event:          {eventId} (existing, not deleted)");
 }
@@ -53,6 +57,7 @@ else
         + (options.Keep ? ", kept afterwards" : ", deleted afterwards"));
 }
 Console.WriteLine($"  Invalid share:  {options.BadShare.ToString("P0", CultureInfo.InvariantCulture)} of the valid ones");
+Console.WriteLine($"  Phones:         {(options.Churn ? "come and go (1-7 % away at a time)" : "all share all the time (--no-churn)")}");
 Console.WriteLine();
 
 // The first Ctrl+C stops the participants and still deletes the festival; a second one quits at once

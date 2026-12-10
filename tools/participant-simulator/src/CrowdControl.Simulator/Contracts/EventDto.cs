@@ -14,6 +14,7 @@ public record EventDto(
     IReadOnlyList<ZoneDto> Zones);
 
 /// <summary>
-/// A zone of an event. Matches Zone in contracts/schemas/shared/common.v1.json.
+/// A zone of an event. Matches Zone in contracts/schemas/shared/common.v1.json; capacity is null
+/// when the zone has none (ID-27).
 /// </summary>
-public record ZoneDto(Guid ZoneId, string Name, IReadOnlyList<GeoPointDto> Area);
+public record ZoneDto(Guid ZoneId, string Name, IReadOnlyList<GeoPointDto> Area, int? Capacity = null);

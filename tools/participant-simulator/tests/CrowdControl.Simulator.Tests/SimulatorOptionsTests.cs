@@ -12,7 +12,9 @@ public class SimulatorOptionsTests
 
         Assert.Equal(new Uri("http://localhost:5262"), options.Api);
         Assert.Equal(new Uri("http://localhost:8080"), options.Ingestion);
-        Assert.Equal(200, options.Participants);
+        Assert.Null(options.Participants);
+        Assert.False(options.AllRunning);
+        Assert.True(options.Churn);
         Assert.Equal(TimeSpan.FromHours(2), options.Duration);
         Assert.Equal(10, options.SendIntervalSeconds);
         Assert.Equal(0.05, options.BadShare);
@@ -81,7 +83,7 @@ public class SimulatorOptionsTests
     [InlineData("--api", "localhost:5262", "--api")]
     [InlineData("--api", "ftp://localhost", "--api")]
     [InlineData("--participants", "0", "--participants")]
-    [InlineData("--participants", "10001", "--participants")]
+    [InlineData("--participants", "300001", "--participants")]
     [InlineData("--participants", "ten", "--participants")]
     [InlineData("--duration", "30s", "--duration")]
     [InlineData("--send-interval", "0", "--send-interval")]
@@ -126,6 +128,39 @@ public class SimulatorOptionsTests
         ParseResult result = SimulatorOptions.Parse(["--event", Guid.NewGuid().ToString(), "--keep"]);
 
         Assert.Contains("--keep only applies to a festival", result.Error);
+    }
+
+    // Load tests: up to 300,000 phones, or "auto" for enough to fill every zone's level
+    [Fact]
+    public void Parse_Participants_AcceptsAutoAndUpToTheMaximum()
+    {
+        Assert.Equal(300_000, Parsed("--participants", "300000").Participants);
+        Assert.Null(Parsed("--participants", "auto").Participants);
+        Assert.Null(Parsed("--participants=AUTO").Participants);
+    }
+
+    [Fact]
+    public void Parse_NoChurn_IsRead()
+    {
+        Assert.False(Parsed("--no-churn").Churn);
+        Assert.Contains("takes no value", SimulatorOptions.Parse(["--no-churn=yes"]).Error);
+    }
+
+    [Fact]
+    public void Parse_AllRunning_IsRead()
+    {
+        Assert.True(Parsed("--all-running").AllRunning);
+        Assert.True(Parsed("--all-running", "--participants", "5000").AllRunning);
+    }
+
+    [Theory]
+    [InlineData(new[] { "--all-running", "--event", "0b9f6f5e-0f0a-4c33-9a5e-2d3c1f0e7a11" }, "cannot be used together")]
+    [InlineData(new[] { "--all-running", "--keep" }, "--keep only applies to a festival the simulator creates, not with --all-running")]
+    [InlineData(new[] { "--all-running", "--duration", "1h" }, "--duration only applies to a festival")]
+    [InlineData(new[] { "--all-running=yes" }, "takes no value")]
+    public void Parse_AllRunningWithAFestivalOption_GivesAnError(string[] args, string expectedInError)
+    {
+        Assert.Contains(expectedInError, SimulatorOptions.Parse(args).Error);
     }
 
     // ID-19: the simulator signs in; the account defaults to the pre-created organizer
