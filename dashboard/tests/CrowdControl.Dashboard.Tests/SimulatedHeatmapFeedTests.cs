@@ -4,64 +4,118 @@ using CrowdControl.Dashboard.Core.Contracts;
 namespace CrowdControl.Dashboard.Tests;
 
 /// <summary>
-/// The "sim" data mode: positions made up for the event the page shows, with its real area and
-/// zones. The fake events stand in for the Api.
+/// The "sim" data mode: participants made up in every running event, with its real area and
+/// zones. The fake events stand in for the Api: the demo Smukfest and "Friday Bar Week 44" are
+/// running, the others upcoming or ended.
 /// </summary>
 public class SimulatedHeatmapFeedTests
 {
     private static SimulatedHeatmapFeed Feed(FakeEventsApi events) =>
         new SimulatedHeatmapFeed(events, TimeSpan.FromSeconds(3), new Random(42));
 
-    [Fact]
-    public async Task SendsNothingUntilAnEventIsFollowed()
-    {
-        SimulatedHeatmapFeed feed = Feed(new FakeEventsApi());
+    private static async Task<HeatmapSnapshotDto> NextFor(SimulatedHeatmapFeed feed, string eventName) =>
+        (await feed.NextSnapshotsAsync()).Single(snapshot => snapshot.EventName == eventName);
 
-        Assert.Null(await feed.NextSnapshotAsync());
+    // Like the Api (ID-26): one snapshot per running event, none for upcoming or ended ones
+    [Fact]
+    public async Task SendsOneSnapshotPerRunningEvent()
+    {
+        FakeEventsApi events = new FakeEventsApi();
+        DateTime now = DateTime.UtcNow;
+        List<string> running = (await events.GetEventsAsync())
+            .Where(e => e.StartTime <= now && now < e.EndTime)
+            .Select(e => e.Name).Order().ToList();
+        SimulatedHeatmapFeed feed = Feed(events);
+
+        IReadOnlyList<HeatmapSnapshotDto> snapshots = await feed.NextSnapshotsAsync();
+
+        Assert.Equal(2, running.Count);
+        Assert.Equal(running, snapshots.Select(snapshot => snapshot.EventName).Order());
+    }
+
+    // The page's event comes first, so it does not wait for the others
+    [Fact]
+    public async Task TheFollowedEventComesFirst()
+    {
+        FakeEventsApi events = new FakeEventsApi();
+        EventDto other = (await events.GetEventsAsync()).Single(e => e.Name == "Friday Bar Week 44");
+        SimulatedHeatmapFeed feed = Feed(events);
+        feed.Follow(other.EventId);
+
+        Assert.Equal(other.Name, (await feed.NextSnapshotsAsync())[0].EventName);
     }
 
     [Fact]
-    public async Task SendsNothingForAnEventThatDoesNotExist()
-    {
-        SimulatedHeatmapFeed feed = Feed(new FakeEventsApi());
-        feed.Follow(Guid.NewGuid());
-
-        Assert.Null(await feed.NextSnapshotAsync());
-    }
-
-    [Fact]
-    public async Task SnapshotsAreForTheFollowedEventAndMatchContract()
+    public async Task SnapshotsMatchContract_WithEveryZoneOfTheEvent()
     {
         FakeEventsApi events = new FakeEventsApi();
         EventDto demo = await events.GetEventAsync(FakeEventsApi.DemoEventId);
         SimulatedHeatmapFeed feed = Feed(events);
-        feed.Follow(demo.EventId);
 
         for (int i = 0; i < 5; i++)
         {
-            HeatmapSnapshotDto? snapshot = await feed.NextSnapshotAsync();
+            HeatmapSnapshotDto snapshot = await NextFor(feed, demo.Name);
 
-            Assert.NotNull(snapshot);
             HeatmapSnapshotContractTests.AssertMatchesContract(snapshot);
-            Assert.Equal(demo.Name, snapshot.EventName);
-            Assert.Equal(demo.Zones.Select(zone => zone.Name).Order(), snapshot.Zones.Select(zone => zone.Name).Order());
+            Assert.Equal(demo.Zones.Select(zone => zone.Name), snapshot.Zones.Select(zone => zone.Name));
             Assert.All(snapshot.Zones, zone => Assert.True(zone.Count > 0));
         }
     }
 
-    // Participants, not positions: the crowd does not grow from one snapshot to the next
+    // Participants, not positions: the crowd does not grow from one snapshot to the next, also
+    // while the zones' counts swing (walkers step into and out of the zones)
     [Fact]
     public async Task TheCrowdStaysTheSameSize()
     {
         FakeEventsApi events = new FakeEventsApi();
+        EventDto demo = await events.GetEventAsync(FakeEventsApi.DemoEventId);
         SimulatedHeatmapFeed feed = Feed(events);
-        feed.Follow(FakeEventsApi.DemoEventId);
 
-        int first = (await feed.NextSnapshotAsync())!.Cells.Sum(cell => cell.Count);
-        for (int i = 0; i < 10; i++)
+        int first = (await NextFor(feed, demo.Name)).Cells.Sum(cell => cell.Count);
+        for (int i = 0; i < 20; i++)
         {
-            Assert.Equal(first, (await feed.NextSnapshotAsync())!.Cells.Sum(cell => cell.Count));
+            Assert.Equal(first, (await NextFor(feed, demo.Name)).Cells.Sum(cell => cell.Count));
         }
+    }
+
+    // Every zone with a capacity stays near its profile (within its swing and a little noise)
+    [Fact]
+    public async Task ZonesWithACapacityStayNearTheirProfile()
+    {
+        FakeEventsApi events = new FakeEventsApi();
+        EventDto demo = await events.GetEventAsync(FakeEventsApi.DemoEventId);
+        SimulatedHeatmapFeed feed = Feed(events);
+
+        for (int i = 0; i < 40; i++)
+        {
+            HeatmapSnapshotDto snapshot = await NextFor(feed, demo.Name);
+            foreach (ZoneDto zone in demo.Zones.Where(zone => zone.Capacity != null))
+            {
+                (double level, double swing) = SimulatedHeatmapFeed.ProfileFor(zone.ZoneId);
+                int count = snapshot.Zones.Single(candidate => candidate.Name == zone.Name).Count;
+                Assert.True(count / (double)zone.Capacity!.Value >= level - swing - 0.05 && count / (double)zone.Capacity!.Value <= level + swing + 0.05, $"tick {i} {zone.Name} {count}/{zone.Capacity} level {level} swing {swing}");
+            }
+        }
+    }
+
+    // There are profiles below the 90 % warning, around it, around full and over capacity
+    [Fact]
+    public void ProfilesCoverEveryCapacityLevel()
+    {
+        Random random = new Random(1);
+        List<double> levels = Enumerable.Range(0, 500)
+            .Select(_ =>
+            {
+                byte[] bytes = new byte[16];
+                random.NextBytes(bytes);
+                return SimulatedHeatmapFeed.ProfileFor(new Guid(bytes)).Level;
+            })
+            .ToList();
+
+        Assert.Contains(levels, level => level < 0.85);
+        Assert.Contains(levels, level => level == 0.90);
+        Assert.Contains(levels, level => level == 1.00);
+        Assert.Contains(levels, level => level == 1.10);
     }
 
     // Every cell lies in the grid of the event's area, so the map draws it inside the area
@@ -71,9 +125,8 @@ public class SimulatedHeatmapFeedTests
         FakeEventsApi events = new FakeEventsApi();
         EventDto demo = await events.GetEventAsync(FakeEventsApi.DemoEventId);
         SimulatedHeatmapFeed feed = Feed(events);
-        feed.Follow(demo.EventId);
 
-        HeatmapSnapshotDto snapshot = (await feed.NextSnapshotAsync())!;
+        HeatmapSnapshotDto snapshot = await NextFor(feed, demo.Name);
 
         double north = demo.Area.Max(point => point.Latitude);
         double east = demo.Area.Max(point => point.Longitude);
@@ -90,8 +143,7 @@ public class SimulatedHeatmapFeedTests
         FakeEventsApi events = new FakeEventsApi();
         EventDto demo = await events.GetEventAsync(FakeEventsApi.DemoEventId);
         SimulatedHeatmapFeed feed = Feed(events);
-        feed.Follow(demo.EventId);
-        int before = (await feed.NextSnapshotAsync())!.Cells.Sum(cell => cell.Count);
+        int before = (await NextFor(feed, demo.Name)).Cells.Sum(cell => cell.Count);
 
         // A small square inside the first zone, so it is inside the event's area too
         List<GeoPointDto> first = demo.Zones[0].Area;
@@ -110,7 +162,7 @@ public class SimulatedHeatmapFeedTests
             ]
         });
 
-        HeatmapSnapshotDto after = (await feed.NextSnapshotAsync())!;
+        HeatmapSnapshotDto after = await NextFor(feed, demo.Name);
 
         Assert.True(after.Cells.Sum(cell => cell.Count) > before);
         Assert.True(after.Zones.Single(zone => zone.Name == "Simulated new zone").Count > 0);
