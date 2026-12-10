@@ -32,41 +32,46 @@ note over A, Http
   som i sd-opret-zone ("Vis eventet").
 end note
 
-alt navn og kapacitet
-    == "Edit": navn og kapacitet ==
-    A -> Page : klikker "Edit" ved zonen
-    opt en anden zone tegnes om
-        Page -> Map : CancelPolygonDrawingAsync()
-    end
-    Page --> A : navn og kapacitet bliver felter i rækken,\nknappen hedder nu "Confirm"
-    A -> Page : retter navn og kapacitet og klikker "Confirm"
-    alt intet navn
-        Page --> A : "Enter the zone's name."
-    else kapaciteten er mindre end 1
-        Page --> A : "Capacity must be at least 1, or empty for none."
-    else
-        Page -> Page : SaveZoneEditAsync(zone, navn, zone.Area, kapacitet)
-    end
-else område
-    == "Redraw": zonens område ==
-    A -> Page : klikker "Redraw" ved zonen
+== "Edit": navn, kapacitet og evt. område ==
+A -> Page : klikker "Edit" ved zonen
+opt en anden zone tegnes om
+    Page -> Map : CancelPolygonDrawingAsync()
+end
+Page --> A : navn og kapacitet bliver felter i rækken,\nknapperne er nu "Redraw", "Confirm" og "Delete"
+A -> Page : retter evt. navn og kapacitet
+opt "Redraw": zonens område tegnes om
+    A -> Page : klikker "Redraw"
     Page -> Map : ChangePolygonDrawing(zone.Area)
     Map -> JS : changePolygonDrawing(hjørner)
-    JS --> A : zonens hjørner kan flyttes,\nknappen hedder nu "Confirm"
+    JS --> A : zonens hjørner kan flyttes, "Redraw" vises trykket ned;\nnavn og kapacitet er stadig felter
     loop for hvert hjørne der flyttes eller tilføjes
         A -> JS : klikker et hjørne og dets nye plads,\neller et nyt sted på kortet
         JS -> JS : tegner polygonen igen
     end
-    A -> Page : klikker "Confirm"
+    opt arrangøren klikker "Redraw" igen (annullér tegningen)
+        A -> Page : klikker "Redraw"
+        Page -> Map : CancelPolygonDrawingAsync()
+        Map -> JS : cancelPolygonDrawing()
+        Page --> A : det gemte område står; rettelser i navn og kapacitet beholdes
+    end
+end
+A -> Page : klikker "Confirm"
+alt intet navn
+    Page --> A : "Enter the zone's name."
+else kapaciteten er mindre end 1
+    Page --> A : "Capacity must be at least 1, or empty for none."
+else zonen tegnes om
     Page -> Map : FinishPolygonDrawingAsync()
     Map -> JS : finishPolygonDrawing()
     alt mindst 3 hjørner
         JS -> Map : OnPolygonCompleted(hjørner)
         Map -> Page : PolygonCompleted(hjørner)
-        Page -> Page : SaveZoneEditAsync(zone, zone.Name, hjørner, zone.Capacity)
+        Page -> Page : SaveZoneEditAsync(zone, navn, hjørner, kapacitet)
     else færre end 3 hjørner
         Page --> A : "Draw the zone with at least 3 points."
     end
+else zonen tegnes ikke om
+    Page -> Page : SaveZoneEditAsync(zone, navn, zone.Area, kapacitet)
 end
 
 == Gem zonen ==
@@ -155,7 +160,7 @@ else Api'en kan ikke nås
     Http -->x Page : HttpRequestException
     Page --> A : "The zone could not be saved. Is the Api running?"
 end
-opt efter "Redraw"
+opt zonen blev tegnet om
     alt zonen blev ikke gemt, men findes stadig
         Page -> Map : ChangePolygonDrawing(hjørner)
         Map -> JS : changePolygonDrawing(hjørner)
@@ -165,6 +170,11 @@ opt efter "Redraw"
         Map -> JS : cancelPolygonDrawing()
         JS -> JS : fjerner tegningen og dens hjørner\n(zonen selv tegnes af showEvent)
     end
+end
+alt zonen blev gemt
+    Page --> A : rækken er ikke længere felter, knapperne er "Edit" og "Delete"
+else zonen blev ikke gemt, men findes stadig
+    Page --> A : felterne (og tegningen) er stadig åbne og kan rettes
 end
 
 == Ingestion-serveren opdaterer eventets zoner ==
