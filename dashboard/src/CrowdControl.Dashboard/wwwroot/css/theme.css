@@ -1404,7 +1404,7 @@ body {
 .cc-event-status strong { color: var(--cc-text); }
 
 /* ------------------------------------------------------------------ */
-/* 11. Alerts, dialogs and toasts                                     */
+/* 11. Alerts and dialogs                                             */
 /* ------------------------------------------------------------------ */
 
 /* Inline message, e.g. "Wrong username or password" or "Api cannot be reached" */
