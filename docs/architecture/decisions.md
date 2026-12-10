@@ -174,6 +174,6 @@ A zone's history is deleted with it (cascade); the event's history is kept. Zone
 
 **Consent text (`index.html`, ID-15/ID-17):** names the event's ID among the data sent (also in the lead above the button), says positions are sent "med jævne mellemrum, så ofte som arrangøren har valgt for eventet", and that positions are counted, and the counts stored, per event and zone.
 
-`afvigelser-user-stories.md`, `non-functional-requirements.md` (NFR-F1, F2, U3, P3, P6, L2) and `CLAUDE.md` (§1 epic ID-9, §1.3, §1.4, §9.13) follow these texts.
+`afvigelser-user-stories.md`, `non-functional-requirements.md` (NFR-F1, F2, U3, P3, P6, L2) and `CLAUDE.md` (§1 epic ID-9, §1.3, §1.4) follow these texts.
 
 **Still open:** ID-31's AC2 (§9.17); UC2 lists ID-20; the questions behind ID-22 (should the app stop outside the area?) and ID-41 (phone's clock or server's clock).
