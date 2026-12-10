@@ -10,18 +10,21 @@ namespace CrowdControl.Infrastructure.Messaging;
 /// </summary>
 public class LoggingEventChangePublisher(ILogger<LoggingEventChangePublisher> logger) : IEventChangePublisher
 {
+    /// <inheritdoc />
     public Task PublishCreatedAsync(Event createdEvent, CancellationToken ct)
     {
         logger.LogInformation("No RabbitMQ: would publish event.created for event {EventId}", createdEvent.Id);
         return Task.CompletedTask;
     }
 
+    /// <inheritdoc />
     public Task PublishUpdatedAsync(Event updatedEvent, CancellationToken ct)
     {
         logger.LogInformation("No RabbitMQ: would publish event.updated for event {EventId}", updatedEvent.Id);
         return Task.CompletedTask;
     }
 
+    /// <inheritdoc />
     public Task PublishDeletedAsync(Guid eventId, CancellationToken ct)
     {
         logger.LogInformation("No RabbitMQ: would publish event.deleted for event {EventId}", eventId);

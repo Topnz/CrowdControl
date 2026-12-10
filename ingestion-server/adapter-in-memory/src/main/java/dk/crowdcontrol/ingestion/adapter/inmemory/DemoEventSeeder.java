@@ -86,7 +86,7 @@ public class DemoEventSeeder implements ApplicationRunner
         List.of(west, east));
 
     repository.createOrReplace(event);
-    log.info("Demo-event oprettet: id={} aktivt til {}. Mobil-app: /?event={}", eventId, end, eventId);
+    log.info("Demo event created: id={}, active until {}. Mobile app: /?event={}", eventId, end, eventId);
   }
 
   /** Rectangle bounded by two latitudes (south/north) and two longitudes (west/east). */

@@ -6,5 +6,8 @@ namespace CrowdControl.Application;
 /// </summary>
 public interface IReceivePositionUseCase
 {
+    /// <summary>
+    /// Counts the position in the live overview, unless its accuracy is above 50 m (ID-40).
+    /// </summary>
     Task HandleAsync(PositionReceived position, CancellationToken ct);
 }

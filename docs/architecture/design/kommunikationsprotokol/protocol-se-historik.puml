@@ -1,0 +1,47 @@
+@startuml protocol-se-historik
+!include ../../styles/astah-style.iuml
+title Se historik (ID-37, ID-38)
+
+participant "Dashboard" as Dash
+participant "Processing-server" as Proc
+
+== Åbn et afsluttet event (ID-38) ==
+Dash -> Proc : 1: HTTP GET /events/{eventId}
+alt eventet findes
+    Proc --> Dash : 2: HTTP 200 OK JSON Event(eventId, name, startTime, endTime,\nsendIntervalSeconds, area, zones: List<Zone(zoneId, name, area, capacity)>)
+else eventet findes ikke
+    Proc --> Dash : 2: HTTP 404 Not Found JSON ProblemDetails(title: "Event not found", status, detail)
+end
+
+== Dagens højeste antal (ved valg af dag) ==
+Dash -> Proc : 3: HTTP GET /events/{eventId}/history/peaks?from={dagens start}&to={dagens slut}
+alt eventet findes, og from < to
+    Proc --> Dash : 4: HTTP 200 OK JSON HistoryPeaks(eventId, event: Peak(participantCount, timestamp)?,\nzones: List<ZonePeak(zoneId, participantCount, timestamp)>)
+else from eller to mangler, er ikke et tidspunkt, eller to <= from
+    Proc --> Dash : 4: HTTP 400 Bad Request JSON ValidationProblemDetails(errors: { "from": [...] } / { "to": [...] })
+else eventet findes ikke
+    Proc --> Dash : 4: HTTP 404 Not Found JSON ProblemDetails(title: "Event not found", status, detail)
+end
+
+== Tidspunkterne i en time (ved valg af dag eller time) ==
+Dash -> Proc : 5: HTTP GET /events/{eventId}/history?from={timens start}&to={timens slut}
+alt eventet findes, og from < to
+    Proc --> Dash : 6: HTTP 200 OK JSON EventHistory(eventId, entries: List<HistoryEntry(timestamp,\nparticipantCount, zones: List<ZoneCount(zoneId, participantCount)>)>)
+else from eller to mangler, er ikke et tidspunkt, eller to <= from
+    Proc --> Dash : 6: HTTP 400 Bad Request JSON ValidationProblemDetails(errors: { "from": [...] } / { "to": [...] })
+else eventet findes ikke
+    Proc --> Dash : 6: HTTP 404 Not Found JSON ProblemDetails(title: "Event not found", status, detail)
+end
+
+note over Dash, Proc
+  Alle kald sender Authorization: Bearer <token>; uden gyldigt token 401 (ID-19).
+  from og to er ISO 8601 i UTC; from er med, to er ikke. Dashboardet sender
+  dagens og timens grænser i browserens tidszone omregnet til UTC.
+  entries er sorteret efter timestamp (ét pr. sendeinterval, mens eventet kørte);
+  zones følger eventets zonerækkefølge og har også 0. En tom periode giver 200
+  med entries = [] og event = null.
+  Ved lige højeste antal er Peak det tidligste tidspunkt.
+  Content-Type: application/json (fejl: application/problem+json).
+end note
+
+@enduml

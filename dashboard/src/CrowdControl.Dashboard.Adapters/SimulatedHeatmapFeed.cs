@@ -40,16 +40,23 @@ public sealed class SimulatedHeatmapFeed : IHeatmapFeed
     private CancellationTokenSource? _cancellationSource;
     private Task? _loop;
 
+    /// <inheritdoc />
     public event Func<HeatmapSnapshotDto, Task>? SnapshotReceived;
 
     // Made-up positions need no live connection; the events themselves come from the Api
+    /// <inheritdoc />
     public bool IsConnected => true;
 
+    /// <summary>Creates the feed with a snapshot every 3 seconds.</summary>
     public SimulatedHeatmapFeed(IEventsApi events) : this(events, TimeSpan.FromSeconds(3), new Random())
     {
     }
 
     // Tests pass a short interval and a seeded Random
+    /// <summary>
+    /// Creates the feed with the given interval and random numbers; tests pass a short interval and a
+    /// seeded Random.
+    /// </summary>
     public SimulatedHeatmapFeed(IEventsApi events, TimeSpan interval, Random random)
     {
         _events = events;
@@ -63,6 +70,7 @@ public sealed class SimulatedHeatmapFeed : IHeatmapFeed
         _followed = eventId;
     }
 
+    /// <inheritdoc />
     public Task StartAsync(CancellationToken cancellationToken = default)
     {
         if (_loop is not null)
@@ -170,6 +178,7 @@ public sealed class SimulatedHeatmapFeed : IHeatmapFeed
         }
     }
 
+    /// <summary>Stops the feed.</summary>
     public async ValueTask DisposeAsync() => await StopAsync();
 
     /// <summary>
@@ -543,9 +552,13 @@ public sealed class SimulatedHeatmapFeed : IHeatmapFeed
 
     private sealed class Participant
     {
+        /// <summary>The zone the participant stays in, or null when walking between zones.</summary>
         public Guid? ZoneId { get; set; }
+        /// <summary>The participant's latitude.</summary>
         public double Latitude { get; set; }
+        /// <summary>The participant's longitude.</summary>
         public double Longitude { get; set; }
+        /// <summary>The indices of the zones the participant's position lies in.</summary>
         public int[] Zones { get; set; } = [];
     }
 }

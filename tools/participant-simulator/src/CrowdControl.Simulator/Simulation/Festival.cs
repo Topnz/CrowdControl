@@ -16,8 +16,12 @@ namespace CrowdControl.Simulator.Simulation;
 /// </summary>
 public static class Festival
 {
+    /// <summary>The festival's area, roughly the size of a festival site.</summary>
     public static IReadOnlyList<GeoPointDto> Area { get; } = Rectangle(56.0285, 56.0345, 9.9330, 9.9480);
 
+    /// <summary>
+    /// The stages: each one's name, area and capacity as a share of the participants (null for none).
+    /// </summary>
     public static IReadOnlyList<(string Name, IReadOnlyList<GeoPointDto> Area, double? CapacityShare)> Stages { get; } =
     [
         ("Bøgescenerne", Rectangle(56.0300, 56.0322, 9.9350, 9.9395), 0.17),

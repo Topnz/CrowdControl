@@ -31,6 +31,10 @@ public sealed class EventLists
     /// <summary>The moment the lists were split at (UTC).</summary>
     public DateTime Now { get; }
 
+    /// <summary>
+    /// Splits the events at <paramref name="now"/> into the running and upcoming events and the past
+    /// ones, each in its sidebar order.
+    /// </summary>
     public static EventLists Split(IEnumerable<EventDto> events, DateTime now)
     {
         List<EventDto> all = events.ToList();

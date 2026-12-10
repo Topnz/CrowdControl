@@ -2,6 +2,7 @@ using CrowdControl.Dashboard.Core.Contracts;
 
 namespace CrowdControl.Dashboard.Core.Ports;
 
+/// <summary>The port to sign-in and password changes on the Api (ID-19, ID-30).</summary>
 public interface IAuthApi
 {
     /// <summary>POST /auth/login (ID-19); null for a wrong username or password.</summary>

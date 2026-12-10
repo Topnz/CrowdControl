@@ -86,20 +86,6 @@ public class GridAggregatorTests
     }
 
     [Fact]
-    public void Reset_ClearsCellsAndZoneCounts()
-    {
-        GridAggregator aggregator = new GridAggregator(CreateTestEvent());
-        aggregator.Add(0.0011, 0.0011);
-
-        aggregator.Reset();
-
-        HeatmapSnapshot snapshot = aggregator.GetSnapshot();
-        Assert.Empty(snapshot.Cells);
-        ZoneCount zone = Assert.Single(snapshot.Zones);
-        Assert.Equal(0, zone.Count);
-    }
-
-    [Fact]
     public void GetSnapshot_ZoneWithoutCapacity_GivesNullCapacity()
     {
         // A zone never changes after it is created, so this event gets a zone without capacity

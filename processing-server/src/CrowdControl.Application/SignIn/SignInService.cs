@@ -2,6 +2,10 @@ using CrowdControl.Domain;
 
 namespace CrowdControl.Application.SignIn;
 
+/// <summary>
+/// Signs the organizer in (ID-19): checks the username, ignoring case, and the password, and issues a
+/// token.
+/// </summary>
 public class SignInService(IOrganizerRepository organizerRepository, IPasswordHasher passwordHasher, ITokenIssuer tokenIssuer)
 {
     // A hash no password can match, verified when the username is unknown, so that answer takes as
@@ -9,7 +13,7 @@ public class SignInService(IOrganizerRepository organizerRepository, IPasswordHa
     // Made once (hashing is slow on purpose) and shared, since the service is created per request.
     private static string? _unknownUserHash;
 
-    /// Null if the username or password is wrong; the caller cannot tell which.
+    /// <summary>Null if the username or password is wrong; the caller cannot tell which.</summary>
     public async Task<SignedIn?> SignInAsync(string username, string password, CancellationToken ct)
     {
         Organizer? organizer = await organizerRepository.GetByUsernameAsync(username, ct);

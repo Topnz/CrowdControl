@@ -4,6 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CrowdControl.Dashboard.Adapters;
 
+/// <summary>
+/// Registers the dashboard's adapters: the real ones, or the fakes for the chosen data mode.
+/// </summary>
 public static class ServiceCollectionExtensions
 {
     /// <summary>
@@ -49,6 +52,9 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
+    /// <summary>
+    /// Registers IAuthApi: HttpAuthApi when the data mode uses the Api, otherwise FakeAuthApi.
+    /// </summary>
     public static IServiceCollection AddAuthApi(this IServiceCollection services, ApiAddress api)
     {
         services.AddScoped<IAuthApi>(serviceProvider => DataModes.UsesApi(Mode(serviceProvider))

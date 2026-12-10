@@ -6,10 +6,14 @@ namespace CrowdControl.Domain;
 /// </summary>
 public class HistoryEntry
 {
+    /// <summary>The event the count belongs to.</summary>
     public Guid EventId { get; private set; }
+    /// <summary>The stored moment (UTC).</summary>
     public DateTime Timestamp { get; private set; }
+    /// <summary>The distinct participants in the event area at the moment.</summary>
     public int ParticipantCount { get; private set; }
 
+    /// <summary>Creates an entry; throws for a negative count.</summary>
     public HistoryEntry(Guid eventId, DateTime timestamp, int participantCount)
     {
         if (eventId == Guid.Empty)

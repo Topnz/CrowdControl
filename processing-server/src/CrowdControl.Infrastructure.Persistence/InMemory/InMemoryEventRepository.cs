@@ -22,6 +22,7 @@ public sealed class InMemoryEventRepository(InMemoryHistoryRepository history) :
 
     // Same rules as EfEventRepository: SaveAsync is only for new events (it assigns the ID),
     // UpdateAsync only for saved ones, and two events cannot share name and start time.
+    /// <inheritdoc />
     public Task SaveAsync(Event eventToSave, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -35,6 +36,7 @@ public sealed class InMemoryEventRepository(InMemoryHistoryRepository history) :
         return Task.CompletedTask;
     }
 
+    /// <inheritdoc />
     public Task UpdateAsync(Event eventToUpdate, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -71,6 +73,7 @@ public sealed class InMemoryEventRepository(InMemoryHistoryRepository history) :
         }
     }
 
+    /// <inheritdoc />
     public Task<IReadOnlyList<Event>> GetActiveAsync(DateTime now, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -82,6 +85,7 @@ public sealed class InMemoryEventRepository(InMemoryHistoryRepository history) :
         return Task.FromResult(active);
     }
 
+    /// <inheritdoc />
     public Task<IReadOnlyList<Event>> GetAllAsync(CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -90,6 +94,7 @@ public sealed class InMemoryEventRepository(InMemoryHistoryRepository history) :
         return Task.FromResult(all);
     }
 
+    /// <inheritdoc />
     public Task<Event?> GetEventAsync(Guid id)
     {
         return Task.FromResult(_events.GetValueOrDefault(id));
@@ -97,6 +102,7 @@ public sealed class InMemoryEventRepository(InMemoryHistoryRepository history) :
 
     // The zones live inside the Event object, so they go with it (ID-35). The history of the
     // event and of its zones is removed from the history repository, as the cascade does in main-db.
+    /// <inheritdoc />
     public Task<bool> DeleteAsync(Guid id, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -115,6 +121,7 @@ public sealed class InMemoryEventRepository(InMemoryHistoryRepository history) :
 
     // The zones live inside the Event object, so they go with it. The event's history is in
     // InMemoryHistoryRepository and is removed there by its timestamp, which is before the end time.
+    /// <inheritdoc />
     public Task<int> DeleteEndedBeforeAsync(DateTime cutoff, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

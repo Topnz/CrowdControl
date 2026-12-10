@@ -30,7 +30,7 @@ end note
 
 == Slet zone ==
 A -> Btn : klikker "Delete" ved zonen
-Btn --> A : dialog "Delete zone?"\n"Delete zone "navn"? The zone disappears from the live overview straight away.\nPositions in the area still count in the heatmap."
+Btn --> A : dialog "Delete zone?"\n"Delete zone "navn"? The zone disappears from the live overview straight away.\nParticipants in the area still count in the event area's total."
 A -> Btn : klikker "Delete zone" i dialogen
 Btn -> Api : DeleteZoneAsync(eventId, zoneId)
 alt Api'en svarer

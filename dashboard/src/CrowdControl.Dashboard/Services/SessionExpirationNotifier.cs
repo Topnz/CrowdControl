@@ -14,12 +14,14 @@ public class SessionExpirationNotifier : ISessionExpirationNotifier
     private readonly NavigationManager _navigation;
     private readonly SessionStore _sessions;
 
+    /// <summary>Creates the notifier with navigation and where the session is kept.</summary>
     public SessionExpirationNotifier(NavigationManager navigation, SessionStore sessions)
     {
         _navigation = navigation;
         _sessions = sessions;
     }
 
+    /// <inheritdoc />
     public async Task OnTokenExpiredAsync()
     {
         await _sessions.ClearAsync();

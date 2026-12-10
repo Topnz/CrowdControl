@@ -152,6 +152,10 @@ StartupLinks.PrintOnStarted(app);
 app.Run();
 
 // Lets the integration tests start the Api with WebApplicationFactory<Program>
+/// <summary>
+/// The Api's entry point; public and partial so the integration tests can start it with
+/// WebApplicationFactory.
+/// </summary>
 public partial class Program
 {
 }

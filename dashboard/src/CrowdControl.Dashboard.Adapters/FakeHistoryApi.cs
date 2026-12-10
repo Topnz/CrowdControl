@@ -26,17 +26,20 @@ public class FakeHistoryApi : IHistoryApi
 
     private readonly IEventsApi _events;
 
+    /// <summary>Creates the fake, which makes up counts for the fake events.</summary>
     public FakeHistoryApi(IEventsApi events)
     {
         _events = events;
     }
 
+    /// <inheritdoc />
     public async Task<EventHistoryDto> GetHistoryAsync(Guid eventId, DateTime from, DateTime to, CancellationToken cancellationToken = default)
     {
         EventDto e = await _events.GetEventAsync(eventId, cancellationToken);
         return new EventHistoryDto { EventId = eventId, Entries = Moments(e, from, to).Select(moment => Entry(e, moment)).ToList() };
     }
 
+    /// <inheritdoc />
     public async Task<HistoryPeaksDto> GetPeaksAsync(Guid eventId, DateTime from, DateTime to, CancellationToken cancellationToken = default)
     {
         EventDto e = await _events.GetEventAsync(eventId, cancellationToken);

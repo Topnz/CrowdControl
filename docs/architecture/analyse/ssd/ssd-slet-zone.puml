@@ -12,7 +12,7 @@ note over A, S
 end note
 
 A -> S : vælgSletZone(eventId, zoneId)
-S --> A : "Delete zone?"\n"Delete zone "navn"? The zone disappears from the live overview straight away.\nPositions in the area still count in the heatmap."
+S --> A : "Delete zone?"\n"Delete zone "navn"? The zone disappears from the live overview straight away.\nParticipants in the area still count in the event area's total."
 
 alt arrangøren bekræfter
     A -> S : bekræftSletning(eventId, zoneId)

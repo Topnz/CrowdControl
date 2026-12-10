@@ -5,6 +5,10 @@ namespace CrowdControl.Infrastructure.Persistence.Entities;
 /// <summary>Maps the Event aggregate between the domain and the persistence records.</summary>
 public static class EventRecordMapping
 {
+    /// <summary>
+    /// The records for an event, its area's corners and its zones with their corners, numbered in
+    /// drawing order.
+    /// </summary>
     public static EventRecord ToRecord(this Event source)
     {
         EventRecord record = new EventRecord { Id = source.Id };
@@ -49,6 +53,7 @@ public static class EventRecordMapping
         }
     }
 
+    /// <summary>The domain event for the records, with its area and zones in drawing order.</summary>
     public static Event ToDomain(this EventRecord record)
     {
         Event result = new Event(record.Name, record.StartTime, record.EndTime, record.SendInterval,

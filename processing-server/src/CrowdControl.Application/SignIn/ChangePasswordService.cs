@@ -4,7 +4,7 @@ namespace CrowdControl.Application.SignIn;
 
 /// <summary>
 /// Changes the signed-in organizer's password (ID-30). The new token it gives has
-/// MustChangePassword = false, so it also ends the demand to change it at first login (ID-31).
+/// MustChangePassword = false, so it also ends the reminder to change the given password (ID-31).
 /// </summary>
 public class ChangePasswordService(IOrganizerRepository organizerRepository, IPasswordHasher passwordHasher, ITokenIssuer tokenIssuer)
 {

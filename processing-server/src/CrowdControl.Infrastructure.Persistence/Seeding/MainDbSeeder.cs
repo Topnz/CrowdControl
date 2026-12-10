@@ -15,10 +15,12 @@ namespace CrowdControl.Infrastructure.Persistence.Seeding;
 /// stores them (once per send interval). Runs only when the events table is empty, so it seeds
 /// once and never touches real data. All data is built through the domain, so it follows the same
 /// rules as data created through the Api (zones inside the area, unique names, ...). The organizer
-/// account is not seeded here (it comes from configuration).
+/// account is not seeded here: it is created at startup from configuration (OrganizerAccountSeeder,
+/// CLAUDE.md §9.15).
 /// </summary>
 public static class MainDbSeeder
 {
+    /// <summary>Adds the demo events, their zones and their history if main-db has no events.</summary>
     /// <returns>True if demo data was added, false if main-db already had events.</returns>
     public static async Task<bool> SeedIfEmptyAsync(MainDbContext db, DateTime utcNow, ILogger? logger, CancellationToken ct)
     {

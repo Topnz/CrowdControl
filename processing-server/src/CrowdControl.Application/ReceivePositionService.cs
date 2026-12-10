@@ -4,7 +4,8 @@ using CrowdControl.Domain;
 namespace CrowdControl.Application;
 
 /// <summary>
-/// Adds positions from ingestion-server to the heatmap and the zone counts.
+/// Hands positions from ingestion-server to the live overview, which counts the participants in
+/// the event area and in each zone (ID-17, ID-26).
 /// Imprecise positions are filtered out first (ID-40).
 /// </summary>
 public class ReceivePositionService : IReceivePositionUseCase
@@ -19,12 +20,16 @@ public class ReceivePositionService : IReceivePositionUseCase
     private readonly LiveEventMonitor _liveMonitor;
     private readonly TimeProvider _time;
 
+    /// <summary>
+    /// Creates the service. The time provider is for tests; the system clock is used when it is null.
+    /// </summary>
     public ReceivePositionService(LiveEventMonitor liveMonitor, TimeProvider? time = null)
     {
         _liveMonitor = liveMonitor;
         _time = time ?? TimeProvider.System;
     }
 
+    /// <inheritdoc />
     public Task HandleAsync(PositionReceived position, CancellationToken ct)
     {
         if (position.Accuracy > MaxAccuracyMeters)

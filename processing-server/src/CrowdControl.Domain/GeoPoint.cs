@@ -10,6 +10,7 @@ public class GeoPoint
     private readonly double _latitude;
     private readonly double _longitude;
 
+    /// <summary>The latitude in degrees, from -90 to 90.</summary>
     public required double Latitude
     {
         get => _latitude;
@@ -20,6 +21,7 @@ public class GeoPoint
         }
     }
 
+    /// <summary>The longitude in degrees, from -180 to 180.</summary>
     public required double Longitude
     {
         get => _longitude;
