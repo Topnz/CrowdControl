@@ -295,10 +295,6 @@ package "processing-server (C#)" {
       + Capacity : int?
       + Zone(id, name, boundary, capacity = null)
     }
-    class "Position" as CPosition {
-      + Timestamp : DateTime
-      + Accuracy : int
-    }
     class HistoryEntry {
       + EventId : Guid
       + Timestamp : DateTime
@@ -315,9 +311,6 @@ package "processing-server (C#)" {
       + PasswordHash : string
       + MustChangePassword : bool
       + ChangePassword(newPassword : string, hash : Func<string, string>) : void
-    }
-    class Participant {
-      + HasConsented : bool
     }
   }
 
@@ -403,10 +396,8 @@ package "processing-server (C#)" {
       - _cellSizeLat : double
       - _cellSizeLon : double
       + GridAggregator(monitoredEvent : Event, cellSizeLat, cellSizeLon)
-      + GridAggregator(eventName : string, cellSizeLat, cellSizeLon)
       + Add(latitude : double, longitude : double) : void
       + GetSnapshot() : HeatmapSnapshot
-      + Reset() : void
     }
     class HeatmapSnapshot {
       + EventName : string
@@ -1296,7 +1287,6 @@ CBoundary "1" o-- "3..*" CGeoPoint
 CEvent "1" *-- "1" CBoundary : Perimeter
 CEvent "1" *-- "0..*" CZone : Zones
 CZone "1" *-- "1" CBoundary : Boundary
-CPosition --> "1" CGeoPoint
 HistoryEntry --> "1" CEvent : EventId
 ZoneHistoryEntry --> "1" CZone : ZoneId
 
