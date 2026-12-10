@@ -35,8 +35,8 @@
         </div>
         <div class="cc-field">
             <label class="cc-label" for="password">Password</label>
-            <input id="password" type="password" class="cc-input @(passwordError is null ? null : "cc-input--invalid")"
-                   autocomplete="current-password" @bind="password" />
+            <PasswordInput Id="password" AutoComplete="current-password" Invalid="passwordError is not null"
+                           @bind-Value="password" />
             @if (passwordError is not null)
             {
                 <span class="cc-field-error">@passwordError</span>
