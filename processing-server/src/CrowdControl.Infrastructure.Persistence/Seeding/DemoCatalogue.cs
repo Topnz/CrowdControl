@@ -1,223 +1,262 @@
 namespace CrowdControl.Infrastructure.Persistence.Seeding;
 
-/// <summary>How the number of participants follows the time of day.</summary>
+/// <summary>How the number of participants in an event's area follows the time of day.</summary>
 public enum DemoRhythm
 {
-    /// <summary>Few in the morning, most in the evening and around midnight.</summary>
+    /// <summary>The festival site: few in the morning, most in the evening and around midnight.</summary>
     Festival,
 
-    /// <summary>Opening hours: busy around midday, almost empty at night.</summary>
-    Expo,
-
-    /// <summary>From late morning until late evening, busiest in the afternoon and evening.</summary>
-    CityEvent
+    /// <summary>A camping area: full at night and in the morning, emptier while the concerts play.</summary>
+    Camping
 }
 
+/// <summary>What a zone is, so the history can give each kind its own rhythm (a stage fills up for
+/// its concerts, a camp at night, a bar in the evening).</summary>
+public enum DemoZoneKind
+{
+    Stage,
+    StageFront,
+    Bar,
+    Food,
+    Lounge,
+    Path,
+    Entrance,
+    Facility,
+    Camp
+}
+
+/// <summary>A point in metres from the centre of its area: East to the east, North to the north.</summary>
+public sealed record DemoPoint(double East, double North);
+
 /// <summary>
-/// The event's area as a rectangle: a centre and its size in metres. Approximate coordinates of
-/// the real venue; the size and shape are made up.
+/// A zone of a layout. Area is in metres from the layout's centre and lies inside the layout's
+/// area. Share is the part of the event's participants that is usually in the zone; the history
+/// and the simulation vary it.
 /// </summary>
-public sealed record DemoArea(double Latitude, double Longitude, double WidthMeters, double HeightMeters);
+public sealed record DemoZone(string Name, DemoZoneKind Kind, IReadOnlyList<DemoPoint> Area, int? Capacity, double Share);
 
 /// <summary>
-/// A zone as a part of the event's rectangle: South/North and West/East are fractions from 0 to 1
-/// of the area's height and width, so the zone always lies inside the area. Share is the part of
-/// the event's participants that is usually in the zone.
+/// One of Smukfest's three areas in Dyrehaven, Skanderborg: the festival site or one of the two
+/// camping areas. Centre is in metres from <see cref="DemoCatalogue.SiteLatitude"/>,
+/// <see cref="DemoCatalogue.SiteLongitude"/>; Area and the zones' areas are in metres from Centre.
+/// The zones are ordered by importance, so an event that uses only some of them takes the first.
 /// </summary>
-public sealed record DemoZone(string Name, double South, double North, double West, double East, int? Capacity, double Share);
+public sealed record DemoLayout(DemoPoint Centre, IReadOnlyList<DemoPoint> Area, DemoRhythm Rhythm, IReadOnlyList<DemoZone> Zones);
 
 /// <summary>
-/// One event of the catalogue. Peak is the most participants in the whole area at once. The name
-/// is a real Danish event; the area, zones, capacities and counts are made up.
+/// One event of the catalogue: a layout with its own name, time span (UTC), send interval, peak
+/// (the most participants in the whole area at once) and zones.
 /// </summary>
-public sealed record DemoEvent(string Name, DemoArea Area, DemoRhythm Rhythm, int Peak, int SendIntervalSeconds, IReadOnlyList<DemoZone> Zones);
-
-/// <summary>An event that is running when the data is seeded: it started HoursAgo and ends in HoursLeft.</summary>
-public sealed record RunningDemoEvent(DemoEvent Event, int HoursAgo, int HoursLeft);
+public sealed record DemoEvent(string Name, DemoLayout Layout, DateTime StartTime, DateTime EndTime,
+    int SendIntervalSeconds, int Peak, IReadOnlyList<DemoZone> Zones);
 
 /// <summary>
-/// An event held every year on about the same date, in Danish time: from StartHour on the first day
-/// until EndHour on the last of Days days. Seeded as its last occurrence (ended) and, when Upcoming
-/// is true, also as its next one.
-/// </summary>
-public sealed record AnnualDemoEvent(DemoEvent Event, int Month, int Day, int Days, int StartHour, int EndHour, bool Upcoming);
-
-/// <summary>
-/// The demo events <see cref="MainDbSeeder"/> puts in an empty main-db: 5 running, 10 upcoming and
-/// 20 ended, at real venues in Denmark. Only development data: do not mistake the numbers for facts.
+/// The demo data for the exam (18 January 2027): one installation owned by Smukfest, which runs
+/// each festival as three events at once, one per area (the festival site, the camping areas
+/// Kærligheden and Boldbanerne). 3 running from the day of seeding until after the exam, 6 upcoming
+/// (2027 and 2028) and 6 ended (2025 and 2026). The names of the areas are real; the layouts,
+/// zones, capacities, dates and counts are made up. Only demo data: do not mistake it for facts.
+/// <para>
+/// The events differ on purpose, so every feature has something to show: send intervals from 10 s
+/// to 10 minutes, 5 to 40 zones, zones with and without capacity, rectangles and polygons, and
+/// zones that overlap (a stage and its front).
+/// </para>
 /// </summary>
 public static class DemoCatalogue
 {
-    // Venues (approximate centres)
-    private static readonly DemoArea BellaCenter = new DemoArea(55.6376, 12.5784, 520, 360);
-    private static readonly DemoArea ForumKobenhavn = new DemoArea(55.6818, 12.5527, 150, 110);
-    private static readonly DemoArea MchHerning = new DemoArea(56.1222, 8.9562, 480, 320);
-    private static readonly DemoArea RoyalArena = new DemoArea(55.6257, 12.5755, 190, 150);
-    private static readonly DemoArea OdenseHavn = new DemoArea(55.4078, 10.3865, 600, 300);
+    /// <summary>The centre of the festival site in Dyrehaven, Skanderborg (approximate).</summary>
+    public const double SiteLatitude = 56.0315;
 
-    public static readonly IReadOnlyList<RunningDemoEvent> Running =
-    [
-        new RunningDemoEvent(new DemoEvent("Boligmessen", BellaCenter, DemoRhythm.Expo, 12000, 60,
-        [
-            new DemoZone("Hal A", 0.05, 0.45, 0.05, 0.35, 3000, 0.22),
-            new DemoZone("Hal B", 0.05, 0.45, 0.37, 0.67, 3000, 0.20),
-            new DemoZone("Hal C", 0.05, 0.45, 0.69, 0.95, 2500, 0.18),
-            new DemoZone("Foodcourt", 0.55, 0.80, 0.30, 0.70, 1200, 0.11),
-            new DemoZone("Indgang Vest", 0.50, 0.95, 0.00, 0.12, null, 0.06)
-        ]), HoursAgo: 28, HoursLeft: 30),
-        new RunningDemoEvent(new DemoEvent("Copenhagen Tech Summit", ForumKobenhavn, DemoRhythm.Expo, 4000, 60,
-        [
-            new DemoZone("Main Stage", 0.40, 0.95, 0.05, 0.60, 2000, 0.48),
-            new DemoZone("Expo Floor", 0.05, 0.38, 0.05, 0.95, 1500, 0.30),
-            new DemoZone("Workshops", 0.40, 0.95, 0.62, 0.95, 400, 0.12)
-        ]), HoursAgo: 5, HoursLeft: 30),
-        new RunningDemoEvent(new DemoEvent("Foodexpo", MchHerning, DemoRhythm.Expo, 9000, 60,
-        [
-            new DemoZone("Hal J", 0.10, 0.50, 0.05, 0.45, 2500, 0.26),
-            new DemoZone("Hal K", 0.10, 0.50, 0.55, 0.95, 2500, 0.24),
-            new DemoZone("Smagezonen", 0.60, 0.90, 0.20, 0.50, 800, 0.10),
-            new DemoZone("Kokkescenen", 0.60, 0.90, 0.55, 0.80, 600, 0.08)
-        ]), HoursAgo: 52, HoursLeft: 8),
-        new RunningDemoEvent(new DemoEvent("Copenhagen Games", RoyalArena, DemoRhythm.Expo, 6000, 30,
-        [
-            new DemoZone("Arena", 0.25, 0.80, 0.20, 0.80, 4500, 0.62),
-            new DemoZone("Gaming Area", 0.82, 0.98, 0.05, 0.95, 900, 0.14),
-            new DemoZone("Merch & Food", 0.02, 0.22, 0.10, 0.90, 600, 0.10)
-        ]), HoursAgo: 30, HoursLeft: 40),
-        new RunningDemoEvent(new DemoEvent("Odense Havnefest", OdenseHavn, DemoRhythm.CityEvent, 15000, 30,
-        [
-            new DemoZone("Havnescenen", 0.40, 0.80, 0.05, 0.30, 4000, 0.26),
-            new DemoZone("Madmarkedet", 0.30, 0.70, 0.40, 0.65, 2500, 0.18),
-            new DemoZone("Børneområdet", 0.10, 0.35, 0.70, 0.95, 1500, 0.08),
-            new DemoZone("Kajen", 0.85, 1.00, 0.00, 1.00, null, 0.12)
-        ]), HoursAgo: 7, HoursLeft: 52)
-    ];
+    public const double SiteLongitude = 9.9405;
 
-    public static readonly IReadOnlyList<AnnualDemoEvent> Annual =
-    [
-        // Seeded both as last year's (ended) and as the next one (upcoming)
-        new AnnualDemoEvent(new DemoEvent("Roskilde Festival", new DemoArea(55.6175, 12.0790, 2200, 1500), DemoRhythm.Festival, 85000, 30,
-        [
-            new DemoZone("Orange Scene", 0.35, 0.60, 0.40, 0.62, 60000, 0.38),
-            new DemoZone("Arena", 0.62, 0.78, 0.45, 0.60, 17000, 0.15),
-            new DemoZone("Avalon", 0.20, 0.32, 0.30, 0.42, 8000, 0.06),
-            new DemoZone("Apollo", 0.65, 0.80, 0.25, 0.38, 6000, 0.05),
-            new DemoZone("Camping Øst", 0.10, 0.90, 0.75, 1.00, null, 0.20)
-        ]), Month: 6, Day: 27, Days: 8, StartHour: 10, EndHour: 23, Upcoming: true),
-        new AnnualDemoEvent(new DemoEvent("Smukfest", new DemoArea(56.0315, 9.9405, 1500, 700), DemoRhythm.Festival, 50000, 30,
-        [
-            new DemoZone("Bøgescenerne", 0.25, 0.60, 0.15, 0.45, 20000, 0.36),
-            new DemoZone("Stjernescenen", 0.15, 0.40, 0.60, 0.80, 6000, 0.10),
-            new DemoZone("Teltet", 0.70, 0.85, 0.45, 0.60, 4000, 0.08),
-            new DemoZone("Udsigten", 0.80, 1.00, 0.05, 0.25, null, 0.04)
-        ]), Month: 8, Day: 5, Days: 5, StartHour: 12, EndHour: 23, Upcoming: true),
-        new AnnualDemoEvent(new DemoEvent("Northside", new DemoArea(56.1372, 10.1716, 650, 420), DemoRhythm.Festival, 35000, 30,
-        [
-            new DemoZone("Green Stage", 0.30, 0.75, 0.05, 0.45, 25000, 0.55),
-            new DemoZone("Blue Stage", 0.40, 0.75, 0.55, 0.85, 6000, 0.14),
-            new DemoZone("Food Market", 0.05, 0.25, 0.30, 0.70, 3000, 0.08)
-        ]), Month: 6, Day: 4, Days: 3, StartHour: 14, EndHour: 23, Upcoming: true),
-        new AnnualDemoEvent(new DemoEvent("Tinderbox", new DemoArea(55.3905, 10.3665, 900, 600), DemoRhythm.Festival, 30000, 30,
-        [
-            new DemoZone("Tinderbox Stage", 0.40, 0.80, 0.10, 0.50, 22000, 0.52),
-            new DemoZone("Gaia", 0.20, 0.45, 0.60, 0.85, 5000, 0.13),
-            new DemoZone("Skoven", 0.70, 0.95, 0.60, 0.95, null, 0.10)
-        ]), Month: 6, Day: 25, Days: 3, StartHour: 14, EndHour: 23, Upcoming: true),
-        new AnnualDemoEvent(new DemoEvent("Copenhell", new DemoArea(55.6935, 12.6115, 700, 400), DemoRhythm.Festival, 25000, 30,
-        [
-            new DemoZone("Helvíti", 0.35, 0.80, 0.05, 0.45, 18000, 0.50),
-            new DemoZone("Hades", 0.40, 0.75, 0.55, 0.80, 6000, 0.17),
-            new DemoZone("Pandæmonium", 0.05, 0.30, 0.60, 0.85, 3000, 0.08),
-            new DemoZone("Biergarten", 0.05, 0.30, 0.10, 0.40, 2000, 0.07)
-        ]), Month: 6, Day: 17, Days: 4, StartHour: 12, EndHour: 23, Upcoming: true),
-        new AnnualDemoEvent(new DemoEvent("Folkemødet", new DemoArea(55.2775, 14.8000, 900, 500), DemoRhythm.CityEvent, 40000, 60,
-        [
-            new DemoZone("Havnen", 0.60, 1.00, 0.30, 0.70, null, 0.25),
-            new DemoZone("Folkemødescenen", 0.30, 0.55, 0.40, 0.60, 3000, 0.07),
-            new DemoZone("Teltbyen", 0.05, 0.50, 0.05, 0.35, null, 0.22),
-            new DemoZone("Kirkepladsen", 0.20, 0.40, 0.70, 0.90, 1500, 0.04)
-        ]), Month: 6, Day: 11, Days: 3, StartHour: 9, EndHour: 22, Upcoming: true),
-        new AnnualDemoEvent(new DemoEvent("Distortion", new DemoArea(55.6890, 12.5560, 1300, 900), DemoRhythm.Festival, 60000, 30,
-        [
-            new DemoZone("Elmegade", 0.45, 0.60, 0.30, 0.55, 8000, 0.15),
-            new DemoZone("Nørrebrogade", 0.20, 0.80, 0.60, 0.70, 15000, 0.22),
-            new DemoZone("Sankt Hans Torv", 0.62, 0.75, 0.35, 0.50, 5000, 0.10)
-        ]), Month: 6, Day: 2, Days: 5, StartHour: 14, EndHour: 23, Upcoming: true),
-        new AnnualDemoEvent(new DemoEvent("Aalborg Karneval", new DemoArea(57.0445, 9.9235, 1000, 700), DemoRhythm.CityEvent, 70000, 30,
-        [
-            new DemoZone("Kildeparken", 0.20, 0.60, 0.10, 0.50, 40000, 0.45),
-            new DemoZone("Boulevarden", 0.60, 0.95, 0.40, 0.55, null, 0.20),
-            new DemoZone("Jomfru Ane Gade", 0.70, 0.90, 0.60, 0.80, 6000, 0.08)
-        ]), Month: 5, Day: 22, Days: 2, StartHour: 10, EndHour: 23, Upcoming: true),
-        new AnnualDemoEvent(new DemoEvent("Ferie for alle", MchHerning, DemoRhythm.Expo, 25000, 60,
-        [
-            new DemoZone("Hal A – Danmark", 0.10, 0.50, 0.05, 0.45, 7000, 0.28),
-            new DemoZone("Hal B – Udlandet", 0.10, 0.50, 0.55, 0.95, 7000, 0.27),
-            new DemoZone("Hal M – Camping", 0.60, 0.95, 0.10, 0.60, 5000, 0.18)
-        ]), Month: 2, Day: 26, Days: 3, StartHour: 10, EndHour: 17, Upcoming: true),
-        new AnnualDemoEvent(new DemoEvent("Bogforum", BellaCenter, DemoRhythm.Expo, 15000, 60,
-        [
-            new DemoZone("Den Røde Scene", 0.10, 0.40, 0.05, 0.35, 1500, 0.10),
-            new DemoZone("Forlagsstande", 0.10, 0.45, 0.40, 0.95, 6000, 0.42),
-            new DemoZone("Signeringsområdet", 0.55, 0.80, 0.30, 0.60, 1500, 0.12)
-        ]), Month: 11, Day: 13, Days: 3, StartHour: 10, EndHour: 18, Upcoming: true),
+    /// <summary>The running events end after the exam on 18 January 2027 (Danish time).</summary>
+    public static readonly DateTime RunningEventsEnd = new DateTime(2027, 1, 21, 2, 0, 0);
 
-        // Only last year's
-        new AnnualDemoEvent(new DemoEvent("Aarhus Festuge", new DemoArea(56.1530, 10.2050, 1100, 800), DemoRhythm.CityEvent, 30000, 30,
+    /// <summary>The festival site, about 1.5 × 0.9 km, with 40 zones.</summary>
+    public static readonly DemoLayout FestivalSite = new DemoLayout(new DemoPoint(0, 0),
+        Polygon((-700, -330), (-620, -400), (80, -480), (620, -400), (700, -330), (780, 60),
+            (700, 330), (620, 400), (-150, 470), (-620, 400), (-700, 330), (-760, -60)),
+        DemoRhythm.Festival,
         [
-            new DemoZone("Rådhusparken", 0.30, 0.55, 0.20, 0.45, 8000, 0.25),
-            new DemoZone("Domkirkepladsen", 0.60, 0.75, 0.55, 0.70, 3000, 0.10),
-            new DemoZone("Aarhus Å", 0.45, 0.55, 0.45, 0.95, null, 0.15)
-        ]), Month: 8, Day: 28, Days: 10, StartHour: 10, EndHour: 23, Upcoming: false),
-        new AnnualDemoEvent(new DemoEvent("Kulturnatten", new DemoArea(55.6790, 12.5770, 1400, 1000), DemoRhythm.CityEvent, 80000, 30,
+            new DemoZone("Bøgescenen", DemoZoneKind.Stage, Polygon((-400, -80), (-60, -80), (-20, 170), (-420, 170)), 25000, 0.40),
+            new DemoZone("Stjernescenen", DemoZoneKind.Stage, Polygon((180, -40), (400, -40), (420, 150), (160, 150)), 12000, 0.18),
+            new DemoZone("Indgang Syd", DemoZoneKind.Entrance, Rectangle(0, -320, 120, -250), 2000, 0.02),
+            new DemoZone("Madtorvet Vest", DemoZoneKind.Food, Rectangle(-260, -300, -60, -170), 3000, 0.05),
+            new DemoZone("Toiletter Midt", DemoZoneKind.Facility, Rectangle(-50, -160, -5, -100), 200, 0.004),
+            new DemoZone("Grøn Scene", DemoZoneKind.Stage, Rectangle(-660, -300, -470, -140), 6000, 0.07),
+            new DemoZone("Teltet", DemoZoneKind.Stage, Rectangle(480, -310, 640, -170), 3000, 0.05),
+            new DemoZone("Hovedstrøget", DemoZoneKind.Path, Polygon((0, -320), (120, -320), (140, 0), (120, 320), (0, 320), (20, 0)), null, 0.06),
+            new DemoZone("Madtorvet Øst", DemoZoneKind.Food, Rectangle(300, -200, 440, -70), 2500, 0.045),
+            new DemoZone("Bøgebaren", DemoZoneKind.Bar, Rectangle(-420, -180, -300, -110), 900, 0.02),
+            new DemoZone("Indgang Øst", DemoZoneKind.Entrance, Rectangle(600, -150, 680, -40), 1500, 0.015),
+            new DemoZone("Førstehjælp Øst", DemoZoneKind.Facility, Rectangle(480, 70, 560, 130), 40, 0.0008),
+            new DemoZone("Lyskæden", DemoZoneKind.Stage, Rectangle(470, 170, 660, 310), 4000, 0.05),
+            new DemoZone("Ølteltet", DemoZoneKind.Bar, Rectangle(-680, 70, -580, 160), 1200, 0.025),
+            new DemoZone("Bøgescenen – Front", DemoZoneKind.StageFront, Rectangle(-300, 100, -140, 170), 4000, 0.08),
+            new DemoZone("Stjernebaren", DemoZoneKind.Bar, Rectangle(160, -140, 280, -70), 800, 0.018),
+            new DemoZone("Klubscenen", DemoZoneKind.Stage, Rectangle(-380, 210, -240, 310), 1500, 0.03),
+            new DemoZone("Toiletter Øst", DemoZoneKind.Facility, Rectangle(470, -150, 560, -90), 200, 0.004),
+            new DemoZone("Indgang Vest", DemoZoneKind.Entrance, Rectangle(-680, -120, -600, -20), 1500, 0.015),
+            new DemoZone("Chill Out", DemoZoneKind.Lounge, Rectangle(160, 190, 300, 300), 1500, 0.025),
+            new DemoZone("Gadescenen", DemoZoneKind.Stage, Rectangle(150, -310, 280, -210), 1200, 0.025),
+            new DemoZone("Toiletter Vest", DemoZoneKind.Facility, Rectangle(-680, 0, -620, 60), 150, 0.003),
+            new DemoZone("Skovscenen", DemoZoneKind.Stage, Rectangle(-660, 170, -500, 310), 2500, 0.03),
+            new DemoZone("Stjernescenen – Front", DemoZoneKind.StageFront, Rectangle(220, 90, 380, 150), 3000, 0.05),
+            new DemoZone("VIP-området", DemoZoneKind.Lounge, Rectangle(320, 190, 440, 300), 800, 0.015),
+            new DemoZone("Merchandise", DemoZoneKind.Facility, Rectangle(470, -60, 580, 40), 600, 0.012),
+            new DemoZone("Silent Disco", DemoZoneKind.Stage, Rectangle(150, -200, 290, -145), 800, 0.02),
+            new DemoZone("Cocktailbaren", DemoZoneKind.Bar, Rectangle(-200, 210, -100, 290), 600, 0.012),
+            new DemoZone("Indgang Nord", DemoZoneKind.Entrance, Rectangle(0, 250, 120, 320), 1500, 0.012),
+            new DemoZone("Førstehjælp Vest", DemoZoneKind.Facility, Rectangle(-600, 10, -560, 50), 40, 0.0008),
+            new DemoZone("Teltet – Front", DemoZoneKind.StageFront, Rectangle(500, -240, 620, -170), 1000, 0.02),
+            new DemoZone("Skovbaren", DemoZoneKind.Bar, Rectangle(-580, -120, -480, -30), 800, 0.012),
+            new DemoZone("Familieområdet", DemoZoneKind.Lounge, Rectangle(-280, -160, -80, -90), 1000, 0.01),
+            new DemoZone("Toiletter Nord", DemoZoneKind.Facility, Rectangle(-90, 200, -20, 290), 200, 0.004),
+            new DemoZone("Udsigten", DemoZoneKind.Lounge, Rectangle(-560, 80, -430, 160), null, 0.01),
+            new DemoZone("Kaffebaren", DemoZoneKind.Bar, Rectangle(-450, -300, -310, -220), 400, 0.008),
+            new DemoZone("Garderoben", DemoZoneKind.Facility, Rectangle(600, 0, 680, 80), 300, 0.006),
+            new DemoZone("Spillehallen", DemoZoneKind.Lounge, Rectangle(-470, 180, -390, 300), 600, 0.01),
+            new DemoZone("Infoteltet", DemoZoneKind.Facility, Rectangle(-470, -100, -428, -20), 150, 0.003),
+            new DemoZone("Pressecenter", DemoZoneKind.Facility, Rectangle(600, 100, 680, 150), 80, 0.0015)
+        ]);
+
+    /// <summary>The camping area Kærligheden south of the site, about 1.1 × 0.8 km, with 24 zones.</summary>
+    public static readonly DemoLayout Kaerligheden = new DemoLayout(new DemoPoint(100, -950),
+        Polygon((-520, -310), (-450, -370), (100, -400), (460, -360), (530, -290), (560, 40),
+            (520, 310), (430, 370), (-80, 410), (-470, 360), (-530, 300), (-550, -20)),
+        DemoRhythm.Camping,
         [
-            new DemoZone("Christiansborg", 0.20, 0.40, 0.30, 0.50, 6000, 0.07),
-            new DemoZone("Strøget", 0.45, 0.55, 0.10, 0.70, null, 0.18),
-            new DemoZone("Rundetårn", 0.65, 0.72, 0.40, 0.47, 500, 0.01)
-        ]), Month: 10, Day: 9, Days: 1, StartHour: 17, EndHour: 23, Upcoming: false),
-        new AnnualDemoEvent(new DemoEvent("Copenhagen Pride", new DemoArea(55.6757, 12.5690, 500, 350), DemoRhythm.CityEvent, 40000, 30,
+            new DemoZone("Indgang Kærligheden", DemoZoneKind.Entrance, Rectangle(320, -280, 480, -200), 1500, 0.03),
+            new DemoZone("Camp A1", DemoZoneKind.Camp, Rectangle(-480, 140, -300, 260), 1100, 0.065),
+            new DemoZone("Camp A2", DemoZoneKind.Camp, Rectangle(-280, 140, -100, 260), 1100, 0.065),
+            new DemoZone("Kærlighedsbaren", DemoZoneKind.Bar, Rectangle(320, 140, 420, 260), 800, 0.03),
+            new DemoZone("Bad & Toiletter", DemoZoneKind.Facility, Rectangle(320, -100, 480, -20), 400, 0.015),
+            new DemoZone("Camp B1", DemoZoneKind.Camp, Rectangle(-480, 0, -300, 120), 1100, 0.065),
+            new DemoZone("Camp B2", DemoZoneKind.Camp, Rectangle(-280, 0, -100, 120), 1100, 0.065),
+            new DemoZone("Morgenscenen", DemoZoneKind.Stage, Polygon((320, 0), (480, 0), (480, 120), (400, 125), (320, 110)), 2000, 0.05),
+            new DemoZone("Camp A3", DemoZoneKind.Camp, Rectangle(-80, 140, 100, 260), 1100, 0.065),
+            new DemoZone("Camp C1", DemoZoneKind.Camp, Rectangle(-480, -140, -300, -20), 1000, 0.06),
+            new DemoZone("Kiosken", DemoZoneKind.Food, Rectangle(320, -180, 400, -120), 300, 0.01),
+            new DemoZone("Camp B3", DemoZoneKind.Camp, Rectangle(-80, 0, 100, 120), 1100, 0.065),
+            new DemoZone("Camp A4", DemoZoneKind.Camp, Rectangle(120, 140, 300, 260), 900, 0.055),
+            new DemoZone("Camp C2", DemoZoneKind.Camp, Rectangle(-280, -140, -100, -20), 1000, 0.06),
+            new DemoZone("Førstehjælp Kærligheden", DemoZoneKind.Facility, Rectangle(430, 140, 480, 200), 30, 0.0008),
+            new DemoZone("Camp B4", DemoZoneKind.Camp, Rectangle(120, 0, 300, 120), 900, 0.055),
+            new DemoZone("Camp C3", DemoZoneKind.Camp, Rectangle(-80, -140, 100, -20), 1000, 0.06),
+            new DemoZone("Toiletter K1", DemoZoneKind.Facility, Rectangle(410, -180, 480, -120), 150, 0.005),
+            new DemoZone("Camp D1", DemoZoneKind.Camp, Rectangle(-480, -280, -300, -160), 900, 0.05),
+            new DemoZone("Camp C4", DemoZoneKind.Camp, Rectangle(120, -140, 300, -20), 900, 0.05),
+            new DemoZone("Camp D2", DemoZoneKind.Camp, Rectangle(-280, -280, -100, -160), 900, 0.05),
+            new DemoZone("Infoteltet Kærligheden", DemoZoneKind.Facility, Rectangle(430, 210, 480, 260), 60, 0.002),
+            new DemoZone("Camp D3", DemoZoneKind.Camp, Rectangle(-80, -280, 100, -160), null, 0.045),
+            new DemoZone("Camp D4", DemoZoneKind.Camp, Rectangle(120, -280, 300, -160), null, 0.04)
+        ]);
+
+    /// <summary>The camping area Boldbanerne north of the site, about 0.8 × 0.6 km, with 12 zones.</summary>
+    public static readonly DemoLayout Boldbanerne = new DemoLayout(new DemoPoint(-350, 820),
+        Polygon((-370, -230), (-300, -290), (50, -300), (330, -260), (370, -200), (380, 180),
+            (330, 260), (-100, 300), (-330, 260), (-375, 180), (-390, -60)),
+        DemoRhythm.Camping,
         [
-            new DemoZone("Rådhuspladsen", 0.30, 0.75, 0.30, 0.75, 25000, 0.60),
-            new DemoZone("Pride Square Scenen", 0.40, 0.60, 0.05, 0.25, 4000, 0.08)
-        ]), Month: 8, Day: 15, Days: 1, StartHour: 11, EndHour: 23, Upcoming: false),
-        new AnnualDemoEvent(new DemoEvent("Tønder Festival", new DemoArea(54.9375, 8.8680, 600, 400), DemoRhythm.Festival, 15000, 30,
+            new DemoZone("Bane 1", DemoZoneKind.Camp, Rectangle(-330, 0, -170, 200), 1400, 0.15),
+            new DemoZone("Bane 2", DemoZoneKind.Camp, Rectangle(-150, 0, 10, 200), 1400, 0.15),
+            new DemoZone("Indgang Boldbanerne", DemoZoneKind.Entrance, Rectangle(210, -200, 330, -120), 1000, 0.04),
+            new DemoZone("Boldbaren", DemoZoneKind.Bar, Polygon((210, -20), (330, -20), (330, 80), (270, 95), (210, 80)), 700, 0.05),
+            new DemoZone("Bane 3", DemoZoneKind.Camp, Rectangle(30, 0, 190, 200), 1400, 0.15),
+            new DemoZone("Bane 4", DemoZoneKind.Camp, Rectangle(-330, -200, -170, -20), 1300, 0.13),
+            new DemoZone("Toiletter B1", DemoZoneKind.Facility, Rectangle(210, -100, 265, -40), 120, 0.006),
+            new DemoZone("Bane 5", DemoZoneKind.Camp, Rectangle(-150, -200, 10, -20), 1300, 0.13),
+            new DemoZone("Kiosken Boldbanerne", DemoZoneKind.Food, Rectangle(210, 100, 265, 200), 250, 0.012),
+            new DemoZone("Bane 6", DemoZoneKind.Camp, Rectangle(30, -200, 190, -20), null, 0.12),
+            new DemoZone("Bad Boldbanerne", DemoZoneKind.Facility, Rectangle(275, -100, 330, -40), 150, 0.008),
+            new DemoZone("Førstehjælp Boldbanerne", DemoZoneKind.Facility, Rectangle(275, 100, 330, 160), 25, 0.0008)
+        ]);
+
+    /// <summary>
+    /// The 15 events, built relative to <paramref name="utcNow"/>: the running ones start at
+    /// midnight (Danish time) on the day of seeding; the others are at fixed dates.
+    /// </summary>
+    public static IReadOnlyList<DemoEvent> Events(DateTime utcNow)
+    {
+        TimeZoneInfo danish = DanishTime();
+        DateTime today = DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeFromUtc(utcNow, danish).Date, DateTimeKind.Unspecified);
+        DateTime runningEnd = RunningEventsEnd;
+
+        return
         [
-            new DemoZone("Telt 1", 0.40, 0.75, 0.10, 0.45, 5000, 0.30),
-            new DemoZone("Telt 2", 0.40, 0.75, 0.55, 0.85, 3000, 0.18),
-            new DemoZone("Visemøllen", 0.05, 0.25, 0.40, 0.60, 800, 0.05)
-        ]), Month: 8, Day: 27, Days: 4, StartHour: 12, EndHour: 23, Upcoming: false),
-        new AnnualDemoEvent(new DemoEvent("Skagen Festival", new DemoArea(57.7220, 10.5870, 500, 350), DemoRhythm.Festival, 10000, 30,
-        [
-            new DemoZone("Havnescenen", 0.50, 0.90, 0.20, 0.60, 5000, 0.40),
-            new DemoZone("Kirkepladsen", 0.10, 0.35, 0.60, 0.85, 1500, 0.12)
-        ]), Month: 7, Day: 2, Days: 3, StartHour: 14, EndHour: 23, Upcoming: false),
-        new AnnualDemoEvent(new DemoEvent("Jelling Musikfestival", new DemoArea(55.7485, 9.4180, 900, 600), DemoRhythm.Festival, 30000, 30,
-        [
-            new DemoZone("Store Scene", 0.40, 0.80, 0.20, 0.55, 20000, 0.50),
-            new DemoZone("Teltscenen", 0.20, 0.40, 0.60, 0.80, 4000, 0.12),
-            new DemoZone("Campingområdet", 0.00, 0.30, 0.00, 0.40, null, 0.15)
-        ]), Month: 5, Day: 28, Days: 4, StartHour: 12, EndHour: 23, Upcoming: false),
-        new AnnualDemoEvent(new DemoEvent("Heartland", new DemoArea(55.1765, 10.4890, 800, 550), DemoRhythm.Festival, 15000, 30,
-        [
-            new DemoZone("Heartland Stage", 0.40, 0.80, 0.10, 0.50, 10000, 0.50),
-            new DemoZone("Talks", 0.20, 0.35, 0.60, 0.80, 1200, 0.07),
-            new DemoZone("Slotshaven", 0.55, 0.95, 0.60, 0.95, null, 0.12)
-        ]), Month: 6, Day: 18, Days: 3, StartHour: 11, EndHour: 23, Upcoming: false),
-        new AnnualDemoEvent(new DemoEvent("Langelandsfestival", new DemoArea(54.9440, 10.7150, 900, 600), DemoRhythm.Festival, 25000, 30,
-        [
-            new DemoZone("Store Scene", 0.40, 0.80, 0.20, 0.60, 18000, 0.55),
-            new DemoZone("Børneland", 0.05, 0.30, 0.65, 0.90, 2000, 0.08)
-        ]), Month: 7, Day: 25, Days: 6, StartHour: 12, EndHour: 23, Upcoming: false),
-        new AnnualDemoEvent(new DemoEvent("Odense Blomsterfestival", new DemoArea(55.3960, 10.3885, 700, 500), DemoRhythm.CityEvent, 20000, 60,
-        [
-            new DemoZone("Flakhaven", 0.40, 0.60, 0.40, 0.60, 3000, 0.14),
-            new DemoZone("Kongens Have", 0.70, 0.95, 0.20, 0.50, 4000, 0.15),
-            new DemoZone("Vestergade", 0.45, 0.55, 0.00, 0.40, null, 0.12)
-        ]), Month: 8, Day: 13, Days: 4, StartHour: 9, EndHour: 20, Upcoming: false),
-        new AnnualDemoEvent(new DemoEvent("Vig Festival", new DemoArea(55.8470, 11.5860, 600, 400), DemoRhythm.Festival, 10000, 30,
-        [
-            new DemoZone("Hovedscenen", 0.40, 0.80, 0.20, 0.60, 8000, 0.55),
-            new DemoZone("Ølteltet", 0.10, 0.30, 0.60, 0.85, 1200, 0.10)
-        ]), Month: 7, Day: 16, Days: 3, StartHour: 14, EndHour: 23, Upcoming: false)
-    ];
+            // Running: the three areas at once, from today until after the exam
+            Create("Smukfest", FestivalSite, today, runningEnd, 30, 45000, 40),
+            Create("Kærligheden", Kaerligheden, today, runningEnd.AddHours(10), 10, 18000, 24),
+            Create("Boldbanerne", Boldbanerne, today, runningEnd.AddHours(10), 60, 9000, 12),
+
+            // Ended: 2025, the first year with CrowdControl (few zones, long intervals), and 2026
+            .. Year(2025, new DateTime(2025, 8, 2), siteInterval: 60, kaerlighedenInterval: 120, boldbaneInterval: 300,
+                sitePeak: 38000, kaerlighedenPeak: 14000, boldbanePeak: 7000, siteZones: 14, kaerlighedenZones: 8, boldbaneZones: 5,
+                capacityFactor: 0.9),
+            .. Year(2026, new DateTime(2026, 8, 1), siteInterval: 30, kaerlighedenInterval: 60, boldbaneInterval: 120,
+                sitePeak: 43000, kaerlighedenPeak: 16500, boldbanePeak: 8500, siteZones: 36, kaerlighedenZones: 20, boldbaneZones: 10,
+                capacityFactor: 1.0),
+
+            // Upcoming: 2027 fully planned, 2028 only just started (few zones)
+            .. Year(2027, new DateTime(2027, 7, 31), siteInterval: 15, kaerlighedenInterval: 30, boldbaneInterval: 60,
+                sitePeak: 46000, kaerlighedenPeak: 18000, boldbanePeak: 9000, siteZones: 40, kaerlighedenZones: 24, boldbaneZones: 12,
+                capacityFactor: 1.05),
+            .. Year(2028, new DateTime(2028, 7, 29), siteInterval: 30, kaerlighedenInterval: 600, boldbaneInterval: 300,
+                sitePeak: 46000, kaerlighedenPeak: 18000, boldbanePeak: 9000, siteZones: 5, kaerlighedenZones: 6, boldbaneZones: 5,
+                capacityFactor: 1.05)
+        ];
+
+        // One year's festival: the camping areas open on the Saturday, the site on the Wednesday
+        // after it; the site closes at 02:00 on the Monday, the camping areas at noon
+        IEnumerable<DemoEvent> Year(int year, DateTime campingOpens, int siteInterval, int kaerlighedenInterval,
+            int boldbaneInterval, int sitePeak, int kaerlighedenPeak, int boldbanePeak, int siteZones,
+            int kaerlighedenZones, int boldbaneZones, double capacityFactor)
+        {
+            DateTime campingStart = campingOpens.AddHours(10);
+            DateTime siteStart = campingOpens.AddDays(4).AddHours(12);
+            DateTime siteEnd = campingOpens.AddDays(9).AddHours(2);
+            DateTime campingEnd = campingOpens.AddDays(9).AddHours(12);
+            return
+            [
+                Create($"Smukfest {year}", FestivalSite, siteStart, siteEnd, siteInterval, sitePeak, siteZones, capacityFactor),
+                Create($"Smukfest {year} – Kærligheden", Kaerligheden, campingStart, campingEnd, kaerlighedenInterval,
+                    kaerlighedenPeak, kaerlighedenZones, capacityFactor),
+                Create($"Smukfest {year} – Boldbanerne", Boldbanerne, campingStart, campingEnd, boldbaneInterval,
+                    boldbanePeak, boldbaneZones, capacityFactor)
+            ];
+        }
+
+        // Start and end are Danish time
+        DemoEvent Create(string name, DemoLayout layout, DateTime start, DateTime end, int sendInterval, int peak,
+            int zoneCount, double capacityFactor = 1.0) => new DemoEvent(name, layout,
+            TimeZoneInfo.ConvertTimeToUtc(start, danish), TimeZoneInfo.ConvertTimeToUtc(end, danish), sendInterval, peak,
+            layout.Zones.Take(zoneCount).Select(zone => zone with { Capacity = Scale(zone.Capacity, capacityFactor) }).ToList());
+    }
+
+    /// <summary>Europe/Copenhagen, or a fixed UTC+1 where the time zone database is missing.</summary>
+    public static TimeZoneInfo DanishTime()
+    {
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById("Europe/Copenhagen");
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return TimeZoneInfo.CreateCustomTimeZone("Danish time", TimeSpan.FromHours(1), "Danish time", "Danish time");
+        }
+    }
+
+    // Small capacities (first aid, toilets) are kept as they are; others are rounded to 50
+    private static int? Scale(int? capacity, double factor) => capacity switch
+    {
+        null => null,
+        < 500 => capacity,
+        _ => (int)Math.Round(capacity.Value * factor / 50) * 50
+    };
+
+    private static IReadOnlyList<DemoPoint> Polygon(params (double East, double North)[] corners) =>
+        corners.Select(corner => new DemoPoint(corner.East, corner.North)).ToList();
+
+    private static IReadOnlyList<DemoPoint> Rectangle(double west, double south, double east, double north) =>
+        Polygon((west, south), (east, south), (east, north), (west, north));
 }

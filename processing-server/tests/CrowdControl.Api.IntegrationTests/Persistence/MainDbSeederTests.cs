@@ -4,51 +4,99 @@ using CrowdControl.Infrastructure.Persistence.Seeding;
 namespace CrowdControl.Api.IntegrationTests.Persistence;
 
 /// <summary>
-/// The demo data MainDbSeeder adds to an empty main-db: the events of DemoCatalogue at real venues,
-/// 5 running, 10 upcoming and 20 ended. It is built through the domain (zones inside the area,
-/// unique names), so these tests mostly check that it shows what the dashboard needs and is
-/// consistent with itself.
+/// The demo data MainDbSeeder adds to an empty main-db for the exam: Smukfest's events of
+/// DemoCatalogue, 3 running, 6 upcoming and 6 ended. It is built through the domain (zones inside
+/// the area, unique names), so building it at all checks the layouts; these tests check that it
+/// shows what the dashboard needs and is consistent with itself.
 /// </summary>
 public class MainDbSeederTests
 {
-    private static readonly DateTime Now = new DateTime(2026, 12, 1, 12, 34, 56, DateTimeKind.Utc);
+    private static readonly DateTime Now = new DateTime(2026, 12, 11, 9, 34, 56, DateTimeKind.Utc);
 
-    // About 100,000 history rows: built once for all tests
+    // The exam, 18 January 2027 (Danish time)
+    private static readonly DateTime Exam = new DateTime(2027, 1, 18, 23, 0, 0, DateTimeKind.Utc);
+
+    // Many history rows: built once for all tests
     private static readonly DemoData Data = MainDbSeeder.CreateDemoData(Now);
 
     [Fact]
-    public void CreateDemoData_Has5Running10UpcomingAnd20EndedEvents()
+    public void CreateDemoData_Has3Running6UpcomingAnd6EndedEvents()
     {
-        Assert.Equal(5, Data.Events.Count(e => e.StartTime <= Now && e.EndTime > Now));
-        Assert.Equal(10, Data.Events.Count(e => e.StartTime > Now));
-        Assert.Equal(20, Data.Events.Count(e => e.EndTime <= Now));
+        Assert.Equal(3, Data.Events.Count(e => e.StartTime <= Now && e.EndTime > Now));
+        Assert.Equal(6, Data.Events.Count(e => e.StartTime > Now));
+        Assert.Equal(6, Data.Events.Count(e => e.EndTime <= Now));
     }
 
-    // The Api's ID-39 job deletes events 24 months after they ended; seeded ones must survive it
+    // The three areas run at once, from the day of seeding until after the exam
     [Fact]
-    public void CreateDemoData_EndedEventsEndedWithinTheLastYear_UpcomingOnesStartWithinAYear()
+    public void CreateDemoData_RunningEventsAreTheThreeAreas_StartTodayAndEndAfterTheExam()
     {
-        Assert.All(Data.Events.Where(e => e.EndTime <= Now), e => Assert.True(e.EndTime > Now.AddYears(-1)));
-        Assert.All(Data.Events.Where(e => e.StartTime > Now), e => Assert.True(e.StartTime <= Now.AddYears(1)));
+        List<Event> running = Data.Events.Where(e => e.StartTime <= Now && e.EndTime > Now).ToList();
+
+        Assert.Equal(["Boldbanerne", "Kærligheden", "Smukfest"], running.Select(e => e.Name).Order());
+        Assert.All(running, e =>
+        {
+            Assert.True(Now - e.StartTime < TimeSpan.FromDays(1), e.Name);
+            Assert.True(e.EndTime > Exam, e.Name);
+        });
     }
 
-    // Last year's and next year's festival have the same name with different years
+    // Upcoming ones start after the exam; ended ones ended less than 24 months before it, so the
+    // Api's ID-39 job keeps them until then
     [Fact]
-    public void CreateDemoData_AnnualEventsCarryTheirYear()
+    public void CreateDemoData_UpcomingStartAfterTheExam_EndedSurviveTheRetentionUntilTheExam()
     {
-        Assert.Contains(Data.Events, e => e.Name == "Roskilde Festival 2026" && e.EndTime <= Now);
-        Assert.Contains(Data.Events, e => e.Name == "Roskilde Festival 2027" && e.StartTime > Now);
+        Assert.All(Data.Events.Where(e => e.StartTime > Now), e => Assert.True(e.StartTime > Exam, e.Name));
+        Assert.All(Data.Events.Where(e => e.EndTime <= Now), e => Assert.True(e.EndTime > Exam.AddMonths(-24), e.Name));
+    }
+
+    // Every year has its three areas, and the names are unique
+    [Fact]
+    public void CreateDemoData_EveryYearHasTheThreeAreas()
+    {
+        foreach (int year in new[] { 2025, 2026, 2027, 2028 })
+        {
+            Assert.Contains(Data.Events, e => e.Name == $"Smukfest {year}");
+            Assert.Contains(Data.Events, e => e.Name == $"Smukfest {year} – Kærligheden");
+            Assert.Contains(Data.Events, e => e.Name == $"Smukfest {year} – Boldbanerne");
+        }
         Assert.Equal(Data.Events.Count, Data.Events.Select(e => e.Name).Distinct().Count());
     }
 
     [Fact]
-    public void CreateDemoData_EveryEventHasAnIdAndAtLeastTwoZones()
+    public void CreateDemoData_EveryEventHasAnIdAnd5To40Zones_BothEndsUsed()
     {
         Assert.All(Data.Events, e =>
         {
             Assert.NotEqual(Guid.Empty, e.Id);
-            Assert.True(e.Zones.Count >= 2, e.Name);
+            Assert.InRange(e.Zones.Count, 5, 40);
         });
+        Assert.Contains(Data.Events, e => e.Zones.Count == 5);
+        Assert.Contains(Data.Events, e => e.Zones.Count == 40);
+    }
+
+    // The settings differ, so the dashboard has a wide range to show
+    [Fact]
+    public void CreateDemoData_SettingsVary()
+    {
+        List<Zone> zones = Data.Events.SelectMany(e => e.Zones).ToList();
+
+        Assert.True(Data.Events.Select(e => e.SendInterval).Distinct().Count() >= 6);
+        Assert.Contains(zones, zone => zone.Capacity == null);
+        Assert.Contains(zones, zone => zone.Capacity != null);
+        Assert.Contains(zones, zone => zone.Boundary.GeoPoints.Count > 4);
+        Assert.All(Data.Events, e => Assert.True(e.Perimeter.GeoPoints.Count > 4, e.Name));
+    }
+
+    // A stage and its front overlap, so a participant can count in both
+    [Fact]
+    public void CreateDemoData_SomeZonesOverlap()
+    {
+        Event site = Data.Events.Single(e => e.Name == "Smukfest");
+        Zone stage = site.Zones.Single(zone => zone.Name == "Bøgescenen");
+        Zone front = site.Zones.Single(zone => zone.Name == "Bøgescenen – Front");
+
+        Assert.True(stage.Boundary.Contains(front.Boundary));
     }
 
     [Fact]
