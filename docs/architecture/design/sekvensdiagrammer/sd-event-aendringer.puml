@@ -1,0 +1,85 @@
+@startuml sd-event-aendringer
+!include ../../styles/astah-style.iuml
+title SD: Event-ændringer til ingestion-serveren (ID-23, ID-35)
+
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "EventService" as Svc
+    participant "RabbitMqEventChangePublisher\n(IEventChangePublisher)" as Pub
+    participant "EventsController" as Ctrl
+    participant "EfEventRepository\n(IEventRepository)" as Repo
+end box
+participant "RabbitMQ\nexchange event-changes\nkø ingestion.event-changes" as MQ
+box "Ingestion-server (Spring Boot)" #FFFFFF
+    participant "ActiveEventSync\n(ApplicationRunner)" as Sync
+    participant "SyncActiveEventsService" as SyncSvc
+    participant "ProcessingActiveEventSource\n(ActiveEventSource)" as Src
+    participant "EventChangeListener\n(@RabbitListener)" as Lis
+    participant "ApplyEventChangeService" as Apply
+    participant "JdbcActiveEventRepository\n(ActiveEventRepository)" as JRepo
+end box
+
+== Ved ingestion-serverens opstart ==
+Sync -> SyncSvc : sync()
+SyncSvc -> JRepo : findAllIds()
+JRepo --> SyncSvc : storedBefore (læses før hentningen)
+SyncSvc -> Src : fetchActiveEvents()
+Src -> Ctrl : GET /events/active ([AllowAnonymous])
+Ctrl -> Svc : GetActiveAsync()
+Svc -> Repo : GetActiveAsync(DateTime.UtcNow)
+Repo --> Svc : events, der ikke er afsluttet
+Ctrl --> Src : 200 List<EventDto>
+Src -> Src : EventMapper.toDomain(dto) for hvert event;\nugyldige events springes over (log.warn)
+Src --> SyncSvc : events
+loop for hvert aktivt event
+    SyncSvc -> JRepo : createOrReplace(event)
+end
+loop for hvert id i storedBefore, der ikke er aktivt og ikke er demo-eventet
+    SyncSvc -> JRepo : delete(id)
+    note right of JRepo : fanger et event, der blev slettet,\nmens RabbitMQ var nede (ID-35)
+end
+SyncSvc --> Sync : antal
+opt processing-server kan ikke nås (RestClientException)
+    Sync -> Sync : log.warn; kører videre uden events,\nintet slettes (hentningen fejlede før sletning)
+end
+
+== Når arrangøren ændrer et event (detaljer i sd-opret-rediger-event, sd-opret-zone,\nsd-rediger-zone, sd-slet-zone og sd-slet-event) ==
+alt opret
+    Svc -> Pub : PublishCreatedAsync(event)
+    Pub ->> MQ : basic.publish("event-changes", "event.created", Event-JSON, persistent)
+else redigér event, opret/redigér/slet zone
+    Svc -> Pub : PublishUpdatedAsync(event)
+    Pub ->> MQ : basic.publish("event-changes", "event.updated", hele eventet med zoner)
+else slet event
+    Svc -> Pub : PublishDeletedAsync(eventId)
+    Pub ->> MQ : basic.publish("event-changes", "event.deleted", EventDeleted(eventId))
+end
+opt RabbitMQ svarer ikke
+    Pub -> Pub : LogError, kanalen lukkes; svaret til\ndashboardet ændres ikke (ingen outbox)
+    note right of Pub : ingestion-serveren får ændringen\nved næste opstart (øverst)
+end
+
+MQ ->> Lis : basic.deliver (routing key event.*)
+alt event.created / event.updated
+    Lis -> Lis : EventMessageMapper.toDomain(EventMessage)
+    Lis -> Apply : eventCreatedOrUpdated(event)
+    Apply -> JRepo : createOrReplace(event)
+else event.deleted
+    Lis -> Apply : eventDeleted(eventId)
+    Apply -> JRepo : delete(eventId)
+else ukendt routing key eller ugyldig JSON
+    Lis -> Lis : AmqpRejectAndDontRequeueException;\nbeskeden kasseres (log.warn)
+end
+alt behandlet
+    Lis ->> MQ : basic.ack
+else en anden fejl (fx event-db nede)
+    Lis -> Lis : prøves op til 5 gange (1 s, derefter dobbelt pause),\nderefter kasseres beskeden
+end
+
+note over MQ, JRepo
+  Exchange "event-changes" (topic, durable) erklæres af begge sider; køen
+  "ingestion.event-changes" (durable) er bundet med "event.*". Er ingestion-serveren
+  nede, venter beskederne i køen. Målt: under 1 sekund fra gem til event-db (krav: 30 s).
+  Kendt: få millisekunders kapløb mellem opstartssynkroniseringen og køen.
+end note
+
+@enduml

@@ -1,6 +1,6 @@
 @startuml protocol-log-ind
 !include ../../styles/astah-style.iuml
-title Log ind (ID-19)
+title Log ind og skift kodeord (ID-19, ID-30, ID-31)
 
 participant "Dashboard" as Dash
 participant "Processing-server" as Proc
@@ -16,23 +16,34 @@ else et felt mangler eller er tomt
     Proc --> Dash : 2: HTTP 400 Bad Request JSON ValidationProblemDetails(errors)
 end
 
-== Alle andre kald fra dashboardet ==
-Dash -> Proc : 3: HTTP GET/POST/PUT/DELETE /events..., GET /heatmap\nAuthorization: Bearer <token>
-alt tokenet er gyldigt
-    Proc --> Dash : 4: svaret som før (200, 201, 204, 400, 404)
+== Skift kodeord (ID-30, ID-31) ==
+Dash -> Proc : 3: HTTP POST /auth/change-password\nJSON ChangePasswordRequest(currentPassword, newPassword)\nAuthorization: Bearer <token>
+alt det nuværende kodeord passer, og det nye har mindst 10 tegn
+    Proc --> Dash : 4: HTTP 200 OK\nJSON LoginResponse(token, expiresAt, mustChangePassword = false)
+else forkert nuværende kodeord, et for kort nyt kodeord, eller et felt mangler
+    Proc --> Dash : 4: HTTP 400 Bad Request JSON ValidationProblemDetails(errors:\n{ "currentPassword": [...] } og/eller { "newPassword": [...] })
 else intet, forkert eller udløbet token
     Proc --> Dash : 4: HTTP 401 Unauthorized (ingen body)
 end
-Dash -> Proc : 5: HTTP POST /hubs/heatmap/negotiate?access_token=<token>\n(derefter WebSocket /hubs/heatmap?access_token=<token>)
-Proc --> Dash : 6: HTTP 200 OK, eller 401 uden gyldigt token
+
+== Alle andre kald fra dashboardet ==
+Dash -> Proc : 5: HTTP GET/POST/PUT/DELETE /events... (også .../zones... og .../history...)\nAuthorization: Bearer <token>
+alt tokenet er gyldigt
+    Proc --> Dash : 6: svaret som før (200, 201, 204, 400, 404)
+else intet, forkert eller udløbet token
+    Proc --> Dash : 6: HTTP 401 Unauthorized (ingen body)
+end
+Dash -> Proc : 7: HTTP POST /hubs/heatmap/negotiate?access_token=<token>\n(derefter WebSocket /hubs/heatmap?access_token=<token>)
+Proc --> Dash : 8: HTTP 200 OK, eller 401 uden gyldigt token
 
 == Åbent kald (uden token) ==
-Ing -> Proc : 7: HTTP GET /events/active
-Proc --> Ing : 8: HTTP 200 OK JSON Event[]
+Ing -> Proc : 9: HTTP GET /events/active
+Proc --> Ing : 10: HTTP 200 OK JSON Event[]
 
 note over Dash, Proc
   Tokenet er en JWT signeret med HMAC-SHA256 (claims sub og
-  must_change_password) og gælder i 120 minutter.
+  must_change_password) og gælder i 120 minutter. Det nye token fra
+  trin 4 erstatter det gamle i dashboardet (ID-31: påmindelsen forsvinder).
   Kun POST /auth/login og GET /events/active er åbne.
 end note
 

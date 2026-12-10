@@ -1,0 +1,130 @@
+@startuml sd-opret-rediger-event
+!include ../../styles/astah-style.iuml
+title SD: Opret og redigér event (ID-13, ID-33)
+
+actor "Arrangør" as A
+box "Dashboard (Blazor WebAssembly)" #FFFFFF
+    participant "EventEditor.razor" as Page
+    participant "MapService\n(map.js)" as Map
+    participant "HttpEventsApi\n(IEventsApi)" as Http
+end box
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "EventsController" as Ctrl
+    participant "EventService" as Svc
+    participant ":Event" as Ev
+    participant "EfEventRepository\n(IEventRepository)" as Repo
+    participant "RabbitMqEventChangePublisher\n(IEventChangePublisher)" as Pub
+    participant "LiveEventMonitor\n(ILiveEventMonitor)" as Mon
+end box
+participant "RabbitMQ" as MQ
+box "Ingestion-server (Spring Boot)" #FFFFFF
+    participant "EventChangeListener" as Lis
+    participant "ApplyEventChangeService" as Apply
+    participant "JdbcActiveEventRepository\n(ActiveEventRepository)" as JRepo
+end box
+
+== Åbn siden ==
+alt /create-event (ID-13)
+    A -> Page : klikker "Create event"
+    Page -> Map : InitializeAsync(startHeatmapFeed: false)\nStartPolygonDrawingAsync()
+    Page --> A : tomme felter, "30 seconds (Recommended)" valgt
+else /edit-event/{eventId} (ID-33)
+    A -> Page : klikker "Edit event"
+    Page -> Http : GetEventAsync(eventId)
+    Http -> Ctrl : GET /events/{eventId}
+    alt eventet findes
+        Ctrl --> Http : 200 EventDto
+        Http --> Page : event
+        Page -> Map : ShowEventAsync(event)
+        Page --> A : felterne udfyldt, området og zonerne på kortet
+    else eventet findes ikke
+        Ctrl --> Http : 404 ProblemDetails ("Event not found")
+        Http -->x Page : EventNotFoundException
+        Page --> A : NavigateTo("events/not-found")
+    end
+end
+A -> Map : klikker punkter på kortet
+A -> Page : udfylder felterne, klikker "Create event" / "Save changes"
+
+== Gem ==
+Page -> Map : FinishPolygonDrawingAsync()\n(TakeDrawnAreaAsync)
+Map --> Page : area (hjørnerne)
+alt et felt mangler, eller slut er ikke efter start
+    Page --> A : "Enter the event's name" / "Enter a date and a time for both start and end" /\n"Draw the event's area with at least 3 points" / "End must be after start"
+else felterne er i orden
+    alt opret
+        Page -> Http : CreateEventAsync(CreateEventRequestDto)
+        Http -> Ctrl : POST /events
+        Ctrl -> Svc : CreateAsync(name, startTime, endTime, sendInterval, area)
+    else redigér
+        Page -> Http : EditEventAsync(eventId, EditEventRequestDto)
+        Http -> Ctrl : PUT /events/{id}
+        Ctrl -> Svc : EditAsync(id, name, startTime, endTime, sendInterval, area)
+    end
+    note right of Ctrl
+      [Required], [Range] m.fl. på DTO'en
+      giver 400, før controlleren kaldes.
+    end note
+    alt endTime <= DateTime.UtcNow
+        Svc -->x Ctrl : ArgumentException ("endTime")
+    else opret
+        Svc -> Ev : new Event(name, startTime, endTime, sendInterval, new Boundary(area))
+        note right of Ev : validerer sig selv: slut efter start,\nmindst 3 punkter, kanter krydser ikke
+        Svc -> Repo : SaveAsync(event)
+        Repo -> Repo : event.AssignId(Guid.CreateVersion7())\nINSERT events, event_perimeters
+    else redigér
+        Svc -> Repo : GetEventAsync(id)
+        alt eventet findes ikke
+            Repo --> Svc : null
+            Svc -->x Ctrl : EventNotFoundException
+            Ctrl --> Http : 404 ProblemDetails ("Event not found")
+            Http -->x Page : EventNotFoundException
+            Page --> A : NavigateTo("events/not-found")
+        end
+        Repo --> Svc : event med zoner
+        Svc -> Ev : Update(name, startTime, endTime, sendInterval, new Boundary(area))
+        note right of Ev : samme regler; ID og zoner beholdes,\nog alle zoner skal ligge inden for området
+        Svc -> Repo : UpdateAsync(event)
+        Repo -> Repo : CopyFrom(event), UPDATE events, event_perimeters
+    end
+    alt reglerne er brudt, eller samme navn og starttid findes\n(unikt indeks ix_events_name_start_time)
+        Svc -->x Ctrl : ArgumentException (ParamName: name / endTime / area ...)
+        Ctrl --> Http : 400 ValidationProblemDetails(errors)
+        Http -->x Page : ApiValidationException (nøgler normaliseret)
+        Page --> A : "The name is missing, or another event has the same name and start time" /\n"End must be after start and in the future" / "The area needs at least 3 points, ..."
+    else gemt
+        alt opret
+            Svc -> Pub : PublishCreatedAsync(event)
+            Pub ->> MQ : basic.publish("event-changes", "event.created")
+        else redigér
+            Svc -> Pub : PublishUpdatedAsync(event)
+            Pub ->> MQ : basic.publish("event-changes", "event.updated")
+        end
+        note right of Pub : RabbitMQ nede: fejlen logges\n(3 s timeout), svaret ændres ikke
+        Svc -> Mon : EventChanged(event)
+        note right of Mon : det live overblik bruger\nde nye værdier straks (ID-26)
+        Svc --> Ctrl : event
+        Ctrl --> Http : 201 Created, Location: /events/{eventId} / 200 OK\nEventDto
+        Http --> Page : event
+        Page -> Page : NavigateTo("events/{eventId}")
+        Page --> A : eventets side (Active Event)
+    end
+end
+opt Api'en kan ikke nås
+    Http -->x Page : HttpRequestException
+    Page --> A : "The event could not be created. Is the Api running?" /\n"The event could not be saved. Is the Api running?"
+end
+
+== Ingestion-serveren får ændringen (ID-23) ==
+MQ ->> Lis : basic.deliver EventCreated / EventUpdated\n(kø ingestion.event-changes)
+Lis -> Apply : eventCreatedOrUpdated(event)
+Apply -> JRepo : createOrReplace(event)
+JRepo -> JRepo : INSERT ... ON CONFLICT (id) DO UPDATE events;\nområde og zoner slettes og indsættes igen
+Lis ->> MQ : basic.ack(deliveryTag)
+
+note over Page, Http
+  Med ?feed=fake bruges FakeEventsApi, som gemmer i hukommelsen.
+  Zoner tilføjes først, når eventet er oprettet (Draw zone er slået fra på Create event).
+end note
+
+@enduml
