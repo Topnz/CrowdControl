@@ -1,5 +1,5 @@
 /*
- * The app's own rules that are not part of the look: Blazor's validation, error and loading UI,
+ * The app's own rules that are not part of the look: Blazor's error and loading UI,
  * and page-specific helpers. The look itself is in theme.css (cc- classes) on top of
  * Material Dashboard (lib/material-dashboard/); see CLAUDE.md §1.6.
  */
@@ -7,18 +7,6 @@
 /* Blazor moves the focus to the page's h1 after navigation (App.razor); no outline for that */
 h1:focus {
     outline: none;
-}
-
-.valid.modified:not([type=checkbox]) {
-    outline: 1px solid #26b050;
-}
-
-.invalid {
-    outline: 1px solid red;
-}
-
-.validation-message {
-    color: red;
 }
 
 /* "An unhandled error has occurred" (markup in index.html). A card like .cc-alert--danger, at the

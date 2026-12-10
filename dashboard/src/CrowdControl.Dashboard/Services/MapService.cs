@@ -124,8 +124,9 @@ public class MapService : IAsyncDisposable
         await _js.InvokeAsync<bool>("mapLabels.isVisible");
 
     /// <summary>
-    /// Shows or hides the map's labels as remembered in this browser (Active Event only, so other
-    /// pages always show the zones' names). Call it after <see cref="InitializeAsync"/>.
+    /// Shows or hides the map's labels as remembered in this browser (Active Event and History, the
+    /// pages with the "Map labels" switch; the editor always shows the zones' names). Call it after
+    /// <see cref="InitializeAsync"/>.
     /// </summary>
     public async Task ApplyLabelsVisibilityAsync()
     {

@@ -86,6 +86,17 @@ public class HistorySummaryTests
         Assert.Equal(ZoneLevel.Ok, Row(summary, "Hall A").Level);
     }
 
+    // The Peak number's colour: Lounge peaked at 61 of 60 (over), Hall A at 468 of 500 (93.6 %, amber)
+    [Fact]
+    public void PeakLevel_IsTheLevelOfTheDaysPeak()
+    {
+        HistorySummary summary = HistorySummary.For(Festival, Moment, DayPeaks);
+
+        Assert.Equal(ZoneLevel.Over, Row(summary, "Lounge").PeakLevel);
+        Assert.Equal(ZoneLevel.Warning, Row(summary, "Hall A").PeakLevel);
+        Assert.Equal(ZoneLevel.None, summary.WholeEvent.PeakLevel);
+    }
+
     // A zone created after the moment has no count then, and none that day if it has no peak
     [Fact]
     public void ZoneWithoutCounts_HasNoNowAndNoPeak()

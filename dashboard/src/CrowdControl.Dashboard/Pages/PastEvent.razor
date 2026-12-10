@@ -41,6 +41,15 @@ else
         </div>
         @* Not on the Balsamiq board: ended events can be deleted too, with their history (ID-35, §9.9) *@
         <div class="cc-actions">
+            @* Shows or hides the zones' labels on the map, like on Active Event; the choice is the
+               same one, remembered in this browser (mapLabels in map.js, ID-38) *@
+            <div class="cc-switch-field">
+                <span id="map-labels-label" class="cc-switch-field__label">Map labels</span>
+                <button type="button" class="cc-switch" role="switch" aria-labelledby="map-labels-label"
+                        aria-checked="@(labelsVisible ? "true" : "false")" @onclick="ToggleLabelsAsync">
+                    <span class="cc-switch__thumb"></span>
+                </button>
+            </div>
             <DeleteEventButton Event="currentEvent" />
         </div>
     </header>
@@ -120,6 +129,10 @@ else
                     }
                     else
                     {
+                        @* Scrolls by itself next to the map, like Active Event's zone list: a click on a
+                           zone on the map scrolls it to the zone's row (focusZoneInList in map.js), and a
+                           click on a zone's name zooms the map to the zone *@
+                        <div class="cc-zone-table">
                         <table class="cc-table">
                             <thead>
                                 <tr>
@@ -132,10 +145,13 @@ else
                             <tbody>
                                 @foreach (HistoryRow row in summary.Zones)
                                 {
-                                    <tr class="@(row.WentOverCapacity ? "cc-row--danger" : null)">
-                                        <td>@row.Name</td>
+                                    <tr id="@($"zone-{row.ZoneId}")" @key="row.ZoneId">
+                                        <td>
+                                            <button type="button" class="cc-zone__name" title="Show on the map"
+                                                    @onclick="() => MapService.SelectZoneAsync(row.ZoneId!.Value)">@row.Name</button>
+                                        </td>
                                         <td class="cc-num">@Number(row.Now)</td>
-                                        <td class="cc-num">@Number(row.Peak)</td>
+                                        <td class="@PeakClass(row)">@Number(row.Peak)</td>
                                         <td class="cc-num">@(row.PeakAt is DateTime peakAt ? HistoryCalendar.TimeLabel(peakAt, TimeZoneInfo.Local) : "–")</td>
                                     </tr>
                                 }
@@ -149,7 +165,8 @@ else
                                 </tr>
                             </tfoot>
                         </table>
-                        <p class="cc-small cc-muted cc-history-note">Peak is the highest count on the chosen day. Zones whose peak went over their capacity are marked in red.</p>
+                        </div>
+                        <p class="cc-small cc-muted cc-history-note">Peak is the highest count on the chosen day. A peak is amber from 90 % of the zone's capacity and red over it.</p>
                     }
                 </div>
             </section>
@@ -183,6 +200,7 @@ else
     private bool mapReady;
     private Guid shownEventId;
     private bool labelsChanged;
+    private bool labelsVisible = true;    // the "Map labels" switch; read from the browser at the first render
 
     // True while the event and its first history are fetched: the page shows "Fetching data…"
     private bool fetching;
@@ -367,11 +385,22 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender)
+        {
+            bool remembered = await MapService.GetLabelsVisibleAsync();
+            if (remembered != labelsVisible)
+            {
+                labelsVisible = remembered;
+                StateHasChanged();
+            }
+        }
+
         // The map's element exists from the first render after the event is fetched. No live data
         // here, so the heatmap feed (SignalR) is not started.
         if (!mapReady && currentEvent is not null && !fetching)
         {
             await MapService.InitializeAsync(startHeatmapFeed: false);
+            await MapService.ApplyLabelsVisibilityAsync();
             mapReady = true;
         }
 
@@ -383,7 +412,8 @@ else
         if (shownEventId != currentEvent.EventId)
         {
             shownEventId = currentEvent.EventId;
-            await MapService.ShowEventAsync(currentEvent);
+            // A click on a zone on the map zooms to it and scrolls the table to its row
+            await MapService.ShowEventAsync(currentEvent, clickableZones: true);
             labelsChanged = true;
         }
 
@@ -393,6 +423,20 @@ else
             await MapService.UpdateZoneLabelsAsync(summary.Zones.Select(row =>
                 ZoneLabel.For(row.ZoneId!.Value, row.Name, row.Now, row.Capacity, row.Level)));
         }
+    }
+
+    // The Peak number: amber from 90 % of the capacity, red over it
+    private static string PeakClass(HistoryRow row) => row.PeakLevel switch
+    {
+        ZoneLevel.Over => "cc-num cc-num--danger",
+        ZoneLevel.Warning => "cc-num cc-num--warning",
+        _ => "cc-num"
+    };
+
+    private async Task ToggleLabelsAsync()
+    {
+        labelsVisible = !labelsVisible;
+        await MapService.SetLabelsVisibleAsync(labelsVisible);
     }
 
     // "14 Mar 2026, 12:35" in the browser's time zone

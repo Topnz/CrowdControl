@@ -14,6 +14,12 @@ public sealed record HistoryRow(string Name, Guid? ZoneId, int? Capacity, int? N
 {
     /// <summary>How full the zone was at the chosen moment, for its colour on the map.</summary>
     public ZoneLevel Level => ZoneStatus.LevelFor(Now, Capacity);
+
+    /// <summary>
+    /// How full the zone was at the day's peak, for the colour of the Peak number: amber from 90 %
+    /// of the capacity, red over it, like the live overview (ID-27).
+    /// </summary>
+    public ZoneLevel PeakLevel => ZoneStatus.LevelFor(Peak, Capacity);
 }
 
 /// <summary>
