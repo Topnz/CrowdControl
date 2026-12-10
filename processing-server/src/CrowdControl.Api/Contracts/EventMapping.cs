@@ -2,8 +2,10 @@
 
 namespace CrowdControl.Api.Contracts;
 
+/// <summary>Maps the domain's Event to the DTO the Api returns.</summary>
 public static class EventMapping
 {
+    /// <summary>The event with its area and zones as an EventDto.</summary>
     public static EventDto ToDto(this Event source)
     {
         EventDto eventDto = new EventDto

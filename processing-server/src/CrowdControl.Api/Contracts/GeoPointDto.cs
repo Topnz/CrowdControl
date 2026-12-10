@@ -9,9 +9,11 @@ namespace CrowdControl.Api.Contracts;
 /// </summary>
 public class GeoPointDto
 {
+    /// <summary>The longitude in degrees, from -180 to 180.</summary>
     [Range(-180.0, 180.0)]
     public required double Longitude { get; set; }
 
+    /// <summary>The latitude in degrees, from -90 to 90.</summary>
     [Range(-90.0, 90.0)]
     public required double Latitude { get; set; }
 }

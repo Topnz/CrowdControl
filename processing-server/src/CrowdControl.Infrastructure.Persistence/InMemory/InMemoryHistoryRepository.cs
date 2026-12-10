@@ -10,6 +10,7 @@ public sealed class InMemoryHistoryRepository : IHistoryRepository
     private readonly List<HistoryEntry> _eventEntries = [];
     private readonly List<ZoneHistoryEntry> _zoneEntries = [];
 
+    /// <inheritdoc />
     public Task SaveAsync(IReadOnlyList<HistoryEntry> eventEntries, IReadOnlyList<ZoneHistoryEntry> zoneEntries,
         CancellationToken ct)
     {
@@ -23,6 +24,7 @@ public sealed class InMemoryHistoryRepository : IHistoryRepository
         return Task.CompletedTask;
     }
 
+    /// <inheritdoc />
     public Task<bool> ExistsAsync(Guid eventId, DateTime timestamp, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -33,6 +35,7 @@ public sealed class InMemoryHistoryRepository : IHistoryRepository
         }
     }
 
+    /// <inheritdoc />
     public Task<IReadOnlyList<HistoryEntry>> GetEventEntriesAsync(Guid eventId, DateTime from, DateTime to,
         CancellationToken ct)
     {
@@ -45,6 +48,7 @@ public sealed class InMemoryHistoryRepository : IHistoryRepository
         }
     }
 
+    /// <inheritdoc />
     public Task<IReadOnlyList<ZoneHistoryEntry>> GetZoneEntriesAsync(IReadOnlyCollection<Guid> zoneIds, DateTime from,
         DateTime to, CancellationToken ct)
     {
@@ -61,6 +65,7 @@ public sealed class InMemoryHistoryRepository : IHistoryRepository
         }
     }
 
+    /// <inheritdoc />
     public Task<HistoryEntry?> GetEventPeakAsync(Guid eventId, DateTime from, DateTime to, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -74,6 +79,7 @@ public sealed class InMemoryHistoryRepository : IHistoryRepository
         }
     }
 
+    /// <inheritdoc />
     public Task<ZoneHistoryEntry?> GetZonePeakAsync(Guid zoneId, DateTime from, DateTime to, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -124,6 +130,7 @@ public sealed class InMemoryHistoryRepository : IHistoryRepository
         }
     }
 
+    /// <inheritdoc />
     public Task<int> DeleteOlderThanAsync(DateTime cutoff, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

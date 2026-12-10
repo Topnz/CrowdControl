@@ -17,15 +17,18 @@ public class HttpHistoryApi : IHistoryApi
     private readonly ApiAddress _api;
     private readonly HttpClient _httpClient;
 
+    /// <summary>Creates the client for the Api's address.</summary>
     public HttpHistoryApi(ApiAddress api, HttpClient httpClient)
     {
         _api = api;
         _httpClient = httpClient;
     }
 
+    /// <inheritdoc />
     public Task<EventHistoryDto> GetHistoryAsync(Guid eventId, DateTime from, DateTime to, CancellationToken cancellationToken = default) =>
         GetAsync<EventHistoryDto>(eventId, "history", from, to, cancellationToken);
 
+    /// <inheritdoc />
     public Task<HistoryPeaksDto> GetPeaksAsync(Guid eventId, DateTime from, DateTime to, CancellationToken cancellationToken = default) =>
         GetAsync<HistoryPeaksDto>(eventId, "history/peaks", from, to, cancellationToken);
 

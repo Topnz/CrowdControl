@@ -6,8 +6,10 @@ namespace CrowdControl.Application.ManageEvent;
 /// </summary>
 public class EventNotFoundException : Exception
 {
+    /// <summary>The ID no event has.</summary>
     public Guid EventId { get; }
 
+    /// <summary>Creates the exception for the given event ID.</summary>
     public EventNotFoundException(Guid eventId)
         : base($"Event {eventId} does not exist")
     {

@@ -14,10 +14,14 @@ public class SendStatistics
     private readonly int[] _lastUnexpected = new int[InvalidPositions.Kinds.Count + 1];
     private long _unreachable;
 
+    /// <summary>All positions sent, answered or not.</summary>
     public long Sent => _sent.Sum(count => Interlocked.Read(ref count));
+    /// <summary>Sends that did not get the expected answer, also those that got none.</summary>
     public long Unexpected => Enumerable.Range(0, _sent.Length).Sum(i => Interlocked.Read(ref _sent[i]) - Interlocked.Read(ref _asExpected[i]));
+    /// <summary>Sends that got no answer because ingestion could not be reached.</summary>
     public long Unreachable => Interlocked.Read(ref _unreachable);
 
+    /// <summary>Counts one send and whether its answer was the expected one.</summary>
     /// <param name="kind">The invalid kind, or null for a valid position.</param>
     /// <param name="status">The answer, or null when ingestion did not answer.</param>
     public void Record(InvalidKind? kind, HttpStatusCode? status)
@@ -40,7 +44,9 @@ public class SendStatistics
         }
     }
 
+    /// <summary>How many positions of the kind were sent.</summary>
     public long SentOf(InvalidKind? kind) => Interlocked.Read(ref _sent[Index(kind)]);
+    /// <summary>How many positions of the kind got the expected answer.</summary>
     public long AsExpectedOf(InvalidKind? kind) => Interlocked.Read(ref _asExpected[Index(kind)]);
 
     /// <summary>

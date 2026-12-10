@@ -43,7 +43,7 @@ public class HeatmapBroadcaster(
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 // E.g. main-db down: this tick is skipped, the next one tries again
-                logger.LogError(e, "Live-overblikket kunne ikke sendes");
+                logger.LogError(e, "Could not send the live overview");
             }
         }
     }
@@ -59,7 +59,7 @@ public class HeatmapBroadcaster(
         catch (Exception e) when (e is not OperationCanceledException)
         {
             // Events are still loaded when their first position arrives
-            logger.LogError(e, "Aktive events kunne ikke hentes til live-overblikket");
+            logger.LogError(e, "Could not fetch the running events for the live overview");
         }
     }
 }

@@ -27,13 +27,13 @@ public class ExpiredHistoryCleaner(
                     scope.ServiceProvider.GetRequiredService<DeleteExpiredHistoryService>();
                 ExpiredDataDeleted deleted = await service.DeleteExpiredAsync(DateTime.UtcNow, stoppingToken);
                 logger.LogInformation(
-                    "Slettede {Events} events og {Entries} historikrækker ældre end {Months} måneder",
+                    "Deleted {Events} events and {Entries} history entries older than {Months} months",
                     deleted.Events, deleted.HistoryEntries, DeleteExpiredHistoryService.RetentionMonths);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 // Tried again at the next run; nothing is lost by waiting a day
-                logger.LogError(e, "Gammel historik kunne ikke slettes");
+                logger.LogError(e, "Could not delete old history");
             }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));

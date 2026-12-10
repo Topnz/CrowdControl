@@ -27,10 +27,15 @@ public static class EventChangeMessage
     /// <summary>The body of EventDeleted.</summary>
     public sealed record EventDeletedMessage(Guid EventId);
 
+    /// <summary>A point in an event-change message.</summary>
     public sealed record GeoPointMessage(double Latitude, double Longitude);
 
+    /// <summary>A zone in an event-change message.</summary>
     public sealed record ZoneMessage(Guid ZoneId, string Name, IReadOnlyList<GeoPointMessage> Area);
 
+    /// <summary>
+    /// The body of EventCreated and EventUpdated: the whole event with its area and zones.
+    /// </summary>
     public sealed record EventMessage(
         Guid EventId,
         string Name,

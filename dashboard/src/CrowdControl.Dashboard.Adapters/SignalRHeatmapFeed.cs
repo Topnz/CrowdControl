@@ -24,16 +24,20 @@ public class SignalRHeatmapFeed : IHeatmapFeed
     private HubConnection? _hub;
     private CancellationTokenSource? _running;
 
+    /// <inheritdoc />
     public event Func<HeatmapSnapshotDto, Task>? SnapshotReceived;
 
+    /// <summary>Creates the feed for the Api's hub; the token is sent with the connection.</summary>
     public SignalRHeatmapFeed(ApiAddress api, ITokenSource tokenSource)
     {
         _api = api;
         _tokenSource = tokenSource;
     }
 
+    /// <inheritdoc />
     public bool IsConnected => _hub?.State == HubConnectionState.Connected;
 
+    /// <inheritdoc />
     public Task StartAsync(CancellationToken cancellationToken = default)
     {
         // Started already (e.g. the page rendered again); one connection is enough
@@ -126,5 +130,6 @@ public class SignalRHeatmapFeed : IHeatmapFeed
         }
     }
 
+    /// <summary>Stops the connection.</summary>
     public async ValueTask DisposeAsync() => await StopAsync();
 }

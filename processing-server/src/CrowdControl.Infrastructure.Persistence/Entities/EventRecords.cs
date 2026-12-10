@@ -49,7 +49,10 @@ public class ZoneBoundaryRecord : ICornerRecord
 /// <summary>A numbered corner of a polygon; corners are numbered 0, 1, 2 … in drawing order.</summary>
 public interface ICornerRecord
 {
+    /// <summary>The corner's place in the drawing order, from 0.</summary>
     int CornerNo { get; }
+    /// <summary>The corner's latitude.</summary>
     double Latitude { get; set; }
+    /// <summary>The corner's longitude.</summary>
     double Longitude { get; set; }
 }

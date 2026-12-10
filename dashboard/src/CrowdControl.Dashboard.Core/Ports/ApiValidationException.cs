@@ -9,8 +9,10 @@ namespace CrowdControl.Dashboard.Core.Ports;
 /// </summary>
 public class ApiValidationException : Exception
 {
+    /// <summary>Each field's messages, keyed by the field's camelCase JSON path.</summary>
     public IReadOnlyDictionary<string, string[]> Errors { get; }
 
+    /// <summary>Creates the exception with the Api's messages per field.</summary>
     public ApiValidationException(IReadOnlyDictionary<string, string[]> errors)
         : base("The Api rejected the request: " + string.Join("; ", errors.Select(error => $"{error.Key}: {string.Join(" ", error.Value)}")))
     {

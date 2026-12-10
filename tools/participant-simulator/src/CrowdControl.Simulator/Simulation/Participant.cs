@@ -27,10 +27,12 @@ public class Participant
     private GeoPointDto _destination;
     private int _lingerSends;
 
+    /// <summary>The phone's pseudonymous session ID, new for every simulated participant.</summary>
     public Guid SessionId { get; } = Guid.NewGuid();
-    // Where the participant really is; the reported position adds the GPS error
+    /// <summary>Where the participant really is; the reported position adds the GPS error.</summary>
     public GeoPointDto Position { get; private set; }
 
+    /// <summary>Creates a participant at a random place in the area or on a stage.</summary>
     public Participant(IReadOnlyList<GeoPointDto> area, IReadOnlyList<IReadOnlyList<GeoPointDto>> stages, Random random)
     {
         _area = area;

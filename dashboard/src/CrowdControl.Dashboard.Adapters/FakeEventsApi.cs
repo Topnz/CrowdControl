@@ -31,6 +31,7 @@ public class FakeEventsApi : IEventsApi
     private readonly List<EventDto> _events = [];
     private readonly object _lock = new object();
 
+    /// <summary>Creates the fake with the made-up Smukfest and the other demo events.</summary>
     public FakeEventsApi()
     {
         DateTime now = DateTime.UtcNow;
@@ -45,6 +46,7 @@ public class FakeEventsApi : IEventsApi
         _events.Add(OtherEvent("Study Start 2025", now.AddYears(-1), now.AddYears(-1).AddHours(8)));
     }
 
+    /// <inheritdoc />
     public Task<IReadOnlyList<EventDto>> GetEventsAsync(CancellationToken cancellationToken = default)
     {
         lock (_lock)
@@ -54,6 +56,7 @@ public class FakeEventsApi : IEventsApi
         }
     }
 
+    /// <inheritdoc />
     public Task<EventDto> CreateEventAsync(CreateEventRequestDto request, CancellationToken cancellationToken = default)
     {
         lock (_lock)
@@ -111,6 +114,7 @@ public class FakeEventsApi : IEventsApi
         }
     }
 
+    /// <inheritdoc />
     public Task<EventDto> GetEventAsync(Guid eventId, CancellationToken cancellationToken = default)
     {
         lock (_lock)
@@ -119,6 +123,7 @@ public class FakeEventsApi : IEventsApi
         }
     }
 
+    /// <inheritdoc />
     public Task<ZoneDto> CreateZoneAsync(Guid eventId, CreateZoneRequestDto request, CancellationToken cancellationToken = default)
     {
         lock (_lock)
@@ -175,6 +180,7 @@ public class FakeEventsApi : IEventsApi
         }
     }
 
+    /// <inheritdoc />
     public Task<ZoneDto> EditZoneAsync(Guid eventId, Guid zoneId, EditZoneRequestDto request, CancellationToken cancellationToken = default)
     {
         lock (_lock)
@@ -238,6 +244,7 @@ public class FakeEventsApi : IEventsApi
         }
     }
 
+    /// <inheritdoc />
     public Task<EventDto> EditEventAsync(Guid eventId, EditEventRequestDto request, CancellationToken cancellationToken = default)
     {
         lock (_lock)
@@ -306,6 +313,7 @@ public class FakeEventsApi : IEventsApi
         }
     }
 
+    /// <inheritdoc />
     public Task DeleteEventAsync(Guid eventId, CancellationToken cancellationToken = default)
     {
         lock (_lock)
@@ -316,6 +324,7 @@ public class FakeEventsApi : IEventsApi
         }
     }
 
+    /// <inheritdoc />
     public Task DeleteZoneAsync(Guid eventId, Guid zoneId, CancellationToken cancellationToken = default)
     {
         lock (_lock)
