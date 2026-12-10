@@ -78,14 +78,14 @@ Needs the .NET 10 SDK, Java 21 (JDK) and Docker.
    # Ingestion server (port 8080), started through its main module bootstrap; on Windows use .\mvnw.cmd
    cd ingestion-server && ./mvnw -pl bootstrap -am spring-boot:run -Dspring-boot.run.profiles=lokal
 
-   # Processing server (port 5262)
-   dotnet run --project processing-server/src/CrowdControl.Api --launch-profile lokal
+   # Processing server (port 5262); the first time, with demo data (see below)
+   Seed__DemoData=true dotnet run --project processing-server/src/CrowdControl.Api --launch-profile lokal
 
    # Dashboard (port 5111)
    dotnet run --project dashboard/src/CrowdControl.Dashboard --launch-profile lokal
    ```
 
-   The first start of the processing server creates the tables and fills the empty main database with demo events, some of them running.
+   The processing server creates the tables at its first start. `Seed__DemoData=true` fills an empty main database with demo data: Smukfest as 15 events (the festival site and the camping areas Kærligheden and Boldbanerne), three of them running until 21 January 2027, past festivals with history, and upcoming ones. It is off by default and only fills a database without events, so later starts need no variable (in PowerShell: `$env:Seed__DemoData="true"` before `dotnet run`).
 
 4. **Open the dashboard** at http://localhost:5111 and sign in as `organizer` with the password from step 1. The dashboard reminds you to change it on Settings.
 
@@ -106,7 +106,7 @@ The dashboard's address chooses where its data comes from, so each part can be s
 | Address | Events and zones | Live counts | Needs |
 |---|---|---|---|
 | http://localhost:5111/?feed=real | From the processing server | From real positions (phones or the participant simulator) | The whole system |
-| http://localhost:5111/?feed=sim | From the processing server | Made up in the dashboard for the open event | Only the processing server |
+| http://localhost:5111/?feed=sim | From the processing server | Made up in the dashboard for every running event; zones with a capacity are kept below 90 %, around 90 %, around 100 % or over it | Only the processing server |
 | http://localhost:5111/?feed=fake | Made up in the dashboard | Made up in the dashboard | Nothing; any password signs in as `organizer` |
 
 ### Tests
