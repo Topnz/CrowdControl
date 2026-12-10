@@ -137,8 +137,8 @@
                     <div class="cc-setting">
                         <label class="cc-label" for="current-password">Current password</label>
                         <div class="cc-setting__value">
-                            <input id="current-password" type="password" class="cc-input @(currentPasswordError is null ? null : "cc-input--invalid")"
-                                   autocomplete="current-password" @bind="currentPassword" />
+                            <PasswordInput Id="current-password" AutoComplete="current-password"
+                                           Invalid="currentPasswordError is not null" @bind-Value="currentPassword" />
                             @if (currentPasswordError is not null)
                             {
                                 <span class="cc-field-error">@currentPasswordError</span>
@@ -151,8 +151,8 @@
                             <div id="new-password-hint" class="cc-hint">At least @MinPasswordLength characters</div>
                         </div>
                         <div class="cc-setting__value">
-                            <input id="new-password" type="password" class="cc-input @(newPasswordError is null ? null : "cc-input--invalid")"
-                                   autocomplete="new-password" aria-describedby="new-password-hint" @bind="newPassword" />
+                            <PasswordInput Id="new-password" AutoComplete="new-password" DescribedBy="new-password-hint"
+                                           Invalid="newPasswordError is not null" @bind-Value="newPassword" />
                             @if (newPasswordError is not null)
                             {
                                 <span class="cc-field-error">@newPasswordError</span>
@@ -162,8 +162,8 @@
                     <div class="cc-setting">
                         <label class="cc-label" for="repeat-password">Repeat new password</label>
                         <div class="cc-setting__value">
-                            <input id="repeat-password" type="password" class="cc-input @(repeatPasswordError is null ? null : "cc-input--invalid")"
-                                   autocomplete="new-password" @bind="repeatPassword" />
+                            <PasswordInput Id="repeat-password" AutoComplete="new-password"
+                                           Invalid="repeatPasswordError is not null" @bind-Value="repeatPassword" />
                             @if (repeatPasswordError is not null)
                             {
                                 <span class="cc-field-error">@repeatPasswordError</span>

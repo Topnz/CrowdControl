@@ -912,6 +912,39 @@ body {
 .cc-input.invalid:focus,
 .cc-input--invalid:focus { box-shadow: 0 0 0 3px var(--cc-danger-soft); }
 
+/* A password field with a show/hide button inside its right end (PasswordInput) */
+.cc-password { position: relative; }
+
+.cc-password .cc-input { padding-right: 2.75rem; }
+
+/* Edge's own reveal button would sit next to ours */
+.cc-password .cc-input::-ms-reveal { display: none; }
+
+.cc-password__toggle {
+    position: absolute;
+    top: 50%;
+    right: 0.375rem;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--cc-radius);
+    background: transparent;
+    box-shadow: none;
+    color: var(--cc-text-muted);
+    cursor: pointer;
+    transition: color var(--cc-transition);
+}
+
+.cc-password__toggle:hover { color: var(--cc-text); }
+.cc-password__toggle:focus-visible { outline: none; box-shadow: var(--cc-focus-ring); }
+.cc-password__toggle .material-symbols-rounded { font-size: 1.25rem; }
+
 /* Blazor's <ValidationMessage> renders div.validation-message */
 .cc-app .validation-message,
 .cc-field-error {
