@@ -124,7 +124,8 @@ if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Offline"))
     MainDbContext db = scope.ServiceProvider.GetRequiredService<MainDbContext>();
     db.Database.Migrate();
 
-    // Demo data in an empty main-db, so the dashboard has something to show. Only in Database
+    // The exam's demo data in an empty main-db. Off by default: turn it on for one start with
+    // Seed:DemoData = true (e.g. the environment variable Seed__DemoData=true). Only in Database
     // mode (InMemory would not see it), and never when main-db already has events.
     bool databaseMode = (app.Configuration["Persistence:Mode"] ?? "Database") == "Database";
     if (databaseMode && app.Configuration.GetValue("Seed:DemoData", false)
