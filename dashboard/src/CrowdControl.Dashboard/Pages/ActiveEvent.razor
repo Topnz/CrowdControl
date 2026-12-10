@@ -213,7 +213,7 @@ else
             return;
         }
 
-        // Simulated positions (?feed=sim) are made for this event; the other feeds ignore it
+        // Simulated positions (?feed=sim) send this event's snapshot first; the other feeds ignore it
         HeatmapFeed.Follow(EventId);
 
         try
