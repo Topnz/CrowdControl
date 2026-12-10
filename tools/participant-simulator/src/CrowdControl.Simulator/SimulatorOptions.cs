@@ -12,8 +12,12 @@ public record SimulatorOptions
     public Uri Api { get; init; } = new Uri("http://localhost:5262");
     /// <summary>Ingestion-server's address (--ingestion).</summary>
     public Uri Ingestion { get; init; } = new Uri("http://localhost:8080");
-    /// <summary>How many phones send positions (--participants).</summary>
-    public int Participants { get; init; } = 200;
+    /// <summary>
+    /// How many phones send positions per event (--participants), or null for "auto": enough for
+    /// every zone's capacity profile (CrowdPlan), and <see cref="FestivalParticipants"/> for a
+    /// festival the simulator creates.
+    /// </summary>
+    public int? Participants { get; init; }
     /// <summary>
     /// How long the festival the simulator creates lasts; the simulator stops at its end (ID-21).
     /// </summary>
@@ -31,6 +35,13 @@ public record SimulatorOptions
     /// An existing event to send to instead of creating a festival; it is never deleted (--event).
     /// </summary>
     public Guid? EventId { get; init; }
+    /// <summary>Simulate every event that is running when the simulator starts (--all-running).</summary>
+    public bool AllRunning { get; init; }
+    /// <summary>
+    /// Phones come and go (Churn), so the totals swing as at a real event; --no-churn keeps every
+    /// phone sharing, so the event's total is exactly the number of phones.
+    /// </summary>
+    public bool Churn { get; init; } = true;
     /// <summary>Keep the created festival when the simulator stops (--keep).</summary>
     public bool Keep { get; init; }
     /// <summary>The organizer account the simulator signs in with (--username, ID-19).</summary>
@@ -44,12 +55,19 @@ public record SimulatorOptions
     /// <summary>The environment variable with the organizer's password.</summary>
     public const string PasswordVariable = "CROWDCONTROL_PASSWORD";
 
-    public const int MaxParticipants = 10_000;
+    /// <summary>The most phones in one run, all events together.</summary>
+    public const int MaxParticipants = 300_000;
+
+    /// <summary>The phones at a festival the simulator creates when --participants is not given.</summary>
+    public const int FestivalParticipants = 200;
 
     public const string Usage = """
         CrowdControl participant simulator: simulated phones that send positions through
-        ingestion-server (POST /positions) like the mobile app, so the whole pipeline is tested.
+        ingestion-server (POST /positions) like the mobile app, so the whole pipeline is tested:
+        ingestion's checks, RabbitMQ, processing-server's counting and filtering, history, dashboard.
         By default it creates a festival with stages as zones, and deletes it again when it stops.
+        Each zone with a capacity gets participants for a level from its ID, the same as the
+        dashboard's ?feed=sim: around 40-78 %, 90 %, 100 % or 110 % of its capacity, swinging.
 
         Usage: dotnet run --project tools/participant-simulator/src/CrowdControl.Simulator -- [options]
 
@@ -57,12 +75,19 @@ public record SimulatorOptions
           --api <url>              processing-server (default http://localhost:5262)
           --ingestion <url>        ingestion-server (default http://localhost:8080)
                                    From another PC: the addresses the host's Api prints in LAN mode.
-          --participants <n>       simulated phones, 1-10000 (default 200)
+          --participants <n|auto>  simulated phones per event, 1-300000 in all (default auto:
+                                   enough for every zone's capacity level plus 20 % walking
+                                   around; 200 at a festival the simulator creates)
           --duration <time>        the festival's length, e.g. 30m or 2h (default 2h)
           --send-interval <time>   the festival's send interval, e.g. 10s or 1m (default 10s)
           --bad-share <share>      invalid positions per valid one, 0-1 or a percentage (default 0.05):
                                    outside the area, repeated at once, 80 m accuracy, before the start
           --event <id>             send to an existing event instead; it is not deleted
+          --all-running            send to every event running now (e.g. the demo data's three),
+                                   each at its own send interval until it ends; none is deleted
+          --no-churn               every phone shares all the time, so the event's total is exactly
+                                   the number of phones (default: 1-7 % are away at a time and
+                                   come back after 2-10 minutes with a new session, as in the app)
           --keep                   keep the created festival when the simulator stops
           --username <name>        the organizer account to sign in with (default organizer)
           --help                   show this text
@@ -104,13 +129,18 @@ public record SimulatorOptions
                 return ParseResult.Fail($"{name} is given twice.");
             }
 
-            if (name == "--keep")
+            if (name is "--keep" or "--all-running" or "--no-churn")
             {
                 if (value is not null)
                 {
-                    return ParseResult.Fail("--keep takes no value.");
+                    return ParseResult.Fail($"{name} takes no value.");
                 }
-                options = options with { Keep = true };
+                options = name switch
+                {
+                    "--keep" => options with { Keep = true },
+                    "--all-running" => options with { AllRunning = true },
+                    _ => options with { Churn = false }
+                };
                 continue;
             }
 
@@ -146,14 +176,19 @@ public record SimulatorOptions
             }
         }
 
+        if (options.EventId is not null && options.AllRunning)
+        {
+            return ParseResult.Fail("--event and --all-running cannot be used together.");
+        }
         // An existing event has its own length and interval, and the simulator never deletes it
-        if (options.EventId is not null)
+        if (options.EventId is not null || options.AllRunning)
         {
             string[] onlyForFestival = ["--duration", "--send-interval", "--keep"];
             string? conflict = onlyForFestival.FirstOrDefault(given.Contains);
             if (conflict is not null)
             {
-                return ParseResult.Fail($"{conflict} only applies to a festival the simulator creates, not with --event.");
+                string other = options.AllRunning ? "--all-running" : "--event";
+                return ParseResult.Fail($"{conflict} only applies to a festival the simulator creates, not with {other}.");
             }
         }
 
@@ -172,12 +207,16 @@ public record SimulatorOptions
 
     private static (SimulatorOptions, string?) ParseParticipants(string value, SimulatorOptions options)
     {
+        if (value.Trim().Equals("auto", StringComparison.OrdinalIgnoreCase))
+        {
+            return (options with { Participants = null }, null);
+        }
         if (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int participants)
             && participants >= 1 && participants <= MaxParticipants)
         {
             return (options with { Participants = participants }, null);
         }
-        return (options, $"--participants must be a whole number from 1 to {MaxParticipants}, not \"{value}\".");
+        return (options, $"--participants must be auto or a whole number from 1 to {MaxParticipants}, not \"{value}\".");
     }
 
     private static (SimulatorOptions, string?) ParseDuration(string value, SimulatorOptions options)

@@ -19,8 +19,11 @@ public sealed class CrowdControlClient : IDisposable
     public CrowdControlClient(Uri api, Uri ingestion)
     {
         _api = new HttpClient { BaseAddress = api, Timeout = TimeSpan.FromSeconds(15) };
-        // Many participants send at once; a slow answer is counted as an error, not waited for
-        _ingestion = new HttpClient { BaseAddress = ingestion, Timeout = TimeSpan.FromSeconds(10) };
+        // Many participants send at once; a slow answer is counted as an error, not waited for.
+        // Tens of thousands of phones share a pool of connections, so the machine does not run out
+        // of ports; a send waits for a free connection, and its time counts towards the timeout.
+        SocketsHttpHandler handler = new SocketsHttpHandler { MaxConnectionsPerServer = 1024 };
+        _ingestion = new HttpClient(handler) { BaseAddress = ingestion, Timeout = TimeSpan.FromSeconds(10) };
     }
 
     /// <summary>True when the Api answers GET /events/active.</summary>
@@ -92,6 +95,14 @@ public sealed class CrowdControlClient : IDisposable
         using HttpResponseMessage response = await _api.PostAsJsonAsync($"events/{eventId}/zones", request, ct);
         await EnsureSuccessAsync(response, $"POST /events/{eventId}/zones", ct);
         return (await response.Content.ReadFromJsonAsync<ZoneDto>(ct))!;
+    }
+
+    /// <summary>GET /events: every event with its zones, also upcoming and ended ones (ID-24).</summary>
+    public async Task<IReadOnlyList<EventDto>> GetEventsAsync(CancellationToken ct)
+    {
+        using HttpResponseMessage response = await _api.GetAsync("events", ct);
+        await EnsureSuccessAsync(response, "GET /events", ct);
+        return (await response.Content.ReadFromJsonAsync<List<EventDto>>(ct))!;
     }
 
     /// <summary>The event with its area and zones, or null if the Api does not know it (404).</summary>

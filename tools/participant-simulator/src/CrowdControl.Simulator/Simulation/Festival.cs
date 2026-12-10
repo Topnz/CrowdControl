@@ -8,10 +8,9 @@ namespace CrowdControl.Simulator.Simulation;
 /// no code), so the map looks the same in every test mode. The area and the stages' positions are
 /// invented; the stage names are Smukfest's.
 /// <para>
-/// Capacities (ID-27) are a share of the run's participants, so every run shows each level
-/// whatever --participants is: a participant heads for a stage 70 % of the time, so a stage holds
-/// roughly 14–18 % of them. Bøgescenerne is then around 90 % (amber), Teltet over capacity (red),
-/// Stjernescenen and The Hood have room, and Udsigten has no capacity, as in FakeSmukfest.
+/// Capacities (ID-27) are a share of the run's participants, so the stages are filled whatever
+/// --participants is. How full each one gets comes from its zone ID (CrowdPlan, the same levels as
+/// the dashboard's ?feed=sim), as at any other event; Udsigten has no capacity, as in FakeSmukfest.
 /// </para>
 /// </summary>
 public static class Festival
