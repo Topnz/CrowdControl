@@ -1,0 +1,104 @@
+@startuml sd-se-historik
+!include ../../styles/astah-style.iuml
+title SD: Se historik (ID-37, ID-38)
+
+actor "Arrangør" as A
+box "Dashboard (Blazor WebAssembly)" #FFFFFF
+    participant "PastEvent.razor\n(History)" as Page
+    participant "HistoryCalendar" as Cal
+    participant "HistorySummary" as Sum
+    participant "HttpEventsApi\n(IEventsApi)" as EvApi
+    participant "HttpHistoryApi\n(IHistoryApi)" as HApi
+    participant "MapService\n(map.js)" as Map
+end box
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "EventsController" as ECtrl
+    participant "HistoryController" as HCtrl
+    participant "HistoryService" as Svc
+    participant "EfEventRepository\n(IEventRepository)" as ERepo
+    participant "EfHistoryRepository\n(IHistoryRepository)" as HRepo
+end box
+
+note over A, Page
+  Forudsætning: arrangøren er logget ind (ID-19), og
+  historikken er gemt af RecordHistoryService (sd-gem-historik).
+end note
+
+== Åbn et afsluttet event (ID-38) ==
+A -> Page : klikker eventet under "Past Events"\n(/history/{eventId})
+Page --> A : "Fetching data…"
+Page -> EvApi : GetEventAsync(eventId)
+EvApi -> ECtrl : GET /events/{eventId}
+alt eventet findes
+    ECtrl --> EvApi : 200 EventDto(eventId, name, startTime, endTime,\nsendIntervalSeconds, area, zones)
+    EvApi --> Page : event
+else eventet findes ikke
+    ECtrl --> EvApi : 404 ProblemDetails ("Event not found")
+    EvApi -->x Page : EventNotFoundException
+    Page --> A : NavigateTo("/events/not-found")\nsiden "Event not found"
+end
+Page -> Cal : Days(event, nu, browserens tidszone)
+Cal --> Page : dagene fra start til slut (dayIndex = 0, første dag)
+Page -> Map : ShowEventAsync(event)
+Map --> A : navn, tidsrum, området og zonerne på kortet
+
+== Vælg dag (også første gang) ==
+Page -> Cal : Hours(event, dag, nu, tidszone)
+Cal --> Page : de timer, hvor eventet kørte
+Page -> HApi : GetPeaksAsync(eventId, dag.FromUtc, dag.ToUtc)
+HApi -> HCtrl : GET /events/{eventId}/history/peaks?from=…&to=…
+HCtrl -> Svc : GetPeaksAsync(eventId, from, to)
+Svc -> ERepo : GetEventAsync(eventId)
+ERepo --> Svc : event med zoner
+Svc -> HRepo : GetEventPeakAsync(eventId, from, to)
+HRepo --> Svc : HistoryEntry? (højeste antal, tidligste ved lighed)
+loop for hver zone i eventet
+    Svc -> HRepo : GetZonePeakAsync(zoneId, from, to)
+    HRepo --> Svc : ZoneHistoryEntry?
+end
+Svc --> HCtrl : HistoryPeaks(eventId, event, zones)
+HCtrl --> HApi : 200 HistoryPeaksDto
+HApi --> Page : peaks
+Page -> Cal : HourOf(hours, peaks.Event.Timestamp)
+Cal --> Page : timen med dagens højeste antal (ellers den første)
+
+== Vælg time (også efter en dag) ==
+Page -> HApi : GetHistoryAsync(eventId, time.FromUtc, time.ToUtc)
+HApi -> HCtrl : GET /events/{eventId}/history?from=…&to=…
+HCtrl -> Svc : GetHistoryAsync(eventId, from, to)
+Svc -> ERepo : GetEventAsync(eventId)
+ERepo --> Svc : event med zoner
+Svc -> HRepo : GetEventEntriesAsync(eventId, from, to)
+HRepo --> Svc : eventets tal i timen (from med, to ikke)
+Svc -> HRepo : GetZoneEntriesAsync(zoneIds, from, to)
+HRepo --> Svc : zonernes tal i timen
+Svc -> Svc : samler zonerne pr. tidspunkt\ni eventets zonerækkefølge
+Svc --> HCtrl : EventHistory(eventId, entries)
+HCtrl --> HApi : 200 EventHistoryDto
+HApi --> Page : tidspunkterne i timen
+Page -> Page : timeIndex = dagens højeste tidspunkt,\nhvis det er i timen, ellers det første
+
+== Vis tidspunktet (også når "Time" skiftes) ==
+Page -> Sum : For(event, valgt tidspunkt, peaks)
+Sum --> Page : en række pr. zone og "Whole event":\nNow, Peak, Peak at, over kapacitet
+Page -> Map : UpdateZoneLabelsAsync(zonernes antal og niveau)
+Page --> A : listen "Zones at …" og tallene på kortet
+opt intet gemt i timen
+    Page --> A : "Nothing was recorded in this hour."
+end
+opt GetPeaksAsync eller GetHistoryAsync fejler
+    Page --> A : "The history could not be loaded. Please try again later."
+end
+
+note over HCtrl, HRepo
+  from eller to mangler, eller to <= from: 400 ValidationProblemDetails
+  (nøgle "from" / "to"); eventet findes ikke: 404 "Event not found".
+  Dashboardet sender altid from < to som UTC (ISO 8601, InvariantCulture).
+end note
+note over Page, Cal
+  Et nyt valg tæller op (choice); et svar på et ældre valg ignoreres,
+  så hurtige skift ikke viser forkerte tal.
+  Med ?feed=fake bruges FakeHistoryApi og FakeEventsApi.
+end note
+
+@enduml
