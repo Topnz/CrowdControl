@@ -521,6 +521,19 @@ Sprint 5 (7–10 Dec 2026) was ID-27, ID-34, ID-19, ID-30, ID-31 and ID-32; all 
 
 **Still open:** ID-31's AC2 (§9.17); UC2 lists ID-20; the questions behind ID-22 (should the app stop outside the area?) and ID-41 (phone's clock or server's clock).
 
+### 9.19 ID-37 and ID-38: history (sprint 6, branch `feature/id-37-38-history`, started 2026-12-10)
+
+One branch for both stories (decided by the user). ID-39 was done earlier (`DeleteExpiredHistoryService`, §9.4).
+
+**Decisions (by the user, 2026-12-10):**
+- **Stored once per send interval, with the live rule.** While an event runs, the Api stores the live counts of `LiveEventMonitor` (the participant's latest position within 2 × the send interval, at least 30 s, §9.11) for the event and every zone, at the event's start time plus a whole number of send intervals. History shows what the organizer saw live at that moment; a running event without participants gets 0. `ParticipantCounter` (one global 30 s window, where a participant counted in every zone they visited, and an event without positions got no entry) is replaced. The database model (§1.4, EER/GR) does not change.
+- **No playback.** The History page chooses a moment with three dropdowns: day, hour, and time in the hour (the stored moments of that hour, so a changed send interval or a gap while the Api was down shows as it is). The map and the table show the counts at that moment. **Peak and Peak at are for the chosen day.** The page no longer has From/To/Load; this departs from Balsamiq, which the user accepted.
+- **ID-37 reworded** in `user-stories.md` (and UC6): the counts are stored once per send interval; the organizer chooses day, hour and time and sees the counts then and the day's peak. Copy it into Jira and tell the team.
+
+**Step 1, contract (2026-12-10):** `GET /events/{eventId}/history?from=&to=` → `EventHistory.v1.json` (entries oldest first: `timestamp`, `participantCount`, per zone `zoneId` + `participantCount`), and `GET /events/{eventId}/history/peaks?from=&to=` → `HistoryPeaks.v1.json` (the event's peak or null, and a peak per zone with counts, each with the first moment it was reached). `from` is included and `to` is not, so an hour or a day does not overlap the next; 400 when either is missing or `to` is not after `from`, 404 for an unknown event. Zone names and capacities are not in the history: they are the zone's current ones from `GET /events/{eventId}` (no capacity is stored per moment, so "capacity then" would not be true). The dashboard fetches the chosen hour's entries and the chosen day's peaks, never a whole day of entries (at a 10 s interval a day is 8,640 entries). The old `GET /history` and `HeatmapHistory` are removed.
+
+**Next:** step 2 processing-server (recorder on `LiveEventMonitor`, read methods in `IHistoryRepository`, the two endpoints, contract tests), step 3 dashboard (`HttpHistoryApi`, the dropdowns, `FakeHistoryApi`, DTOs after the contract), step 4 diagrams and system tests for ID-37/38.
+
 ## Appendix: setup notes from CLAUDE.md
 
 These describe how the projects were created and configured. The files themselves (`pom.xml`, `.csproj`, `.gitignore`, `Program.cs`) are the source of truth; this is kept for the report and for history.

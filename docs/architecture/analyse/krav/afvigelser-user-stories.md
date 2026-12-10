@@ -8,7 +8,7 @@ Gennemgang af alle 32 user stories og acceptkriterier i `user-stories.md` mod ko
 
 | Story | Acceptkriterium | I koden |
 |---|---|---|
-| **ID-37** Historik over tid | Arrangøren kan vælge et tidsinterval, afspille og bladre i antal deltagere og se zonetallene for perioden. | Api'et har intet `/history`-endpoint, og `HeatmapHistory` er stadig `TODO` i kontrakten. Mod det rigtige Api siger siden "History is not available yet"; kun `?feed=fake` har data. Siden kan bladre ("Show"), men ikke afspille. |
+| **ID-37** Historik over tid | Omformuleret i sprint 6 (2026-12-10): antal gemmes én gang pr. sendeinterval; arrangøren vælger dag, time og tidspunkt og ser antal på tidspunktet og dagens højeste antal for eventet og hver zone. | Under arbejde på `feature/id-37-38-history`: kontrakten er skrevet (`GET /events/{eventId}/history` og `…/history/peaks`), Api'et og dashboardets dropdowns mangler. Mod det rigtige Api siger siden stadig "History is not available yet"; kun `?feed=fake` har data. |
 
 ## B. Implementeret, men afviger fra acceptkriterierne
 
