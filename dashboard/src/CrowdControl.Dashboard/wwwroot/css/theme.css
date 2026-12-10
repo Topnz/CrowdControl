@@ -793,6 +793,14 @@ body {
 }
 .cc-btn--ghost:hover { background: var(--cc-hover); color: var(--cc-text); }
 
+/* A ghost toggle that is on, e.g. Redraw while a zone is redrawn on Edit Event; colour only,
+   so the button keeps its size */
+.cc-btn--ghost[aria-pressed="true"],
+.cc-btn--ghost[aria-pressed="true"]:hover {
+    background: var(--cc-hover-strong);
+    color: var(--cc-text);
+}
+
 /* A ghost button that always shows its grey background, e.g. Undo last point under the map */
 .cc-btn--tonal {
     background: var(--cc-hover);
