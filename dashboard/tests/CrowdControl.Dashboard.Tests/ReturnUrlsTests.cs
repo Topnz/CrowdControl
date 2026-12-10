@@ -51,4 +51,20 @@ public class ReturnUrlsTests
     {
         Assert.Equal("", ReturnUrls.AfterSignIn(returnUrl));
     }
+
+    // ID-31: with the password they were given, the organizer is sent to Settings, whatever they asked for
+    [Theory]
+    [InlineData("/events/123?feed=real")]
+    [InlineData(null)]
+    [InlineData("https://evil.example")]
+    public void AfterSignIn_MustChangePassword_OpensSettings(string? returnUrl)
+    {
+        Assert.Equal("settings", ReturnUrls.AfterSignIn(returnUrl, mustChangePassword: true));
+    }
+
+    [Fact]
+    public void AfterSignIn_PasswordChangedAlready_OpensTheReturnUrl()
+    {
+        Assert.Equal("events/123", ReturnUrls.AfterSignIn("/events/123", mustChangePassword: false));
+    }
 }

@@ -141,6 +141,22 @@ public class AuthApiTests
         Assert.NotNull(await fake.SignInAsync(new LoginRequestDto { Username = "organizer", Password = "a-new-password" }));
     }
 
+    // ID-31: a new account must change the password it was given, so the reminder shows with fake data too
+    [Fact]
+    public async Task Fake_SignIn_BeforeAChange_MustChangePassword_AndAfterItNot()
+    {
+        FakeAuthApi fake = new();
+
+        LoginResponseDto? first = await fake.SignInAsync(new LoginRequestDto { Username = "organizer", Password = "secret-password" });
+        await fake.ChangePasswordAsync(ChangeRequest);
+        LoginResponseDto? afterChange = await fake.SignInAsync(new LoginRequestDto { Username = "organizer", Password = "a-new-password" });
+
+        Assert.NotNull(first);
+        Assert.True(first.MustChangePassword);
+        Assert.NotNull(afterChange);
+        Assert.False(afterChange.MustChangePassword);
+    }
+
     [Fact]
     public async Task ChangePassword_Fake_WrongCurrentPasswordAfterAChange_ThrowsKeyedCurrentPassword()
     {

@@ -25,8 +25,19 @@ public static class ReturnUrls
     /// The address to open after signing in: <paramref name="returnUrl"/> if it is a local path,
     /// otherwise Home ("").
     /// </summary>
-    public static string AfterSignIn(string? returnUrl)
+    public static string AfterSignIn(string? returnUrl) => AfterSignIn(returnUrl, mustChangePassword: false);
+
+    /// <summary>
+    /// As <see cref="AfterSignIn(string?)"/>, but Settings while the organizer still has the
+    /// password they were given (ID-31), whatever page they asked for.
+    /// </summary>
+    public static string AfterSignIn(string? returnUrl, bool mustChangePassword)
     {
+        if (mustChangePassword)
+        {
+            return SettingsPage;
+        }
+
         if (string.IsNullOrWhiteSpace(returnUrl)
             || !returnUrl.StartsWith('/')
             || returnUrl.StartsWith("//")
@@ -37,6 +48,9 @@ public static class ReturnUrls
         }
         return returnUrl.TrimStart('/');
     }
+
+    /// <summary>Settings, where the password is changed (ID-30, ID-31).</summary>
+    public const string SettingsPage = "settings";
 
     private static bool IsSignIn(string path) =>
         path.Equals("sign-in", StringComparison.OrdinalIgnoreCase)

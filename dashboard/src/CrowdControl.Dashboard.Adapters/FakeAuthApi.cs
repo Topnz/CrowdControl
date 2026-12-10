@@ -9,6 +9,8 @@ namespace CrowdControl.Dashboard.Adapters;
 /// JWT; the fake data sources never look at it.
 /// After a password change (ID-30) the fake remembers the new password until the page is
 /// reloaded: Sign In and the next change then need it, so a wrong current password can be tried.
+/// Until then the token says the password must be changed, like a new account's first sign-in
+/// (ID-31), so the reminder can be seen without the Api.
 /// </summary>
 public class FakeAuthApi : IAuthApi
 {
@@ -53,10 +55,10 @@ public class FakeAuthApi : IAuthApi
 
     private bool IsCurrentPassword(string password) => _password is null || password == _password;
 
-    private static LoginResponseDto NewToken() => new LoginResponseDto
+    private LoginResponseDto NewToken() => new LoginResponseDto
     {
         Token = "fake-token",
         ExpiresAt = DateTime.UtcNow.AddHours(2),
-        MustChangePassword = false
+        MustChangePassword = _password is null
     };
 }

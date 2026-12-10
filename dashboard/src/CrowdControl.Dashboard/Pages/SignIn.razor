@@ -72,7 +72,8 @@
         {
             if (await Auth.Login(username, password))
             {
-                Navigation.NavigateTo(ReturnUrls.AfterSignIn(ReturnUrl));
+                // With the password they were given, the organizer is sent to Settings (ID-31)
+                Navigation.NavigateTo(ReturnUrls.AfterSignIn(ReturnUrl, await Auth.MustChangePasswordAsync()));
                 return;
             }
             loginError = "Wrong username or password";

@@ -1,0 +1,42 @@
+@startuml ssd-foerste-login
+!include ../../styles/astah-style.iuml
+title SSD: Skift kodeord ved første login (ID-31, UC7 Log ind & administrér konto)
+
+actor "Arrangør" as A
+participant ":CrowdControl" as S
+
+note over A, S
+  Forudsætning: udviklerne har oprettet arrangørens konto med
+  et udleveret kodeord, som skal skiftes (ID-19).
+end note
+
+A -> S : logInd(brugernavn, udleveretKodeord)
+S --> A : siden "Settings" med "Change password" og\n"You are still using the password you were given. Choose your own password."
+note right of S
+  Sidemenuen viser en gul markering ved "Settings"
+  ("Change your password"), ligesom ved 90 % af en zones kapacitet.
+end note
+
+loop indtil kodeordet er skiftet
+    alt arrangøren skifter kodeordet (ssd-skift-kodeord)
+        A -> S : skiftKodeord(nuværendeKodeord, nytKodeord, gentagetKodeord)
+        S --> A : "Your password has been changed"
+        note right of S
+          Markeringen og beskeden forsvinder.
+          Næste login åbner den side, arrangøren ville åbne.
+        end note
+    else arrangøren bruger resten af dashboardet
+        A -> S : åbnSide(side)
+        S --> A : siden, med markeringen ved "Settings"
+    else arrangøren logger ud og ind igen
+        A -> S : logInd(brugernavn, udleveretKodeord)
+        S --> A : siden "Settings" med beskeden igen
+    end
+end
+
+note right of S
+  Intet er låst: alle sider kan bruges,
+  før kodeordet er skiftet (besluttet 2026-12-10).
+end note
+
+@enduml
