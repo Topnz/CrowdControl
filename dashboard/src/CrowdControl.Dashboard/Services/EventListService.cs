@@ -31,6 +31,7 @@ public sealed class EventListService : IDisposable
     private IReadOnlyList<EventDto> _events = [];
     private Task? _started;
 
+    /// <summary>Creates the service, which reloads the lists after every navigation.</summary>
     public EventListService(IEventsApi eventsApi, NavigationManager navigation)
     {
         _eventsApi = eventsApi;
@@ -123,6 +124,7 @@ public sealed class EventListService : IDisposable
         Split();
     }
 
+    /// <summary>Stops listening to navigation and the end-time timer.</summary>
     public void Dispose()
     {
         _navigation.LocationChanged -= OnLocationChanged;
