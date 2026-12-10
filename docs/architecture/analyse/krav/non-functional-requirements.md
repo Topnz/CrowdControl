@@ -19,12 +19,12 @@ Kravene er afledt af arkitekturen (C2, `CLAUDE.md`) og user stories i `docs/arch
 |---|---|---|---|
 | NFR-F1 | Deltagere er pseudonyme: der sendes kun koordinater, nøjagtighed, tidspunkt, eventets ID og et tilfældigt session-ID, og hverken positioner eller session-ID gemmes. Ingen navne, IP-adresser eller device-ID'er gemmes. | Gennemgang af `contracts/` og databaseskemaer; test af at IP-adresser ikke logges sammen med positioner. | ID-16, ID-40 |
 | NFR-F2 | Rå positioner persisteres ikke. Processing-server gemmer kun antal deltagere pr. event og pr. zone over tid (historik); grid-celler gemmes ikke. | Skemagennemgang af Main Database og Event-database. | ID-39, arkitektur |
-| NFR-F3 | Al trafik mellem browser og servere sker over HTTPS. | Konfigurationsgennemgang; HTTP omdirigeres til HTTPS i produktion. | C2 |
-| NFR-F4 | Dashboard og API kræver login. Kun `POST /positions`, event-indstillinger til mobil-appen og statisk indhold er åbne. | Integrationstest: kald uden token giver HTTP 401. | ID-19 |
+| NFR-F3 | Mobil-appen åbnes over HTTPS, fordi Geolocation API kræver det; i `LAN` sker det gennem en Cloudflare-tunnel med et HTTPS-link. Dashboardet og processing-serveren kører over HTTP i udviklingsmiljøerne (`offline`, `lokal`, `LAN`). | Konfigurationsgennemgang; mobil-appen åbnet via tunnel-linket kan dele position. | C2 |
+| NFR-F4 | Dashboard og API kræver login. Åbne er kun ingestion-serverens `POST /positions`, `GET /events/{eventId}` (event-indstillinger til mobil-appen) og statiske indhold, samt processing-serverens `POST /auth/login` og `GET /events/active`, som ingestion-serveren henter de aktive events med ved opstart. | Integrationstest: kald uden token giver HTTP 401. | ID-19 |
 | NFR-F5 | Kodeord gemmes kun hashet med en anerkendt algoritme (fx ASP.NET Core `PasswordHasher` / PBKDF2). Det udleverede kodeord ligger ikke i repoet. | Kodegennemgang; seed læser kodeord fra konfiguration. | ID-19, ID-30, ID-31 |
-| NFR-F6 | Kodeord skal være mindst 10 tegn **(forslag)**. | Unit-test af validering ved kodeordsskift. | ID-30, ID-31 |
+| NFR-F6 | Kodeord skal være mindst 10 tegn. | Unit-test af validering ved kodeordsskift. | ID-30, ID-31 |
 | NFR-F7 | Én enhed (session-ID) kan højst få én position igennem pr. 80 % af eventets sendeinterval (fx 8 s ved et interval på 10 s); overskridelser afvises med HTTP 429. De 20 % er tolerance for netværksforsinkelse. En position, der afvises, fordi den ligger uden for eventets område eller tidsrum (HTTP 422), tæller med i grænsen (aftalt 2026-12-02). | Unit-tests: `EventTest`, `InMemoryRateLimiterTest`, `ReceivePositionServiceTest`. | ID-28, ID-29 |
-| NFR-F8 | Interne endpoints mellem servere (`GET /events/active`) og RabbitMQ kræver legitimation, der ikke er committet i repoet. | Konfigurationsgennemgang; `.env` er git-ignoreret. | C2 |
+| NFR-F8 | RabbitMQ kræver brugernavn og kodeord; i udviklingsmiljøet står de i `docker-compose.yml` og i serverenes konfiguration. `GET /events/active` er åben (besluttet 2026-12-09), så ingestion-serveren kan hente de aktive events ved opstart; den giver kun eventdata (navn, tidsrum, sendeinterval, område og zoner), ingen persondata. | Konfigurationsgennemgang; integrationstest af at `GET /events/active` svarer uden token. | C2, ID-19 |
 
 ## U – Usability
 
@@ -33,7 +33,7 @@ Kravene er afledt af arkitekturen (C2, `CLAUDE.md`) og user stories i `docs/arch
 | NFR-U1 | Mobil-appen kan bruges på en smartphone-skærm (fra 360 px bredde) uden zoom og uden at installere noget. | Manuel test på Android (Chrome) og iOS (Safari). | ID-14 |
 | NFR-U2 | En deltager kan give samtykke med ét tryk, og samtykketeksten kan læses på under 30 sekunder **(forslag)**. | Brugertest med 3–5 personer. | ID-14, ID-15 |
 | NFR-U3 | Delingsstatus ("Starter deling …" / "Deler position" / "Deler ikke") er synlig hele tiden og opdateres inden for 2 sekunder efter ændring. | Manuel test. | ID-22 |
-| NFR-U4 | Brugerflader er på dansk. | Gennemgang. | – |
+| NFR-U4 | Mobil-appen er på dansk, fordi deltagerne er danske; dashboardet er på engelsk som Balsamiq-mockuppen (besluttet 2026-12-02). | Gennemgang. | – |
 | NFR-U5 | Zoner, der når 90 % af kapaciteten, og zoner over kapacitet markeres med både farve og tekst/ikon, så det ikke kun afhænger af farvesyn. | UI-gennemgang. | ID-27 |
 | NFR-U6 | En ny arrangør kan oprette et event med område og mindst én zone på under 5 minutter uden vejledning **(forslag)**. | Brugertest. | ID-13, ID-25 |
 | NFR-U7 | Dashboardet virker i de to nyeste versioner af Chrome, Edge og Firefox på desktop. | Manuel test. | – |
@@ -67,13 +67,13 @@ Kravene er afledt af arkitekturen (C2, `CLAUDE.md`) og user stories i `docs/arch
 | ID | Krav | Måling / verifikation | Relation |
 |---|---|---|---|
 | NFR-S1 | Afhængighedsreglen (domain ← application ← adapters ← bootstrap/Api) håndhæves af byggesystemet; `domain`/`application` har ingen framework-afhængigheder. | Maven-moduler / .NET project references; evt. ArchUnit og NetArchTest. | CLAUDE.md §2 |
-| NFR-S2 | Hver out-port har en in-memory/fake-implementering, så begge servere kan køre lokalt uden RabbitMQ, databaser eller den anden server. | Java: `--spring.profiles.active=local`; C#: launch-profil `local`. | CLAUDE.md §10 |
+| NFR-S2 | Hver out-port har en in-memory/fake-implementering, så begge servere kan køre lokalt uden RabbitMQ, databaser eller den anden server. | Java: Spring-profilen `offline`; C#: launch-profilen `offline` (uden RabbitMQ) med `Persistence:Mode = InMemory` (uden main-db). | CLAUDE.md §10 |
 | NFR-S3 | Al kommunikation mellem containere er beskrevet i `contracts/` (OpenAPI, AsyncAPI, JSON Schema), og ændringer starter dér. | Kodegennemgang ved pull requests. | CLAUDE.md §10 |
 | NFR-S4 | CI bygger og tester Java- og C#-delen ved hver push (path-filtre); `main` skal altid være grøn. | GitHub Actions. | CLAUDE.md §8 |
 | NFR-S5 | Domain- og application-lagene har mindst 80 % testdækning **(forslag)**. | Dækningsrapport (JaCoCo / coverlet). | – |
 | NFR-S6 | Hele miljøet (RabbitMQ og databaser) kan startes med `docker compose up` på under 5 minutter på en ny udviklermaskine. | Manuel test. | CLAUDE.md §9 |
 | NFR-S7 | Databaseskemaer ændres kun via migrationer (Flyway for Event-database, EF Core for Main Database), som køres automatisk ved opstart. | Kodegennemgang. | CLAUDE.md §2 |
-| NFR-S8 | Begge servere logger struktureret (niveau, tidspunkt, korrelations-ID) uden persondata, og har et health-endpoint. | Kodegennemgang; `/actuator/health` og `/health`. | NFR-F1 |
+| NFR-S8 | Begge servere logger med niveau og tidspunkt og uden persondata: hverken session-ID, positioner eller IP-adresser skrives i loggen. Undtagelsen er ingestion-serverens `offline`-profil, hvor `LoggingPositionPublisher` skriver positionerne i loggen i stedet for at sende dem til RabbitMQ (kun til udvikling). Ved opstart logger ingestion-serveren, hvilken event-db den bruger, og processing-serveren, hvilken main-db. | Kodegennemgang af logkaldene. | NFR-F1 |
 
 ## + Design-, implementerings-, interface- og juridiske krav
 
