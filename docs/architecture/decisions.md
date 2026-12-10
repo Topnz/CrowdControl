@@ -545,12 +545,28 @@ One branch for both stories (decided by the user). ID-39 was done earlier (`Dele
   - `c4-processing-aggregering.asta` (ID-20): `ReceivePositionService` no longer has the `_participantCounter` field or constructor parameter, and the placeholder class is gone (approved by the user).
   - `klassediagram-system.puml` and `class-diagram.asta`: same content. ParticipantCounter and EventWindow are removed. LiveCounts, ZoneLiveCount, HistorySlots, HistoryService, the three records, HistoryController, HistoryMapping and the history DTOs on both sides are added, plus IHistoryApi, HttpHistoryApi, FakeHistoryApi, HistoryCalendar (HistoryDay, HistoryHour) and HistorySummary (HistoryRow).
 - **Astah pitfall:** a type expression must name an existing classifier as a whole (e.g. `Task<HistoryEntry?>`). The model keeps a placeholder class without a presentation for each one, so new placeholders were added in the same way.
-- **Still open:**
-  - `protocol-overview.puml`'s note gets `protocol-se-historik` once that protocol exists.
-  - The new diagrams (SSD, SD, protocol, C4 in Astah) wait for the user's answer.
-  - The system test.
+- **New diagrams and the system test** are on `docs/review-design` and `docs/system-tests` (§9.20); the system test has not been run yet.
 
-**Next:** the rest of step 4: the new diagrams for ID-37/38 and the system test.
+**Next:** run `system-test-id37-38.md`.
+
+### 9.20 Code and docs review (2026-12-10, requested by the user outside sprint 6)
+
+The user asked for a review of all code against the analysis and design folders, missing diagrams and tests, Javadoc on all Java, accurate comments everywhere, XML docs in C#, and everything in English, as a plan approved step by step. `rapporter/` is left out (the user's choice). Each step has its own branch from `main`, pushed, with a PR to open:
+
+| Step | Branch | Content |
+|---|---|---|
+| 2 Analysis | `docs/review-analysis` | `afvigelser-user-stories.md` matches main; `ssd-slet-zone` and `ssd-send-position` (ID-22's outcomes) match the app; NFR-F3/F4/F6/F8/U4/S2/S8 reworded to what the system does (HTTP in development, the open endpoints, no health endpoint or correlation ID). |
+| 3–4 Design | `docs/review-design` | C1–C3 (HTTP for the dashboard, change password, Settings, PasswordInput, no `GET /heatmap` from the dashboard); C4 sign-in and administer event; both class diagrams (PasswordInput; the dead code below removed); protocols (change password, capacity, 400 rules); `sd-slet-zone`. New: `ssd-se-historik`, `sd-se-historik`, `sd-gem-historik`, `protocol-se-historik`, `c4-processing-historik.asta` (ID-37/38); `ssd-opret-rediger-event`, `sd-opret-rediger-event` (ID-13/33); `sd-slet-gammel-historik` (ID-39); `sd-event-aendringer` (ID-23). EER and GR needed no change. |
+| 5 Tests | `test/review-gaps` | Every locked endpoint answers 401 without a token; the dashboard's services (`SessionStore`, `AuthService`, `CapacityBadgeService`, `EventListService`, `SessionExpirationNotifier`) are tested (the test project references the Blazor project); a test without an assert fixed. The dashboard has 302 tests on that branch. |
+| 6 System tests | `docs/system-tests` | `system-test-id37-38.md` (14 TCs), `system-test-id35-36.md` (16), `system-test-mobile-app.md` (15, ID-14/15/16/18/21/22/29). Not run yet. |
+| 7 Java | `fix/review-java` | All public Java was already documented; exception and log messages in English; `ingestion-api.yaml` in English with the 400 for a non-UUID event ID; `Boundary.contains` documents that a point exactly on an edge may count as outside in Java but inside in C#. |
+| 8 C# | `fix/review-csharp` | XML docs on every public type and member (processing-server, dashboard, simulator; `GenerateDocumentationFile` not turned on, the user's choice); English log messages; dead code removed (`Domain.Participant`, `Domain.Position`, `Boundary.AddGeoPoint`, `GridAggregator.Reset` and its constructor without an event); `PUT /events/{eventId}` route name; stale comments fixed; the dashboard's packages on 10.0.16 (`Microsoft.Extensions.Validation` advisory GHSA-rqwp-67g9-2w53). |
+| 9 Comments | `fix/review-comments` | `map.js` comments; CSS without the removed toasts; the other contract descriptions in English. Also two drawing fixes (asked for by the user): a dashed preview line from the last corner to the mouse and on to the first corner, and a corner can be added on the edge that closes the polygon (the last and first corner count as neighbours). |
+| 10 | `docs/review-claude-md` | CLAUDE.md and this section. |
+
+- `fix/review-csharp` and `docs/review-design` belong together (the diagrams no longer show the code that branch removes); merge them at about the same time.
+- Kept on purpose: `deleteEndedBefore` in Java uses `<` (an event whose end equals the cut-off is kept until the next hourly run).
+- Found and not fixed (ask first): the DUMMY organizer details on the consent page; "Not implemented yet: zones on Create Event and the Move points tool" in `EventEditor.razor` still holds.
 
 ## Appendix: setup notes from CLAUDE.md
 
