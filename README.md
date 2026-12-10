@@ -2,16 +2,8 @@
 
 CrowdControl gives the organizer of an event, such as a festival, a live overview of where the participants are. Participants who consent share their position from their phone, without any name or account. The organizer sees in a dashboard how many participants are in the event area and in each zone (for example a stage), is warned when a zone reaches 90 % of its capacity, and can look back at the counts after the event. Only counts are stored, never the positions themselves, and they are deleted after 24 months.
 
-## Project facts
-
-- **Group:** Group 1
-- **Supervisors:** Jan Munch Pedersen (JPA) and Troels Mortensen (TRMO)
-- **Method:** Scrum sprints within the Unified Process; user stories and sprints in Jira
-- **Reports:** the project report and the process report (Danish, written in Typst) are in [`rapporter/`](rapporter/README.md) and are built to PDF by GitHub Actions
-
 ## Contents
 
-- [Project facts](#project-facts)
 - [About the project](#about-the-project)
 - [System overview](#system-overview)
 - [Repository map](#repository-map)
