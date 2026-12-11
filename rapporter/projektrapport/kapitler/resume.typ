@@ -22,7 +22,7 @@
 //  Flere eksempler (tabel, kode) står i rapporter/README.md.
 // ============================================================
 
-= Resumé
+= Resumé <resume>
 
 XXX Note: Skrives til sidst, på ca. en halv side som i 2. semester.
 Hvad systemet er (live antal deltagere pr. event og zone til store events), og hvordan det er bygget: fem containere i Java, C\# og JavaScript, der taler sammen over REST, AMQP og SignalR.

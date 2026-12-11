@@ -22,7 +22,7 @@
 //  Flere eksempler (tabel, kode) står i rapporter/README.md.
 // ============================================================
 
-= Anbefalinger
+= Anbefalinger <anbefalinger>
 
 XXX Note: Hvis systemet skulle udgives: lad deltagerne se i appen, hvor der er plads, så de selv spreder sig; diskutér risikoen for, at alle går mod den samme zone, og at appen så skal hente data.
 Stop delingen i mobil-appen, når eventet er slettet eller slut (tjek eventet igen ved 422).

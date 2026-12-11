@@ -22,7 +22,7 @@
 //  Flere eksempler (tabel, kode) står i rapporter/README.md.
 // ============================================================
 
-= Indledning
+= Indledning <indledning>
 
 XXX Note: Start med problemfeltet: store events samler mange mennesker på et lille område, og ulykker i menneskemængder viser, hvad det koster, når arrangøren mangler overblik.
 Positionsdata er persondata, så løsningen skal også beskytte deltagerne (GDPR).

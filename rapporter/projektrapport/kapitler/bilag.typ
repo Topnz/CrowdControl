@@ -24,7 +24,7 @@
 
 #import "../../skabelon/via-rapport.typ": *
 
-= Bilag
+= Bilag <bilag>
 
 // Tilføj bilag med #bilag("bogstav", [beskrivelse og placering]), f.eks.
 // #bilag("A", [Mødereferater (C. Scrum > C.2 Møder)])
