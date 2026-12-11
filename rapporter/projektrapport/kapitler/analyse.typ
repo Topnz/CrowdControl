@@ -38,9 +38,11 @@ Metoden (spørgeskema og mailinterviews) står i procesrapporten; her vises kun 
 
 == Krav
 
+=== Funktionelle krav 
 XXX Note: De funktionelle krav er 29 user stories under syv epics (`docs/architecture/analyse/krav/user-stories.md`); vis dem i en tabel med ID, story og epic som i 2. semester.
 Fremhæv epic ID-7 Administrér event med acceptkriterier, især ID-13 (opret event) og ID-23 (ændringer når ingestion-serveren inden for 30 sekunder).
-Ikke-funktionelle krav efter FURPS+ fra `non-functional-requirements.md`: vælg få, fx NFR-F4 (login), NFR-P4 (30 sekunder), NFR-R3 (genstart uden manuelle trin) og NFR-S3 (kontrakter).
+=== Ikke-funktionelle krav 
+efter FURPS+ fra `non-functional-requirements.md`: vælg få, fx NFR-F4 (login), NFR-P4 (30 sekunder), NFR-R3 (genstart uden manuelle trin) og NFR-S3 (kontrakter).
 SMART-vurdér to-tre krav; ID-23 er et godt eksempel, fordi 30 sekunder er målbart.
 Krav markeret "(forslag)" er ikke aftalt og må ikke fremstå som opfyldte.
 
