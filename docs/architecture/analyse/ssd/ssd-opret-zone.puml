@@ -7,50 +7,53 @@ participant ":CrowdControl" as S
 
 note over A, S
   Forudsætning: eventet er oprettet (ID-13).
-  Zoner oprettes på Edit event.
   Arrangøren er logget ind (ID-19).
 end note
 
 A -> S : redigérEvent(eventId)
-alt eventet findes
-    S --> A : eventets formular, område og zoner (kort og tabel)
-else eventet findes ikke
-    S --> A : siden "Event not found"
-end
+S --> A : eventets område og zoner på kortet
 
 loop for hver zone arrangøren vil oprette
     A -> S : startTegning()
-    loop for hvert hjørne
-        A -> S : tilføjHjørne(position)
-    end
+    S --> A : anmodning om zonens hjørner på kortet, navn og kapacitet
+    loop indtil zonen er oprettet
+        loop for hvert hjørne
+            A -> S : tilføjHjørne(position)
+        end
 
-    opt arrangøren angiver en kapacitet (ID-27)
-        A -> S : angivKapacitet(kapacitet)
-        S --> A : "Notify at 90 %": antal deltagere, fx "450 participants" for 500
-    end
+        opt arrangøren angiver en kapacitet (ID-27)
+            A -> S : angivKapacitet(kapacitet)
+            S --> A : antal deltagere ved 90 % af kapaciteten
+        end
 
-    A -> S : tilføjZone(navn, kapacitet?)
-    alt intet navn
-        S --> A : "Enter the zone's name"
-    else kapaciteten er mindre end 1
-        S --> A : "Capacity must be at least 1, or empty for none"
-    else færre end 3 hjørner
-        S --> A : "Draw the zone with at least 3 points."
-    else zonen er gyldig
-        S --> A : zonen vises på kortet og øverst i tabellen med kapacitet\nog "Notify at 90 %" ("–" uden kapacitet), "Zone "navn" is saved."
-    else navnet er optaget (uden forskel på store og små bogstaver)
-        S --> A : "The name is missing, or the event already has a zone with that name"
-    else zonen ligger ikke inden for eventets område,\neller dens kanter krydser hinanden
-        S --> A : "The zone must lie inside the event's saved area,\nand its edges must not cross. Draw it again."
-    else eventet er slettet i mellemtiden
-        S --> A : siden "Event not found"
+        break arrangøren annullerer
+            A -> S : annullérZone()
+            S --> A : tegningen fjernes; ingen zone oprettes
+        end
+
+        A -> S : tilføjZone(navn, kapacitet?)
+        alt zonen er gyldig
+            S --> A : zonen på kortet med navn og kapacitet, "Zone "navn" is saved."
+        else zonen har intet navn
+            S --> A : "Enter the zone's name"
+        else kapaciteten er mindre end 1
+            S --> A : "Capacity must be at least 1, or empty for none"
+        else færre end 3 hjørner
+            S --> A : "Draw the zone with at least 3 points."
+        else navnet er optaget (uden forskel på store og små bogstaver)
+            S --> A : "The name is missing, or the event already has a zone with that name"
+        else zonen ligger ikke inden for eventets område,\neller dens kanter krydser hinanden
+            S --> A : "The zone must lie inside the event's saved area,\nand its edges must not cross. Draw it again."
+        else eventet er slettet i mellemtiden
+            S --> A : "Event not found"
+        end
     end
 end
 
 note right of S
   Zoner må overlappe hinanden.
   En zone må gå helt ud til eventets kant.
-  En ny zone vises straks i det live overblik (ID-26).
+  En ny zone får straks sit antal deltagere (ID-26).
 end note
 
 @enduml

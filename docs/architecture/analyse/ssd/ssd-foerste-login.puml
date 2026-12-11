@@ -10,33 +10,26 @@ note over A, S
   et udleveret kodeord, som skal skiftes (ID-19).
 end note
 
-A -> S : logInd(brugernavn, udleveretKodeord)
-S --> A : siden "Settings" med "Change password" og\n"You are still using the password you were given. Choose your own password."
-note right of S
-  Sidemenuen viser en gul markering ved "Settings"
-  ("Change your password"), ligesom ved 90 % af en zones kapacitet.
-end note
+A -> S : logInd(brugernavn, kodeord)
+alt første login
+    S --> A : "You are still using the password you were given. Choose your own password."
+else ikke første login
+    S --> A : den valgte funktion
+end
 
-loop indtil kodeordet er skiftet
+loop indtil man logger ud
     alt arrangøren skifter kodeordet (ssd-skift-kodeord)
         A -> S : skiftKodeord(nuværendeKodeord, nytKodeord, gentagetKodeord)
         S --> A : "Your password has been changed"
-        note right of S
-          Markeringen og beskeden forsvinder.
-          Næste login åbner den side, arrangøren ville åbne.
-        end note
-    else arrangøren bruger resten af dashboardet
-        A -> S : åbnSide(side)
-        S --> A : siden, med markeringen ved "Settings"
-    else arrangøren logger ud og ind igen
-        A -> S : logInd(brugernavn, udleveretKodeord)
-        S --> A : siden "Settings" med beskeden igen
+    else arrangøren bruger resten af systemet
+        A -> S : vælgFunktion(funktion)
+        S --> A : funktionen og "Change your password"
+    else arrangøren logger ud (ssd-log-ud)
+        A -> S : logUd()
+        S --> A : "Sign Out?" / "Are you sure, that you wish to sign out?"
+        A -> S : bekræftLogUd()
+        S --> A : arrangøren er logget ud
     end
 end
-
-note right of S
-  Intet er låst: alle sider kan bruges,
-  før kodeordet er skiftet (besluttet 2026-12-10).
-end note
 
 @enduml

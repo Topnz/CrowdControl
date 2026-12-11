@@ -6,69 +6,60 @@ actor "Arrangør" as A
 participant ":CrowdControl" as S
 
 note over A, S
-  Forudsætning: eventet har mindst én zone (ID-25).
-  Zoner redigeres på Edit event; "Edit" ved en zone på
-  Active Event åbner Edit event.
+  Forudsætning: eventet er oprettet (ID-13),
+  og det har mindst én zone (ID-25).
   Arrangøren er logget ind (ID-19).
 end note
 
 A -> S : redigérEvent(eventId)
-alt eventet findes
-    S --> A : eventets formular, område og zoner (kort og tabel)
-else eventet findes ikke
-    S --> A : siden "Event not found"
-end
+S --> A : eventets område og zoner på kortet
 
 loop for hver zone arrangøren vil rette
     A -> S : vælgRedigérZone(zoneId)
-    S --> A : zonens navn og kapacitet kan rettes i tabellen
-    A -> S : angivNavn(navn)
-    A -> S : angivKapacitet(kapacitet?)
-    opt området tegnes om ("Redraw", en del af "Edit")
-        A -> S : vælgTegnZoneOm(zoneId)
-        S --> A : zonens hjørner kan flyttes på kortet;\nnavn og kapacitet kan stadig rettes
-        loop for hvert hjørne der flyttes eller tilføjes
-            A -> S : flytHjørne(hjørne, position)
+    S --> A : zonens navn og kapacitet kan rettes
+    loop indtil zonen er gemt
+        A -> S : angivNavn(navn)
+        A -> S : angivKapacitet(kapacitet?)
+        opt området tegnes om
+            A -> S : vælgTegnZoneOm(zoneId)
+            S --> A : zonens hjørner kan flyttes på kortet;\nnavn og kapacitet kan stadig rettes
+            loop for hvert hjørne der flyttes eller tilføjes
+                A -> S : flytHjørne(hjørne, position)
+            end
+            opt arrangøren fortryder tegningen
+                A -> S : annullérTegning(zoneId)
+                S --> A : det gemte område står;\nrettelser i navn og kapacitet beholdes
+            end
         end
-        opt arrangøren fortryder tegningen ("Redraw" igen)
-            A -> S : annullérTegning(zoneId)
-            S --> A : det gemte område står;\nrettelser i navn og kapacitet beholdes
+        break arrangøren annullerer
+            A -> S : annullérRedigering(zoneId)
+            S --> A : zonen er uændret
         end
-    end
-    A -> S : bekræftRedigering(zoneId)
-    alt intet navn
-        S --> A : "Enter the zone's name."
-    else kapaciteten er mindre end 1
-        S --> A : "Capacity must be at least 1, or empty for none."
-    else zonen tegnes om med færre end 3 hjørner
-        S --> A : "Draw the zone with at least 3 points."
-    end
-
-    alt zonen er gyldig
-        S --> A : zonen vises med de nye værdier på kortet og i tabellen,\n"Zone "navn" is saved."
-    else navnet er optaget af en anden zone (uden forskel på store og små bogstaver)
-        S --> A : "The name is missing, or the event already has a zone with that name."
-    else zonen ligger ikke inden for eventets område,\neller dens kanter krydser hinanden
-        S --> A : "The zone must lie inside the event's saved area,\nand its edges must not cross."
-        note right of S
-          Felterne og en evt. tegning
-          er stadig åbne og kan rettes
-          og bekræftes igen.
-        end note
-    else zonen er slettet i mellemtiden
-        S --> A : zonen fjernes fra tabellen, "Zone "navn" no longer exists."
-    else eventet er slettet i mellemtiden
-        S --> A : siden "Event not found"
-    else systemet kan ikke nås
-        S --> A : "The zone could not be saved. Is the Api running?"
+        A -> S : bekræftRedigering(zoneId)
+        alt zonen er gyldig
+            S --> A : zonen med de nye værdier på kortet,\n"Zone "navn" is saved."
+        else zonen har intet navn
+            S --> A : "Enter the zone's name."
+        else kapaciteten er mindre end 1
+            S --> A : "Capacity must be at least 1, or empty for none."
+        else zonen tegnes om med færre end 3 hjørner
+            S --> A : "Draw the zone with at least 3 points."
+        else navnet er optaget af en anden zone (uden forskel på store og små bogstaver)
+            S --> A : "The name is missing, or the event already has a zone with that name."
+        else zonen ligger ikke inden for eventets område,\neller dens kanter krydser hinanden
+            S --> A : "The zone must lie inside the event's saved area,\nand its edges must not cross."
+        else zonen er slettet i mellemtiden
+            S --> A : zonen fjernes, "Zone "navn" no longer exists."
+        else eventet er slettet i mellemtiden
+            S --> A : "Event not found"
+        end
     end
 end
 
 note right of S
-  "Confirm" gemmer navn, kapacitet og et evt. nyt område samlet.
-  Zonen beholder sit ID, så dens historik følger med,
+  Zonens historik følger med,
   også når den får et nyt navn.
-  Det live overblik bruger de nye værdier straks (ID-26).
+  Antallet af deltagere bruger de nye værdier straks (ID-26).
 end note
 
 @enduml

@@ -1,0 +1,41 @@
+@startuml ssd-rediger-event
+!include ../../styles/astah-style.iuml
+title SSD: Redigér event (ID-33, UC3 Administrér event)
+
+actor "Arrangør" as A
+participant ":CrowdControl" as S
+
+note over A, S
+  Forudsætning: eventet er oprettet (ID-13).
+  Arrangøren er logget ind (ID-19).
+end note
+
+A -> S : redigérEvent(eventId)
+S --> A : eventets navn, tidsrum og sendeinterval, området og zonerne på kortet
+loop indtil ændringen er gemt
+    A -> S : ændrer navn, tidsrum, sendeinterval og/eller tegner området om
+    break arrangøren annullerer
+        A -> S : annullérRedigering()
+        S --> A : eventet er uændret
+    end
+    A -> S : gemÆndringer(navn, start, slut, sendeinterval, område)
+    alt ændringen er gyldig
+        S --> A : eventet med de nye værdier;\nzonerne er de samme
+    else navnet mangler
+        S --> A : "Enter the event's name"
+    else start eller slut mangler
+        S --> A : "Enter a date and a time for both start and end"
+    else slut er ikke efter start
+        S --> A : "End must be after start"
+    else slut er ikke i fremtiden
+        S --> A : "End must be after start and in the future"
+    else områdets kanter krydser hinanden, eller en zone ligger uden for området
+        S --> A : "The area needs at least 3 points, its edges must not cross, and every zone must lie inside it"
+    else et andet event har samme navn og starttid
+        S --> A : "The name is missing, or another event has the same name and start time"
+    else eventet er slettet i mellemtiden
+        S --> A : "Event not found"
+    end
+end
+
+@enduml

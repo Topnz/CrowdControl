@@ -6,27 +6,18 @@ actor "Arrangør" as A
 participant ":CrowdControl" as S
 
 note over A, S
-  Forudsætning: eventet har mindst én zone (ID-25).
+  Forudsætning: eventet er oprettet (ID-13),
+  og det har mindst én zone (ID-25).
   Zoner kan også slettes i et afsluttet event.
   Arrangøren er logget ind (ID-19).
 end note
 
 A -> S : vælgSletZone(eventId, zoneId)
-S --> A : "Delete zone?"\n"Delete zone "navn"? The zone disappears from the live overview straight away.\nParticipants in the area still count in the event area's total."
+S --> A : "Delete zone?"
 
 alt arrangøren bekræfter
     A -> S : bekræftSletning(eventId, zoneId)
-    alt zonen er slettet
-        S --> A : zonen er fjernet fra kortet og listen
-        note right of S
-          Også når zonen allerede var slettet
-          (fx i en anden fane): resultatet er det samme.
-        end note
-    else eventet findes ikke
-        S --> A : siden "Event not found" (/events/not-found)
-    else systemet kan ikke nås
-        S --> A : "The zone could not be deleted. Is the Api running?"
-    end
+    S --> A : zonen er slettet
 else arrangøren fortryder
     A -> S : annullér()
     S --> A : zonen er uændret

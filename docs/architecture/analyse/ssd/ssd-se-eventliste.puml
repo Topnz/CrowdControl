@@ -6,30 +6,23 @@ actor "Arrangør" as A
 participant ":CrowdControl" as S
 
 note over A, S
+  Forudsætning: der er mindst ét igangværende eller kommende event.
   Arrangøren er logget ind (ID-19).
-  Listen er en del af sidepanelet og ses på alle sider.
 end note
 
-A -> S : åbnDashboard()
-alt systemet svarer
-    S --> A : "Active Events": igangværende events (først) og kommende events\n(det næste øverst), hver med navn og status (live eller upcoming)
-    S --> A : "Past Events": afsluttede events, det senest afsluttede øverst
-    opt ingen events
-        S --> A : "No active or upcoming events" / "No past events"
-    end
-else systemet kan ikke nås
-    S --> A : "Could not load events"
+A -> S : seEvents()
+S --> A : igangværende og kommende events,\nhver med navn og status (live eller upcoming)
+alt der er afsluttede events
+    S --> A : afsluttede events
+else ingen afsluttede events
+    S --> A : "No past events"
 end
 
-loop mens dashboardet er åbent
-    alt et event starter eller slutter
-        S --> A : listerne opdateres uden genindlæsning\n(et afsluttet event flytter til "Past Events")
-    else arrangøren skifter side (fx efter at have oprettet et event)
-        S --> A : listerne hentes igen
-    end
+loop for hver opdatering af et event
+    S --> A : de opdaterede events
 end
 
 A -> S : vælgEvent(eventId)
-S --> A : eventets overblik: navn, tidsrum, sendeinterval,\nstatus og zoner (Active Event)
+S --> A : eventets navn, tidsrum, sendeinterval,\nstatus og zoner
 
 @enduml
