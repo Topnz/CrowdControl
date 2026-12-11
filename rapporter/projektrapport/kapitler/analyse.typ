@@ -295,10 +295,12 @@ De øvrige aktivitetsdiagrammer findes i Bilag G.
 
 // Diagrammet fylder en hel side: placement: top lader det flyde til toppen af
 // næste side, mens teksten efter det fylder resten af den aktuelle side. Det er
-// 4 mm bredere end tekstområdet i hver side (pad med negativ x), så der ikke er
-// plads til en linje tekst under det. width og height skrives med vilje her.
+// 6 mm bredere end tekstområdet i hver side (pad med negativ x), så siden er helt
+// fuld. Ved 4 mm var der plads til lidt under en linje, og så tabte Typst den
+// første linje i det punkt, der blev delt over siderne. width og height skrives
+// med vilje her.
 #figure(
-  pad(x: -0.4cm, image("../billeder/aktivitetsdiagram-administrer-event.png", width: 100%, height: auto)),
+  pad(x: -0.6cm, image("../billeder/aktivitetsdiagram-administrer-event.png", width: 100%, height: auto)),
   kind: image,
   placement: top,
   caption: [Aktivitetsdiagram for Administrér event.],
