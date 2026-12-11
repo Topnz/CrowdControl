@@ -1,0 +1,200 @@
+@startuml klassediagram-dashboard-ui
+' Class diagram for dashboard (C#), layer UI, drawn from the code as it is now.
+' One package per Maven module / .NET project. A relation is drawn in the diagram of the class it starts from;
+' classes from other layers are shown by name only, in grey packages.
+' Left out: demo data (DemoCatalogue etc.), EF Core configurations and migrations, Program.cs,
+' App.razor and generated attributes. class-diagram.asta holds the same diagrams in Astah.
+!include ../../styles/class-style.iuml
+left to right direction
+
+title Klassediagram – dashboard (C#): UI
+
+package "CrowdControl.Dashboard" {
+  class MapService {
+    + PolygonCompleted : event Action<List<GeoPointDto>>
+    + InitializeAsync(startHeatmapFeed : bool) : Task
+    + RemoveMapAsync() : Task
+    + ShowEventAsync(eventToShow : EventDto, clickableZones : bool) : Task
+    + SelectZoneAsync(zoneId : Guid) : Task
+    + UpdateZoneLabelsAsync(labels : IEnumerable<ZoneLabel>) : Task
+    + UpdateAreaLabelAsync(text : string?) : Task
+    + GetLabelsVisibleAsync() : Task<bool>
+    + ApplyLabelsVisibilityAsync() : Task
+    + SetLabelsVisibleAsync(visible : bool) : Task
+    + ZoomToAsync(latitude, longitude, zoom : int) : Task
+    + StartPolygonDrawingAsync() : Task
+    + FinishPolygonDrawingAsync() : Task
+    + CancelPolygonDrawingAsync() : Task
+    + RemoveLastPointAsync() : Task
+    + ChangePolygonDrawing(polygon : List<GeoPointDto>) : Task
+    + OnPolygonCompleted(coordinates : List<GeoPointDto>) : Task
+  }
+  class CapacityBadgeService {
+    + Changed : event Action
+    + StartAsync() : Task
+    + For(e : EventDto) : ZoneWarnings
+    + Dispose() : void
+  }
+  class EventListService {
+    + Lists : EventLists?
+    + LoadFailed : bool
+    + Changed : event Action
+    + StartAsync() : Task
+  }
+  class DataModeAddress {
+    + StartAsync() : Task
+  }
+  class MainLayout <<razor>>
+  class NavMenu <<razor>>
+  class Home <<razor>>
+  class ActiveEvent <<razor>> {
+    + EventId : Guid
+  }
+  class EventEditor <<razor>> {
+    + EventId : Guid?
+  }
+  class PastEvent <<razor>> {
+    + EventId : Guid
+  }
+  class Settings <<razor>>
+  class EventNotFound <<razor>>
+  class NotFound <<razor>>
+  class ConfirmDialog <<razor>> {
+    + Open : bool
+    + Title : string
+    + Body : string
+    + ConfirmText : string
+    + OnConfirm : EventCallback
+    + OnCancel : EventCallback
+  }
+  class DeleteEventButton <<razor>> {
+    + Event : EventDto
+  }
+  class DeleteZoneButton <<razor>> {
+    + EventId : Guid
+    + Zone : ZoneDto
+    + OnDeleted : EventCallback<Guid>
+  }
+  class PlaceSearch <<razor>>
+  class PasswordInput <<razor>> {
+    + Id : string
+    + Value : string?
+    + ValueChanged : EventCallback<string?>
+    + AutoComplete : string
+    + Invalid : bool
+    + DescribedBy : string?
+  }
+  class SignIn <<razor>> {
+    + ReturnUrl : string?
+  }
+  class AuthLayout <<razor>>
+  class AuthService {
+    + SessionChanged : event Action
+    + Login(username : string, password : string) : Task<bool>
+    + ChangePasswordAsync(currentPassword : string, newPassword : string) : Task<bool>
+    + IsSignedIn() : Task<bool>
+    + GetUsernameAsync() : Task<string?>
+    + SignOutAsync() : Task
+    + MustChangePasswordAsync() : Task<bool>
+  }
+  class SessionStore {
+    + Cleared : event Func<Task>
+    + GetAsync() : Task<SignInSession?>
+    + SaveAsync(session : SignInSession) : Task
+    + ClearAsync() : Task
+  }
+  class SessionExpirationNotifier
+  class SignInAddress <<static>> {
+    + {static} For(navigation : NavigationManager) : string
+  }
+}
+
+package "CrowdControl.Dashboard.Core" <<ref>> {
+  class "CapacityBadges" as CapacityBadges
+  class "CurrentDataMode" as CurrentDataMode
+  class "DanishPostcodes" as DanishPostcodes <<static>>
+  class "DataRetention" as DataRetention <<static>>
+  class "EventAreaCount" as EventAreaCount <<static>>
+  class "EventLists" as EventLists
+  class "HistoryCalendar" as HistoryCalendar <<static>>
+  class "HistorySummary" as HistorySummary
+  interface "IAuthApi" as IAuthApi
+  interface "IEventsApi" as IEventsApi
+  interface "IHeatmapFeed" as IHeatmapFeed
+  interface "IHistoryApi" as IHistoryApi
+  interface "ISessionExpirationNotifier" as ISessionExpirationNotifier
+  interface "ITokenSource" as ITokenSource
+  class "ReturnUrls" as ReturnUrls <<static>>
+  class "SendIntervals" as SendIntervals <<static>>
+  class "SignInSession" as SignInSession <<record>>
+  class "ZoneLabel" as ZoneLabel <<record>>
+  class "ZoneStatus" as ZoneStatus
+}
+
+MapService --> IHeatmapFeed
+MapService ..> ZoneLabel
+EventListService --> IEventsApi
+EventListService --> EventLists
+DataModeAddress --> CurrentDataMode
+MainLayout --> NavMenu
+MainLayout --> AuthService : IsSignedIn()
+MainLayout ..> SignInAddress
+SignIn --> AuthService
+SignIn ..> ReturnUrls : AfterSignIn()
+SignIn ..> AuthLayout
+SignIn ..> PasswordInput
+AuthService --> IAuthApi
+AuthService --> SessionStore
+SessionStore ..|> ITokenSource
+SessionStore ..> SignInSession
+SessionExpirationNotifier ..|> ISessionExpirationNotifier
+SessionExpirationNotifier --> SessionStore
+SessionExpirationNotifier ..> SignInAddress
+SignInAddress ..> ReturnUrls : SignInFor()
+Home --> AuthService : brugernavn
+Settings --> AuthService : brugernavn, kodeord
+NavMenu --> EventListService
+NavMenu --> CapacityBadgeService
+NavMenu --> AuthService : log ud, SessionChanged
+CapacityBadgeService --> SessionStore : Cleared
+CapacityBadgeService --> IHeatmapFeed
+CapacityBadgeService --> "1" CapacityBadges
+Home --> EventListService
+Home ..> ZoneStatus : WarningShare
+Settings --> EventListService
+Settings ..> DataRetention
+Settings ..> PasswordInput
+ActiveEvent --> IEventsApi
+ActiveEvent --> IHeatmapFeed
+ActiveEvent --> MapService
+ActiveEvent ..> ZoneStatus
+ActiveEvent ..> ZoneLabel
+ActiveEvent ..> EventAreaCount
+ActiveEvent ..> DeleteEventButton
+ActiveEvent ..> DeleteZoneButton
+EventEditor --> IEventsApi
+EventEditor --> MapService
+EventEditor ..> SendIntervals
+EventEditor ..> ZoneStatus : NotifyAt
+EventEditor ..> PlaceSearch
+EventEditor ..> DeleteEventButton
+EventEditor ..> DeleteZoneButton
+PastEvent --> IEventsApi
+PastEvent --> MapService
+PastEvent ..> ZoneLabel
+PastEvent ..> DeleteEventButton
+PastEvent --> IHistoryApi
+PastEvent ..> HistoryCalendar
+PastEvent ..> HistorySummary
+PlaceSearch --> MapService
+PlaceSearch ..> DanishPostcodes
+DeleteEventButton --> IEventsApi
+DeleteEventButton ..> ConfirmDialog
+DeleteZoneButton --> IEventsApi
+DeleteZoneButton ..> ConfirmDialog
+ActiveEvent ..> EventNotFound : 404
+EventEditor ..> EventNotFound : 404
+PastEvent ..> EventNotFound : 404
+DeleteZoneButton ..> EventNotFound : 404
+
+@enduml

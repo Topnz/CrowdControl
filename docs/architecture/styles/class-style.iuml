@@ -22,3 +22,14 @@ skinparam note {
   BorderColor #000000
 }
 set separator none
+' Right-angle lines (needs Graphviz) and room for their labels.
+skinparam linetype ortho
+skinparam nodesep 60
+skinparam ranksep 80
+' Classes from another layer: shown by name only, in a grey package.
+skinparam package<<ref>> {
+  BackgroundColor #EEEEEE
+  BorderColor #808080
+  FontColor #404040
+}
+hide <<ref>> stereotype

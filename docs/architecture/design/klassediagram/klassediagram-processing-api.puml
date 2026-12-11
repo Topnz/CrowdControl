@@ -1,0 +1,258 @@
+@startuml klassediagram-processing-api
+' Class diagram for processing-server (C#), layer Api, drawn from the code as it is now.
+' One package per Maven module / .NET project. A relation is drawn in the diagram of the class it starts from;
+' classes from other layers are shown by name only, in grey packages.
+' Left out: demo data (DemoCatalogue etc.), EF Core configurations and migrations, Program.cs,
+' App.razor and generated attributes. class-diagram.asta holds the same diagrams in Astah.
+!include ../../styles/class-style.iuml
+left to right direction
+
+title Klassediagram – processing-server (C#): Api
+
+package "CrowdControl.Api" {
+  class EventsController {
+    + ListEvents(ct) : Task<ActionResult<List<EventDto>>>
+    + GetEvent(eventId : Guid, ct) : Task<ActionResult<EventDto>>
+    + GetActiveEvents(ct) : Task<ActionResult<List<EventDto>>>
+    + CreateEvent(request : CreateEventRequestDto, ct) : Task<ActionResult<EventDto>>
+    + EditEvent(id : Guid, request : EditEventRequestDto, ct) : Task<ActionResult<EventDto>>
+    + DeleteEvent(eventId : Guid, ct) : Task<IActionResult>
+    + CreateZone(eventId : Guid, request : CreateZoneRequestDto, ct) : Task<ActionResult<ZoneDto>>
+    + EditZone(eventId : Guid, zoneId : Guid, request : EditZoneRequestDto, ct) : Task<ActionResult<ZoneDto>>
+    + DeleteZone(eventId : Guid, zoneId : Guid, ct) : Task<IActionResult>
+    - EventNotFound(exception : EventNotFoundException) : ObjectResult
+    - ZoneNotFound(exception : ZoneNotFoundException) : ObjectResult
+  }
+  class HeatmapController {
+    + GetSnapshot() : ActionResult<HeatmapSnapshotDto>
+  }
+  class HistoryController {
+    + GetHistory(eventId : Guid, from : DateTimeOffset?, to : DateTimeOffset?, ct) : Task<ActionResult<EventHistoryDto>>
+    + GetPeaks(eventId : Guid, from : DateTimeOffset?, to : DateTimeOffset?, ct) : Task<ActionResult<HistoryPeaksDto>>
+  }
+  class HistoryMapping <<static>> {
+    + {static} ToDto(history : EventHistory) : EventHistoryDto
+    + {static} ToDto(peaks : HistoryPeaks) : HistoryPeaksDto
+  }
+  class "EventHistoryDto" as ApiEventHistoryDto {
+    + EventId : Guid
+  }
+  class "HistoryEntryDto" as ApiHistoryEntryDto {
+    + Timestamp : DateTime
+    + ParticipantCount : int
+  }
+  class "HistoryZoneCountDto" as ApiHistoryZoneCountDto {
+    + ZoneId : Guid
+    + ParticipantCount : int
+  }
+  class "HistoryPeaksDto" as ApiHistoryPeaksDto {
+    + EventId : Guid
+  }
+  class "PeakDto" as ApiPeakDto {
+    + ParticipantCount : int
+    + Timestamp : DateTime
+  }
+  class "ZonePeakDto" as ApiZonePeakDto {
+    + ZoneId : Guid
+    + ParticipantCount : int
+    + Timestamp : DateTime
+  }
+  class "CreateEventRequestDto" as ApiCreateEventRequestDto {
+    + Name : string
+    + StartTime : DateTimeOffset
+    + EndTime : DateTimeOffset
+    + SendIntervalSeconds : int
+  }
+  class "EditEventRequestDto" as ApiEditEventRequestDto {
+    + Name : string
+    + StartTime : DateTimeOffset
+    + EndTime : DateTimeOffset
+    + SendIntervalSeconds : int
+  }
+  class "CreateZoneRequestDto" as ApiCreateZoneRequestDto {
+    + Name : string
+    + Capacity : int?
+  }
+  class "EditZoneRequestDto" as ApiEditZoneRequestDto {
+    + Name : string
+    + Capacity : int?
+  }
+  class "EventDto" as ApiEventDto {
+    + EventId : Guid
+    + Name : string
+    + StartTime : DateTime
+    + EndTime : DateTime
+    + SendIntervalSeconds : int
+  }
+  class "ZoneDto" as ApiZoneDto {
+    + ZoneId : Guid
+    + Name : string
+    + Capacity : int?
+  }
+  class "GeoPointDto" as ApiGeoPointDto {
+    + Latitude : double
+    + Longitude : double
+  }
+  class EventMapping <<static>> {
+    + {static} ToDto(source : Event) : EventDto
+  }
+  class ZoneMapping <<static>> {
+    + {static} ToDto(zone : Zone) : ZoneDto
+  }
+  class GeoPointMapping <<static>> {
+    + {static} ToDomain(dto : GeoPointDto) : GeoPoint
+    + {static} ToDto(geoPoint : GeoPoint) : GeoPointDto
+  }
+  class HeatmapHub
+  class HeatmapBroadcaster
+  class HistoryRecorder
+  class ExpiredHistoryCleaner
+  class LatestHeatmap {
+    + Snapshot : HeatmapSnapshotDto?
+  }
+  class StartupLinks <<static>> {
+    + {static} PrintOnStarted(app : WebApplication) : void
+  }
+  class HeatmapSnapshotMapping <<static>> {
+    + {static} ToDto(snapshot : HeatmapSnapshot) : HeatmapSnapshotDto
+  }
+  class "HeatmapSnapshotDto" as ApiSnapshotDto {
+    + EventName : string
+    + Timestamp : DateTime
+    + MinLat : double
+    + MinLon : double
+    + CellSizeLat : double
+    + CellSizeLon : double
+  }
+  class "CellDto" as ApiCellDto {
+    + X : int
+    + Y : int
+    + Count : int
+  }
+  class AuthController {
+    + Login(request : LoginRequestDto, ct) : Task<ActionResult<LoginResponseDto>>
+    + ChangePassword(request : ChangePasswordRequestDto, ct) : Task<ActionResult<LoginResponseDto>>
+  }
+  class "LoginRequestDto" as ApiLoginRequestDto {
+    + Username : string
+    + Password : string
+  }
+  class "LoginResponseDto" as ApiLoginResponseDto {
+    + Token : string
+    + ExpiresAt : DateTime
+    + MustChangePassword : bool
+  }
+  class "ChangePasswordRequestDto" as ApiChangePasswordRequestDto {
+    + CurrentPassword : string
+    + NewPassword : string
+  }
+  class LoginMapping <<static>> {
+    + {static} ToDto(signedIn : SignedIn) : LoginResponseDto
+  }
+  class JwtTokenIssuer {
+    - _signingCredentials : SigningCredentials
+    - _timeProvider : TimeProvider
+  }
+  class JwtOptions {
+    + Issuer : string?
+    + Audience : string?
+    + SigningKey : string?
+    + LifetimeMinutes : int = 120
+    + CreateSigningKey() : SecurityKey
+  }
+  class AspNetPasswordHasher
+  class OrganizerAccountStartup <<static>> {
+    + {static} CreateMissingAccountsAsync(app : WebApplication, ct) : Task
+  }
+  class OrganizerAccountOptions {
+    + Username : string?
+    + InitialPassword : string?
+  }
+  class "ZoneCountDto" as ApiZoneCountDto {
+    + Name : string
+    + Capacity : int?
+    + Count : int
+  }
+}
+
+package "CrowdControl.Application" <<ref>> {
+  class "ChangePasswordService" as ChangePasswordService
+  class "DeleteExpiredHistoryService" as DeleteExpiredHistoryService
+  class "EventNotFoundException" as CEventNotFound <<exception>>
+  class "EventService" as EventService
+  class "HeatmapSnapshot" as HeatmapSnapshot
+  class "HistoryService" as HistoryService
+  interface "IPasswordHasher" as IPasswordHasher
+  interface "ITokenIssuer" as ITokenIssuer
+  class "InitialAccount" as InitialAccount <<record>>
+  class "LiveOverviewService" as LiveOverviewService
+  class "OrganizerAccountSeeder" as OrganizerAccountSeeder
+  class "RecordHistoryService" as RecordHistoryService
+  class "SignInService" as SignInService
+  class "ZoneNotFoundException" as CZoneNotFound <<exception>>
+}
+
+EventsController --> EventService
+EventsController ..> ApiCreateEventRequestDto
+EventsController ..> ApiEditEventRequestDto
+EventsController ..> ApiCreateZoneRequestDto
+EventsController ..> ApiEditZoneRequestDto
+EventsController ..> EventMapping : ToDto()
+EventsController ..> ZoneMapping : ToDto()
+EventsController ..> GeoPointMapping : ToDomain()
+EventsController ..> CEventNotFound : 404
+EventsController ..> CZoneNotFound : 404
+AuthController --> SignInService
+AuthController --> ChangePasswordService
+AuthController ..> ApiChangePasswordRequestDto
+AuthController ..> ApiLoginRequestDto
+AuthController ..> LoginMapping : ToDto()
+LoginMapping ..> ApiLoginResponseDto : <<create>>
+JwtTokenIssuer ..|> ITokenIssuer
+JwtTokenIssuer --> JwtOptions
+AspNetPasswordHasher ..|> IPasswordHasher
+OrganizerAccountStartup ..> OrganizerAccountSeeder
+OrganizerAccountStartup ..> OrganizerAccountOptions
+OrganizerAccountStartup ..> InitialAccount : <<create>>
+EventMapping ..> ApiEventDto : <<create>>
+EventMapping ..> ZoneMapping
+ZoneMapping ..> ApiZoneDto : <<create>>
+ApiCreateEventRequestDto *-- "3..*" ApiGeoPointDto : Area
+ApiEditEventRequestDto *-- "3..*" ApiGeoPointDto : Area
+ApiCreateZoneRequestDto *-- "3..*" ApiGeoPointDto : Area
+ApiEditZoneRequestDto *-- "3..*" ApiGeoPointDto : Area
+ApiEventDto *-- "3..*" ApiGeoPointDto : Area
+ApiEventDto *-- "0..*" ApiZoneDto : Zones
+ApiZoneDto *-- "3..*" ApiGeoPointDto : Area
+HeatmapBroadcaster ..> LiveOverviewService : pr. tick
+HeatmapBroadcaster ..> HeatmapSnapshotMapping : ToDto()
+HeatmapBroadcaster --> LatestHeatmap
+HeatmapBroadcaster ..> HeatmapHub : IHubContext
+HeatmapSnapshotMapping ..> HeatmapSnapshot
+HeatmapSnapshotMapping ..> ApiSnapshotDto : <<create>>
+ApiSnapshotDto *-- "0..*" ApiCellDto : Cells
+ApiSnapshotDto *-- "0..*" ApiZoneCountDto : Zones
+LatestHeatmap --> "0..1" ApiSnapshotDto : Snapshot
+HeatmapController --> LatestHeatmap
+HistoryRecorder ..> RecordHistoryService : pr. sekund
+HistoryController --> HistoryService
+HistoryController ..> HistoryMapping : ToDto()
+HistoryController ..> CEventNotFound : 404
+HistoryMapping ..> ApiEventHistoryDto : <<create>>
+HistoryMapping ..> ApiHistoryPeaksDto : <<create>>
+ApiEventHistoryDto *-- "0..*" ApiHistoryEntryDto : Entries
+ApiHistoryEntryDto *-- "0..*" ApiHistoryZoneCountDto : Zones
+ApiHistoryPeaksDto *-- "0..1" ApiPeakDto : Event
+ApiHistoryPeaksDto *-- "0..*" ApiZonePeakDto : Zones
+ExpiredHistoryCleaner ..> DeleteExpiredHistoryService : pr. døgn
+
+note "HeatmapSnapshotDto findes i Api og dashboard\nuden kodeafhængighed.\nKontrakt: HeatmapSnapshot.v1.json" as N2
+N2 .. ApiSnapshotDto
+
+note "REST-DTO'erne findes i Api og dashboard\nuden kodeafhængighed.\nKontrakter: contracts/schemas/rest/ og common.v1.json" as N3
+N3 .. ApiEventDto
+
+note "Api'ens EventDto læses af ingestion som EventDto\n(GET /events/active). Kontrakt: Event i common.v1.json" as N4
+N4 .. ApiEventDto
+
+@enduml

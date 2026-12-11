@@ -1,0 +1,173 @@
+@startuml klassediagram-processing-infrastructure
+' Class diagram for processing-server (C#), layer Infrastructure, drawn from the code as it is now.
+' One package per Maven module / .NET project. A relation is drawn in the diagram of the class it starts from;
+' classes from other layers are shown by name only, in grey packages.
+' Left out: demo data (DemoCatalogue etc.), EF Core configurations and migrations, Program.cs,
+' App.razor and generated attributes. class-diagram.asta holds the same diagrams in Astah.
+!include ../../styles/class-style.iuml
+left to right direction
+
+title Klassediagram – processing-server (C#): Infrastructure
+
+package "CrowdControl.Infrastructure.Messaging" {
+  class RabbitMqPositionConsumer
+  class PositionMessage <<static>> {
+    + {static} Deserialize(body : ReadOnlySpan<byte>) : PositionReceived
+  }
+  class RabbitMqEventChangePublisher {
+    - _connection : IConnection?
+    - _channel : IChannel?
+    - PublishAsync(eventId, body, routingKey, ct) : Task
+  }
+  class LoggingEventChangePublisher
+  class EventChangeMessage <<static>> {
+    + {static} From(source : Event) : EventMessage
+    + {static} Serialize(source : Event) : byte[]
+    + {static} SerializeDeleted(eventId : Guid) : byte[]
+  }
+  class "EventMessage" as CEventMessage <<record>> {
+    EventId : Guid
+    Name : string
+    StartTime : DateTime
+    EndTime : DateTime
+    SendIntervalSeconds : int
+  }
+  class "ZoneMessage" as CZoneMessage <<record>> {
+    ZoneId : Guid
+    Name : string
+  }
+  class "GeoPointMessage" as CGeoPointMessage <<record>> {
+    Latitude : double
+    Longitude : double
+  }
+  class "EventDeletedMessage" as CEventDeletedMessage <<record>> {
+    EventId : Guid
+  }
+  class RabbitMqOptions {
+    + Host : string
+    + Port : int
+    + Username : string
+    + Password : string
+    + PositionsQueue : string
+    + EventChangesExchange : string
+  }
+  class MessagingServiceCollectionExtensions <<static>> {
+    + {static} AddRabbitMqMessaging(...) : IServiceCollection
+    + {static} AddFakeMessaging(...) : IServiceCollection
+  }
+}
+
+package "CrowdControl.Infrastructure.Persistence" {
+  class MainDbContext
+  class EfEventRepository {
+    - db : MainDbContext
+  }
+  class InMemoryEventRepository {
+    - _events : ConcurrentDictionary<Guid, Event>
+  }
+  class EfHistoryRepository {
+    - db : MainDbContext
+  }
+  class InMemoryHistoryRepository {
+    + DeleteForEvent(eventId : Guid, zoneIds) : int
+    + DeleteZonesNotIn(existingZoneIds) : int
+  }
+  class EventRecord {
+    + Id : Guid
+    + Name : string
+    + StartTime : DateTime
+    + EndTime : DateTime
+    + SendInterval : int
+  }
+  class EventPerimeterRecord {
+    + EventId : Guid
+    + CornerNo : int
+    + Latitude : double
+    + Longitude : double
+  }
+  class ZoneRecord {
+    + Id : Guid
+    + EventId : Guid
+    + Name : string
+    + Capacity : int?
+  }
+  class ZoneBoundaryRecord {
+    + ZoneId : Guid
+    + CornerNo : int
+    + Latitude : double
+    + Longitude : double
+  }
+  interface ICornerRecord
+  class EventRecordMapping <<static>> {
+    + {static} ToRecord(source : Event) : EventRecord
+    + {static} CopyFrom(record : EventRecord, source : Event) : void
+    + {static} ToDomain(record : EventRecord) : Event
+  }
+  class MainDbSeeder <<static>> {
+    + {static} SeedIfEmptyAsync(db, utcNow, ct) : Task<bool>
+  }
+  class MainDbConnectionString <<static>> {
+    + {static} Normalize(connectionString : string) : string
+    + {static} Describe(normalizedConnectionString : string) : string
+  }
+  class EfOrganizerRepository {
+    - db : MainDbContext
+  }
+  class InMemoryOrganizerRepository {
+    - _organizers : ConcurrentDictionary<string, Organizer>
+  }
+  class PersistenceServiceCollectionExtensions <<static>> {
+    + {static} AddPersistence(...) : IServiceCollection
+  }
+}
+
+package "CrowdControl.Application" <<ref>> {
+  interface "IEventChangePublisher" as IEventChangePublisher
+  interface "IEventRepository" as IEventRepository
+  interface "IHistoryRepository" as IHistoryRepository
+  interface "IOrganizerRepository" as IOrganizerRepository
+  interface "IReceivePositionUseCase" as IReceivePositionUseCase
+  class "PositionReceived" as PositionReceived <<record>>
+}
+
+package "CrowdControl.Domain" <<ref>> {
+  class "Event" as CEvent
+}
+
+RabbitMqPositionConsumer --> RabbitMqOptions
+RabbitMqPositionConsumer ..> PositionMessage
+RabbitMqPositionConsumer ..> IReceivePositionUseCase
+PositionMessage ..> PositionReceived : <<create>>
+RabbitMqEventChangePublisher ..|> IEventChangePublisher
+RabbitMqEventChangePublisher --> RabbitMqOptions
+RabbitMqEventChangePublisher ..> EventChangeMessage
+LoggingEventChangePublisher ..|> IEventChangePublisher
+EventChangeMessage ..> CEventMessage : <<create>>
+EventChangeMessage ..> CEventDeletedMessage : <<create>>
+CEventMessage *-- "3..*" CGeoPointMessage : Area
+CEventMessage *-- "0..*" CZoneMessage : Zones
+CZoneMessage *-- "3..*" CGeoPointMessage : Area
+EfEventRepository ..|> IEventRepository
+EfEventRepository --> MainDbContext : db
+EfEventRepository ..> EventRecordMapping
+InMemoryEventRepository ..|> IEventRepository
+InMemoryEventRepository --> InMemoryHistoryRepository : history
+EfHistoryRepository ..|> IHistoryRepository
+EfHistoryRepository --> MainDbContext : db
+InMemoryHistoryRepository ..|> IHistoryRepository
+EventRecordMapping ..> EventRecord
+EventRecordMapping ..> CEvent
+EventRecord *-- "3..*" EventPerimeterRecord : Perimeter
+EventRecord *-- "0..*" ZoneRecord : Zones
+ZoneRecord *-- "3..*" ZoneBoundaryRecord : Boundary
+EventPerimeterRecord ..|> ICornerRecord
+ZoneBoundaryRecord ..|> ICornerRecord
+MainDbSeeder ..> MainDbContext
+EfOrganizerRepository ..|> IOrganizerRepository
+EfOrganizerRepository --> MainDbContext : db
+InMemoryOrganizerRepository ..|> IOrganizerRepository
+
+note "EventMessage (C#) sendes på exchange event-changes\nog læses som EventMessage (Java).\nKontrakter: EventCreated/-Updated/-Deleted.v1.json" as N7
+N7 .. CEventMessage
+
+@enduml
