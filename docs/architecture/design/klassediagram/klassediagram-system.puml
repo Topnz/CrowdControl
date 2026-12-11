@@ -1047,6 +1047,7 @@ package "dashboard (C#)" {
       PeakAt : DateTime?
       WentOverCapacity : bool
       + Level : ZoneLevel
+      + PeakLevel : ZoneLevel
     }
   }
 
@@ -1063,6 +1064,8 @@ package "dashboard (C#)" {
     class SimulatedHeatmapFeed {
       + Follow(eventId : Guid) : void
       + NextSnapshot(e : EventDto) : HeatmapSnapshotDto
+      + NextSnapshotsAsync(ct : CancellationToken) : Task<IReadOnlyList<HeatmapSnapshotDto>>
+      + {static} ProfileFor(zoneId : Guid) : (Level : double, Swing : double)
     }
     class HttpEventsApi {
       - _api : ApiAddress

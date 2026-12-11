@@ -27,6 +27,8 @@ end note
 == Åbn et afsluttet event (ID-38) ==
 A -> Page : klikker eventet under "Past Events"\n(/history/{eventId})
 Page --> A : "Fetching data…"
+Page -> Map : GetLabelsVisibleAsync()
+Map --> Page : synlig (valget gemt i browseren, ellers true)
 Page -> EvApi : GetEventAsync(eventId)
 EvApi -> ECtrl : GET /events/{eventId}
 alt eventet findes
@@ -39,7 +41,9 @@ else eventet findes ikke
 end
 Page -> Cal : Days(event, nu, browserens tidszone)
 Cal --> Page : dagene fra start til slut (dayIndex = 0, første dag)
-Page -> Map : ShowEventAsync(event)
+Page -> Map : InitializeAsync(startHeatmapFeed: false)
+Page -> Map : ApplyLabelsVisibilityAsync()
+Page -> Map : ShowEventAsync(event, clickableZones: true)
 Map --> A : navn, tidsrum, området og zonerne på kortet
 
 == Vælg dag (også første gang) ==
@@ -80,14 +84,34 @@ Page -> Page : timeIndex = dagens højeste tidspunkt,\nhvis det er i timen, elle
 
 == Vis tidspunktet (også når "Time" skiftes) ==
 Page -> Sum : For(event, valgt tidspunkt, peaks)
-Sum --> Page : en række pr. zone og "Whole event":\nNow, Peak, Peak at, over kapacitet
+Sum --> Page : en række pr. zone og "Whole event":\nNow, Peak, Peak at, PeakLevel (niveau ved Peak)
 Page -> Map : UpdateZoneLabelsAsync(zonernes antal og niveau)
-Page --> A : listen "Zones at …" og tallene på kortet
+Page --> A : listen "Zones at …" og tallene på kortet;\nPeak er orange fra 90 % af kapaciteten og rød over den
 opt intet gemt i timen
     Page --> A : "Nothing was recorded in this hour."
 end
 opt GetPeaksAsync eller GetHistoryAsync fejler
     Page --> A : "The history could not be loaded. Please try again later."
+end
+
+== Skjul eller vis kortets labels ==
+opt arrangøren klikker på "Map labels"
+    A -> Page : slår "Map labels" fra eller til
+    Page -> Map : SetLabelsVisibleAsync(synlig)
+    Map -> Map : mapLabels.setVisible(synlig): gemmer valget i\nlocalStorage (samme valg som på Active Event)
+    Page --> A : zonernes labels skjules eller vises;\nzonerne beholder farven og kan stadig klikkes
+end
+
+== Zonerne på kortet og i tabellen ==
+alt arrangøren klikker en zone på kortet
+    A -> Map : klikker zonen eller dens label
+    Map -> Map : zoomToZone(zoneId) og focusZoneInList(zoneId)
+    Map --> A : kortet zoomer til zonen, og tabellen ruller\ntil zonens række, der fremhæves et øjeblik
+else arrangøren klikker zonens navn i tabellen ("Show on the map")
+    A -> Page : klikker navnet
+    Page -> Map : SelectZoneAsync(zoneId)
+    Map -> Map : zoomToZone(zoneId)
+    Map --> A : kortet zoomer til zonen
 end
 
 note over HCtrl, HRepo
