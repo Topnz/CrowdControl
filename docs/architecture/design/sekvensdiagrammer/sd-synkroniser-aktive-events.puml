@@ -1,0 +1,43 @@
+@startuml sd-synkroniser-aktive-events
+!include ../../styles/astah-style.iuml
+title SD: Ingestion-server henter aktive events ved opstart
+
+participant "Spring" as Spring
+participant "DemoEventSeeder" as Seed
+participant "ActiveEventSync" as Runner
+participant "SyncActiveEventsService" as Sync
+participant "ActiveEventRepository" as Repo
+participant "ActiveEventSource" as Src
+participant "Processing-server" as Proc
+
+note over Spring, Runner : Begge er ApplicationRunners; rækkefølgen er ikke fast.
+opt crowdcontrol.demo-event.enabled = true
+    Spring -> Seed : run(args)
+    Seed -> Repo : createOrReplace(demo-event + 2 zoner)
+end
+Spring -> Runner : run(args)
+Runner -> Sync : sync()
+Sync -> Repo : findAllIds()
+Repo --> Sync : storedBefore
+Sync -> Src : fetchActiveEvents()
+alt processing-server svarer
+    note right of Src : EmptyActiveEventSource ("offline")\ngiver [] uden et kald.
+    Src -> Proc : GET /events/active
+    Proc --> Src : 200 List<EventDto>
+    Src -> Src : EventMapper.toDomain(dto);\nugyldige events springes over
+    Src --> Sync : List<Event>
+    loop for hvert event
+        Sync -> Repo : createOrReplace(event)
+    end
+    loop for hvert ID i storedBefore, som hverken er aktivt eller lokalt (ID-35)
+        Sync -> Repo : delete(id)
+    end
+    Sync --> Runner : antal events
+else processing-server kan ikke nås
+    Src -> Proc : GET /events/active
+    Src -->x Sync : RestClientException
+    Sync -->x Runner : RestClientException
+    Runner -> Runner : logger en advarsel og kører videre uden events
+end
+
+@enduml
