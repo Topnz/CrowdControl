@@ -64,13 +64,13 @@ Figur med billedtekst. `<fig:usecase>` er et label, så `@fig:usecase` i teksten
 ) <fig:usecase>
 ```
 
-Tabel. `columns` angiver kolonnebredder (`auto` = så smal som muligt, `1fr` = resten af pladsen). Første række bliver automatisk fed med grå baggrund, og billedteksten står over tabellen:
+Tabel. `columns` angiver kolonnebredder (`auto` = så smal som muligt, `1fr` = resten af pladsen). Første række bliver automatisk fed med grå baggrund, og billedteksten står under tabellen. En lang tabel knækker over flere sider; skriv overskriftsrækken i `table.header(...)`, så den gentages øverst på hver side:
 
 ```typst
 #figure(
   table(
     columns: (auto, 1fr, auto),
-    [ID], [Krav], [Prioritet],
+    table.header([ID], [Krav], [Prioritet]),
     [K1], [Som arrangør vil jeg kunne oprette et event.], [Høj],
   ),
   caption: [Udvalgte funktionelle krav.],

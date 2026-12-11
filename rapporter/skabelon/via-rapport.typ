@@ -188,7 +188,8 @@
   show figure.caption: set par(justify: true)
   show figure.caption: it => block(width: 100%, align(left, it))
   show figure: set block(above: 1.8em, below: 1.8em)
-  show figure.where(kind: table): set figure.caption(position: top)
+  // Tabeller må knække over flere sider; billedteksten står under, som ved andre figurer
+  show figure.where(kind: table): set block(breakable: true)
   show figure.where(kind: raw): set figure(supplement: [Kode])
 
   // --- Tabeller: tynde streger, 10 pkt, fed overskriftsrække
