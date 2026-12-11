@@ -319,20 +319,97 @@ Grenen for opret event er grundlaget for system-sekvensdiagrammet i @ssd, der vi
 
 == System-sekvensdiagrammer <ssd>
 
-XXX Note: Vis SSD'et for opret og redigér event (`docs/architecture/analyse/ssd/ssd-opret-rediger-event.puml`) med fokus på opret.
-Arrangøren kalder opretEvent(), tegnOmråde(punkter) og gemEvent(navn, start, slut, sendeinterval, område); systemet er én sort boks.
-De alternative udfald er fejlteksterne for manglende felter, slut før start, ugyldigt område og et event med samme navn og starttid.
-Noten om, at ingestion-serveren modtager positioner inden for 30 sekunder, binder SSD'et til ID-23.
+Et system-sekvensdiagram (SSD) viser for ét scenarie i en use-case de hændelser, aktøren sender til systemet, og systemets svar @larman2004.
+Systemet betragtes som én sort boks, så diagrammet viser, hvad der udveksles, men ikke hvordan systemet når frem til svaret.
+SSD'et i @fig:ssd-opret-event viser scenarie A fra @tab:uc-administrer-event, svarende til grenen for opret event i @fig:aktivitet-administrer-event.
+De øvrige SSD'er, bl.a. for redigér og slet event og for Send position, findes i Bilag H.
+
+// Som aktivitetsdiagrammet flyder SSD'et til toppen af næste side (placement: top),
+// så teksten fylder den aktuelle side først. height er sat, fordi en flydende figur
+// springer skabelonens automatiske billedstørrelse over.
+#figure(
+  image("../billeder/ssd-opret-event.png", height: 21cm),
+  kind: image,
+  placement: top,
+  caption: [System-sekvensdiagram for opret event.],
+) <fig:ssd-opret-event>
+
+Følgende er bemærkelsesværdigt ved diagrammet:
+
+- Arrangøren sender tre systemoperationer: opretEvent(), tegnOmråde(punkter) og gemEvent(navn, start, slut, sendeinterval, område). De svarer til trin A.1–A.5 i use-case-beskrivelsen, hvor felterne vises, området tegnes, og oprettelsen bekræftes.
+- Oplysningerne fra trin A.2 sendes først med gemEvent, så valideringen sker samlet der. I aktivitetsdiagrammet valideres oplysningerne og området hver for sig. SSD'et er lavet sammen med koden og viser forløbet, som det blev implementeret.
+- Alt-blokken har ét gyldigt udfald og syv fejl, hvor use-case-beskrivelsen har de to alternative sekvenser ALT 1 og ALT 3. Kravet om, at sluttiden ligger i fremtiden, kommer fra acceptkriterierne til ID-13, og kravet om, at to events ikke må have samme navn og starttid, følger af den naturlige nøgle i @eer-gr.
+- Fejlteksterne står på engelsk i anførselstegn, præcis som arrangøren ser dem i dashboardet, mens resten af diagrammet er på dansk.
+- Forudsætningen om, at arrangøren er logget ind (ID-19), står som en note øverst, og ved det gyldige udfald vises eventet blandt de aktive events, hvilket binder SSD'et til ID-24.
+
+Systemoperationerne er udgangspunktet for sekvensdiagrammet i @sd-opret-event, hvor den sorte boks åbnes, og det vises, hvilke klasser der håndterer gemEvent.
 
 == Ordliste <ordliste>
 
-XXX Note: Systemet er udviklet med engelske navne (kode, dashboard, Jira), men rapporten er på dansk, så ordlisten oversætter som i 2. semester.
-Centrale termer: Event, Zone, Area (område), Send interval (sendeinterval), Event Holder (arrangør), Event-Participant (deltager), session-ID, snapshot, ingestion- og processing-server.
-Tag kun termer med, som læseren møder i rapporten.
+Use-cases, aktivitetsdiagrammet og SSD'et er på dansk, mens domænemodellen, designet, kildekoden, kontrakterne og dashboardet bruger engelske navne.
+Ordlisten i @tab:ordliste er broen mellem de to og viser, hvad et begreb fra analysen hedder fra designet og frem.
+Kun begreber, hvor navnet ændrer sig, er medtaget, så fx event, zone, position og database er udeladt.
+Navne fra koden står med kodens stavemåde, og tekst fra dashboardet står, som den vises.
+
+#figure(
+  table(
+    // Bredderne giver den laveste tabel, uden at det længste ord i en kolonne
+    // (Opbevaringstid, ZoneHistoryEntry) stikker ud. Beskrivelsen får resten.
+    columns: (2.9cm, 3.7cm, 1fr),
+    table.header([Dansk (analyse)], [Engelsk (design og kode)], [Beskrivelse]),
+    [Administrér event, Overvåg event, Se historik, Log ind & administrér konto], [`ManageEvent`, `MonitorEvent`, `ViewHistory`, `RecordHistory`, `SignIn`], [Mapperne i processing-serverens Application-lag er opdelt efter analysens use-cases. Se historik er delt i at vise og at gemme historikken.],
+    [Antal deltagere], [`participantCount`], [Antal forskellige deltagere i eventets område eller i en zone på et givent tidspunkt.],
+    [Arrangør], [`Organizer`], [Den, der opretter, redigerer og overvåger events i dashboardet. Kontoen er oprettet på forhånd.],
+    [Deltager], [Participant], [Person til eventet, der deler sin position via mobil-appen.],
+    [Eventændring], [`EventCreated`, `EventUpdated`, `EventDeleted`], [Beskeder, processing-serveren sender over RabbitMQ, når et event oprettes, redigeres eller slettes, så ingestion-serveren kender ændringen inden for 30 sekunder (ID-23).],
+    [Fejlbesked], [Validation error (HTTP 400)], [Svaret på ugyldige oplysninger, fx i ALT 1–4 i Administrér event. Svaret angiver, hvilket felt der er forkert.],
+    [Historik], [`HistoryEntry`, `ZoneHistoryEntry`], [Antal deltagere i et event og dets zoner over tid. Slettes efter 24 måneder.],
+    [Højeste antal], ["Peak"], [Det højeste antal deltagere på en dag, vist på History-siden.],
+    [Indsamling af data], [Ingestion (ingestion-server)], [Modtagelse og kontrol af deltagernes positioner, før de sendes videre til optælling.],
+    [Indstillinger], ["Settings"], [Siden, hvor arrangøren skifter kodeord og ser systemets faste værdier.],
+    [Kapacitet], [`capacity`, `ZoneLevel`], [Valgfrit maksimalt antal deltagere i en zone. Ved 90 % vises en advarsel ("Capacity warning", `Warning`), og over kapaciteten markeres zonen (`Over`).],
+    [Kodeord], [Password, "Change password"], [Arrangørens hemmelige kode til at logge ind. Skal skiftes ved første login (`MustChangePassword`).],
+    [Kommende, aktivt og afsluttet event], [Upcoming, running og ended ("Past Events")], [Et events status ud fra start- og sluttidspunktet.],
+    [Kort], [Map (`MapService`, `map.js`, "Draw on map")], [Kortet i dashboardet, hvor områder og zoner tegnes og antal deltagere vises.],
+    [Live-opdatering af antal], [`HeatmapSnapshot`, `HeatmapUpdated` (SignalR)], [Antal deltagere i et aktivt event og dets zoner, sendt løbende til dashboardet. Navnet heatmap stammer fra en tidlig idé, men beskeden indeholder antal, ikke et heatmap.],
+    [Log ind, log ud], ["Sign in", "Sign out"], [Arrangørens adgang til og afslutning af dashboardet.],
+    [Nøjagtighed], [`accuracy`], [Usikkerheden på en position i meter, som telefonen oplyser.],
+    [Opbevaringstid], [Retention (`DataRetention`)], [De 24 måneder, historik og afsluttede events gemmes, før `DeleteExpiredHistoryService` sletter dem (ID-39).],
+    [Opret, redigér, slet], [Create, update, delete], [Handlingerne i Administrér event og Administrér zone, fx `EventService.CreateAsync`.],
+    [Overblik], ["Active Event"], [Siden, hvor arrangøren følger antal deltagere i et aktivt event og dets zoner.],
+    [Område], [`Boundary`, `Perimeter`, `area` (REST)], [Eventets eller zonens geografiske afgrænsning: en polygon af mindst tre punkter, hvis kanter ikke krydser hinanden.],
+    [Oversigt over events], [Sidebar], [Listen over kommende og aktive events i dashboardets sidemenu.],
+    [Pseudonymt session-ID], [`sessionId`], [Tilfældigt ID, som mobil-appen sender med hver position. Det bruges kun til at tælle deltagere og gemmes aldrig.],
+    [Punkt], [`GeoPoint`], [Et hjørne i et område eller en zone, angivet med breddegrad og længdegrad (`latitude`, `longitude`).],
+    [Samtykke], [Consent], [Deltagerens aktive accept af at dele sin position. Kan trækkes tilbage med stop-knappen.],
+    [Sendeinterval], [`sendInterval`], [Hvor ofte mobil-appen sender positionen. Sættes pr. event.],
+    [Tidsrum], [`startTime`, `endTime`], [Eventets start- og sluttidspunkt.],
+  ),
+  caption: [Ordliste fra analysens danske begreber til de engelske navne i design og kode.],
+) <tab:ordliste>
 
 == Domænemodel <domaenemodel>
 
-XXX Note: Begreberne i kundens verden, ikke klasser: Arrangør, Event, Område, Zone, Deltager, Position og historik (antal deltagere pr. event og zone over tid).
-Bemærkelsesværdigt: et event har præcis ét område, en zone ligger altid inden for eventets område, og positioner gemmes ikke.
-Domænemodellen er udgangspunkt for EER-diagrammet i Design.
-Diagrammet ligger ikke i repoet (XXX: find eller tegn det).
+Domænemodellen er analysens sidste del og samler begreberne fra personaerne, kravene, use-cases og SSD'et i én model.
+Den viser begreberne i kundens verden og sammenhængen mellem dem, ikke softwareklasser @larman2004.
+Modellen er bindeleddet mellem analyse og design, da designet i @design tager udgangspunkt i den.
+Ved at bruge domænemodellens navne i designet bliver afstanden mellem kundens begreber og koden lille @larman2004.
+Derfor er domænemodellen tegnet med de engelske navne, som ordlisten i @ordliste forbinder med analysens danske begreber.
+
+#figure(
+  image("../billeder/domaenemodel.png"),
+  caption: [Domænemodel for CrowdControl.],
+) <fig:domaenemodel>
+
+Følgende er bemærkelsesværdigt ved domænemodellen:
+
+- Event er modellens centrum. En Organizer opretter, redigerer og sletter events, svarende til use-casen Administrér event, og et event indeholder nul til mange zoner.
+- Både Event og Zone er afgrænset af en Boundary, som består af mindst tre GeoPoints i den rækkefølge, de er tegnet (\{ordered\}, 3..\*). Det svarer til kravet om mindst tre punkter i ALT 3.
+- Noten ved Zone udtrykker reglen om, at eventets område altid skal indeholde alle dets zoner, også når området redigeres, svarende til ALT 6.
+- Eventets status (active, past, upcoming) og antal deltagere i en zone er afledte attributter, markeret med "/", da de beregnes frem for at blive angivet.
+- Noten ved Position siger, at positioner ikke gemmes, og at en position kun er knyttet til sin deltager, indtil den er talt. Participant har kun attributten HasConsented, så modellen afspejler kravene om samtykke og pseudonymitet.
+- HistoryEntry beskriver et event og eventuelt en af dets zoner med et tidspunkt og et antal deltagere og slettes efter 24 måneder (ID-39).
+- PastEvent er vist som et selvstændigt begreb, som arrangøren ser historikken for.
+
+Domænemodellen afslutter analysen.
+I @design omsættes dens begreber til klasser i processing-serverens domænelag og til entiteter i EER-diagrammet i @eer-gr.

@@ -28,6 +28,14 @@ XXX Note: Kort intro: designet omsætter analysen til et distribueret system med
 Kapitlet følger opret event gennem arkitekturen, C4-niveauerne, kommunikationen og persistensen; Send Position bruges, hvor systemets live-del skal vises.
 Opbygning: arkitektur, C4, kommunikation, persistens, sekvensdiagrammer, GUI og designprincipper.
 
+Designet tager udgangspunkt i domænemodellen i @fig:domaenemodel, som er analysens slutpunkt.
+Begreberne Event, Zone, Boundary, GeoPoint, Organizer og HistoryEntry går igen som klasser i processing-serverens domænelag og som entiteter i EER-diagrammet i @eer-gr.
+Enkelte begreber har ændret sig undervejs, fordi forståelsen af systemet er blevet bedre:
+
+- Position findes kun i ingestion-serverens domænelag, hvor positionerne kontrolleres, og Participant findes kun som et `sessionId` under optællingen, da hverken positioner eller deltagere gemmes.
+- PastEvent er ikke et selvstændigt begreb, men et Event, hvis sluttid er passeret.
+- HistoryEntry er delt i HistoryEntry og ZoneHistoryEntry, så historikken for eventet og for zonerne gemmes hver for sig.
+
 == Arkitektur <arkitektur>
 
 XXX Note: Diskutér, hvor godt tre begreber passer, frem for blot at påstå dem: microservices, heterogent (distribueret) system og 3-tier.
