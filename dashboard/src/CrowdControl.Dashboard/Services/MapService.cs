@@ -66,8 +66,8 @@ public class MapService : IAsyncDisposable
     /// Call it again after a zone is created to redraw the zones.
     /// </summary>
     /// <param name="clickableZones">
-    /// True on Active Event: a click on a zone jumps to it in the zone list. False where zones are
-    /// drawn, so a click on a zone reaches the map's drawing.
+    /// True on Active Event and History: a click on a zone zooms to it and jumps to it in the zone
+    /// list. False where zones are drawn, so a click on a zone reaches the map's drawing.
     /// </param>
     public async Task ShowEventAsync(EventDto eventToShow, bool clickableZones = false)
     {
