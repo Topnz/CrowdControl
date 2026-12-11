@@ -26,6 +26,6 @@
 
 XXX Note: Skrives til sidst, på ca. en halv side som i 2. semester.
 Hvad systemet er (live antal deltagere pr. event og zone til store events), og hvordan det er bygget: fem containere i Java, C\# og JavaScript, der taler sammen over REST, AMQP og SignalR.
-Metode: Unified Process og Scrum; analyse, design, implementering og test følger use casen Administrér event som gennemgående eksempel.
+Metode: Unified Process og Scrum; analyse, design, implementering og test følger use-casen Administrér event som gennemgående eksempel.
 Resultat: alle 29 user stories er implementeret, og hvad testene og belastningstesten viser.
 Konklusionen på problemformuleringen i én eller to sætninger.

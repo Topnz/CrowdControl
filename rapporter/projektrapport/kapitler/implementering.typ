@@ -30,7 +30,7 @@ Opbygning: principper, mobil-appen, datavalidering, købaseret kommunikation, Bl
 == Implementeringsprincipper <implementeringsprincipper>
 
 XXX Note: Gennemgå Law of Demeter, Curly's Law, DRY og KISS med ét kodeeksempel hver, helst fra opret event.
-Eksempler: LoD (EventsController taler kun med EventService, som kun taler med sine porte), Curly's Law (én mappe og service pr. use case, `ManageEvent/`), DRY (samme `Boundary` til eventets område og zonerne) og KISS (områder som nummererede hjørner i almindelig PostgreSQL frem for PostGIS).
+Eksempler: LoD (EventsController taler kun med EventService, som kun taler med sine porte), Curly's Law (én mappe og service pr. use-case, `ManageEvent/`), DRY (samme `Boundary` til eventets område og zonerne) og KISS (områder som nummererede hjørner i almindelig PostgreSQL frem for PostGIS).
 Afhængighedsreglen (alle pile peger indad) er et princip, som byggesystemet håndhæver med Maven-moduler og .NET-projektreferencer, ikke kun en aftale.
 
 == Mobile App <mobile-app>

@@ -173,5 +173,5 @@ Dashboardet er på engelsk som mockuppen, mobil-appen på dansk, fordi deltagern
 
 XXX Note: Vis med opret event, hvor principperne følges, og nævn ærligt, hvor de brydes, som i 2. semester.
 SOLID: DIP (EventService kender kun IEventRepository og IEventChangePublisher), OCP (EF Core, in-memory og fakes kan skiftes uden at ændre servicen), SRP (EventsController oversætter kun HTTP) og ISP (små porte).
-GRASP: Information Expert (Event og Boundary validerer sig selv), Creator (EventService opretter Event), Controller (EventService som use case-controller), Indirection og Low Coupling (RabbitMQ mellem serverne) og Protected Variations (`contracts/`).
+GRASP: Information Expert (Event og Boundary validerer sig selv), Creator (EventService opretter Event), Controller (EventService som use-case-controller), Indirection og Low Coupling (RabbitMQ mellem serverne) og Protected Variations (`contracts/`).
 Find mindst ét konkret brud i koden, fx at processing-serveren samler mange ansvar, eller at DTO'erne findes to steder.

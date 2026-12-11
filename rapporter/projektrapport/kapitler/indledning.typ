@@ -27,4 +27,4 @@
 XXX Note: Start med problemfeltet: store events samler mange mennesker på et lille område, og ulykker i menneskemængder viser, hvad det koster, når arrangøren mangler overblik.
 Positionsdata er persondata, så løsningen skal også beskytte deltagerne (GDPR).
 Citér problemformuleringen fra projektbeskrivelsen (Bilag XXX) som blokcitat, som i 2. semester.
-Præsentér CrowdControl kort, og giv en læsevejledning: rapporten følger use casen Administrér event fra krav til test, så læseren møder den samme funktion i hvert kapitel.
+Præsentér CrowdControl kort, og giv en læsevejledning: rapporten følger use-casen Administrér event fra krav til test, så læseren møder den samme funktion i hvert kapitel.

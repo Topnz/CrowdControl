@@ -29,5 +29,23 @@
 // Tilføj bilag med #bilag("bogstav", [beskrivelse og placering]), f.eks.
 // #bilag("A", [Mødereferater (C. Scrum > C.2 Møder)])
 
-XXX Note: Bilag som i 2. semester, med sti til mappen i afleveringen: projektbeskrivelse, user stories og use cases, personaer, aktivitetsdiagrammer, SSD'er, C4- og klassediagrammer, sekvensdiagrammer, kommunikationsprotokoller, EER og GR, systemtests og belastningstest.
-Brug `#bilag("A", [...])`, og henvis til dem fra teksten som (Bilag A).
+Alle bilag refererer til den afleverede mappe ”Main Project Folder”, hvor f.eks. ”(2. Analyse > 2.3 Personaer)” refererer til mappen 2.3 Personaer, der ligger i mappen 2. Analyse, hvor pågældende fil(er) ligger.
+
+#bilag("A", [Projekt- og casebeskrivelse (1. Projekt- & Case Beskrivelse)])
+#bilag("B", [Skriftlige interviews med Smukfest og Roskilde Festival (2. Analyse > )])
+#bilag("C", [Spørgeskemaundersøgelse samt svar (2. Analyse > )])
+#bilag("D", [Personaer: Arrangør, Deltager under 35 og Deltager 35+ (2. Analyse > )])
+#bilag("E", [User stories med acceptkriterier (2. Analyse > )])
+#bilag("F", [Use-casediagram og use-case beskrivelser (2. Analyse > )])
+#bilag("G", [Aktivitetsdiagrammer (2. Analyse > )])
+#bilag("H", [System-sekvensdiagrammer (2. Analyse > )])
+#bilag("I", [Domænemodel (2. Analyse > )])
+#bilag("J", [C1-, C2-, C3- og C4-diagrammer (3. Design > )])
+#bilag("K", [Klassediagrammer (3. Design > )])
+#bilag("L", [Kommunikationskontrakter og kommunikationsprotokoller (3. Design > )])
+#bilag("M", [EER- og GR-diagrammer (3. Design > )])
+#bilag("N", [Sekvensdiagrammer (3. Design > )])
+#bilag("O", [Link til Balsamiq-skitser af dashboardet, samlet tavle (3. Design > )])
+#bilag("P", [Kildekode (5. Implementation)])
+#bilag("Q", [Systemtests (4. Test > )])
+#bilag("R", [Belastningstest (4. Test > )])

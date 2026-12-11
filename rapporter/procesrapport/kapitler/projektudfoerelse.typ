@@ -100,7 +100,7 @@ Modellen viser, hvordan vægten mellem disciplinerne forskydes gennem faserne _i
 ) <fig:unified-process>
 
 Inception-fasen faldt sammen med projektopstarten, hvor projektbeskrivelsen, problemformuleringen og det undersøgende forarbejde gav os en forståelse af problemet og de centrale krav (@projektopstart).
-I elaboration-fasen, som svarede til de første sprints med én projektdag om ugen, gik en stor del af tiden med krav, analyse og design: user stories og use cases, systemets arkitektur beskrevet med C4-modellen og de fælles kontrakter mellem systemets dele - og vigtigst af alt den tekniske kerne infrastruktur der skulle fremvises.
+I elaboration-fasen, som svarede til de første sprints med én projektdag om ugen, gik en stor del af tiden med krav, analyse og design: user stories og use-cases, systemets arkitektur beskrevet med C4-modellen og de fælles kontrakter mellem systemets dele - og vigtigst af alt den tekniske kerne infrastruktur der skulle fremvises.
 Det afspejler modellens kurver, hvor disse discipliner topper tidligt, og det gav os et fælles billede af systemets dele og deres kommunikation, før vi for alvor begyndte at implementere.
 
 Med overgangen til fuld tid i uge 49 gik vi ind i construction-fasen, og arbejdet skiftede markant mod implementering og test.
@@ -169,7 +169,7 @@ Det har lært os, at en skitse er et fælles udgangspunkt og ikke en kontrakt, o
 === Jira <jira>
 
 Jira har været vores primære værktøj til at styre sprintene, og vi brugte det fuldt ud fra projektets første dag @atlassian-jira.
-User stories blev samlet under epics, der svarer til systemets use cases, og i hvert sprint blev de valgte stories brudt ned i konkrete opgaver, som kunne tildeles, opdateres og flyttes, efterhånden som arbejdet skred frem (@fig:jira-board).
+User stories blev samlet under epics, der svarer til systemets use-cases, og i hvert sprint blev de valgte stories brudt ned i konkrete opgaver, som kunne tildeles, opdateres og flyttes, efterhånden som arbejdet skred frem (@fig:jira-board).
 
 #figure(
   image("../billeder/jira_board_sprint_5.png", width: 100%),

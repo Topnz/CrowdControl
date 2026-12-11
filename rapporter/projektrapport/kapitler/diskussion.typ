@@ -41,10 +41,10 @@ Dashboard og API kører over HTTP i udviklingsmiljøerne; kun mobil-appen kører
 
 == Opfyldelse af ikke-funktionelle krav <opfyldelse-nfr>
 
-XXX Note: Gå FURPS+-kravene fra analysen igennem: hvilke er verificeret, og hvordan (test, belastningstest, gennemgang).
-NFR-P4 (30 sekunder) hører til opret event og verificeres i systemtesten.
-Vær ærlig om, at krav markeret "(forslag)" ikke er aftalt eller målt, fx 99,5 % oppetid og batteriforbrug.
+XXX Note: Gå de 18 krav i @tab:nfr igennem: hvilke er verificeret, og hvordan (systemtest, unit-tests, belastningstest eller gennemgang).
+NFR-P3 (30 sekunder) hører til opret event og verificeres i systemtesten.
 NFR-P1 (10.000 deltagere ved 30 sekunder, ca. 333 positioner pr. sekund) sammenlignes med belastningstesten.
+Vær ærlig om krav, der ikke er målt, fx NFR-U1 (skærmbredde) og NFR-U2 (2 sekunder), hvis de ikke testes.
 
 == Crowd Control vs. Crowd Management <crowd-control>
 
