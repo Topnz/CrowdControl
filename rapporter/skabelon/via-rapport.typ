@@ -170,7 +170,9 @@
   // Bliver billedet derved højere end billede-maks-hoejde, gøres det i
   // stedet netop så højt, og bredden følger højden.
   // (Skriv ikke width: eller height: i image(...) – det vinder over reglen.)
-  show figure.where(kind: image): it => layout(plads => {
+  // En flydende figur (placement: top/bottom/auto) springes over: layout()
+  // forhindrer den i at flyde, så den sætter selv sin størrelse.
+  show figure.where(kind: image): it => if it.placement != none { it } else { layout(plads => {
     let fuld = measure(block(width: plads.width, {
       set image(width: 100%)
       it.body
@@ -182,7 +184,7 @@
       set image(width: 100%)
       it
     }
-  })
+  }) }
   // Billedteksten fylder også hele tekstbredden, med lige margener
   show figure.caption: set text(8pt, style: "italic")
   show figure.caption: set par(justify: true)
