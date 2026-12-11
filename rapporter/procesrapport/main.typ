@@ -25,8 +25,5 @@
 #include "kapitler/vejledning.typ"
 #include "kapitler/konklusion.typ"
 #include "kapitler/anbefalinger.typ"
-
-#tegn-slut() // alt herefter tælles ikke med i antal tegn
-
 #include "kapitler/bilag.typ"
 #include "kapitler/kilder.typ"

@@ -39,10 +39,6 @@
   #emph(beskrivelse)
 ]
 
-// Markerer hvor tegntællingen slutter (sæt den lige før bilag/kilder).
-// Tællingen starter automatisk efter indholdsfortegnelsen.
-#let tegn-slut() = context [#metadata(here().page()) <tegn-slut>]
-
 // ------------------------------------------------------------
 //  Forside
 // ------------------------------------------------------------
@@ -243,7 +239,6 @@
     footer: context align(right, text(9pt, counter(page).display())),
   )
   counter(page).update(1)
-  context [#metadata(here().page()) <tegn-start>]
 
   body
 }

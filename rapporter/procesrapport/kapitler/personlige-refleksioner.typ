@@ -39,7 +39,7 @@
 
 == Oscar <oscar>
 
-Projekt perioden startede med at finde nogen at lav projektet med, hvor jeg kom ind i en gruppe af medstuderende, der i forvejen har lavet de sidste 2 semesterprojekter sammen.
+Projekt perioden startede med at finde nogen at lave projektet med, hvor jeg kom ind i en gruppe af medstuderende, der i forvejen har lavet de sidste 2 semesterprojekter sammen.
 Resultatet af det kan ende i at prøve at komme ind i en allerede velfungerende gruppe, hvor man skal prøve at passe ind.
 Her har gruppen taget i mod mig med åbne arme. 
 Da vi alle har en meget blå profil, har det betydet at vi tænker på ca. samme måde og dermed også har nogenlunde den samme arbejdsform, så nervøsiteten omkring at passe ind forsvandt.
