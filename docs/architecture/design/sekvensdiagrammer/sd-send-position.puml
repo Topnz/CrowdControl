@@ -1,179 +1,109 @@
 @startuml sd-send-position
-title SD: Send position (fra opstart til svar)
+!include ../../styles/astah-style.iuml
+title SD: Deltageren deler sin position
 
-actor "Udvikler" as Dev
-participant "IngestionServerApplication\n(bootstrap)" as App
-participant "Spring-container" as Spring
-participant "InMemoryRateLimiter" as RL
-participant "ActiveEventRepository\n(Jdbc / InMemory)" as Repo
-participant "PositionPublisher\n(Rabbit / Logging)" as Pub
-participant "ActiveEventSource\n(Processing / Empty)" as Src
-participant "UseCaseConfig" as UCC
-participant "ReceivePositionService" as Svc
-participant "GetEventInfoService" as Info
-participant "SyncActiveEventsService" as Sync
-participant "EventInfoController" as InfoCtrl
-participant "PositionController" as Ctrl
-participant "DemoEventSeeder" as Seed
-participant "ActiveEventSync" as Runner
-participant "Processing-server" as Proc
 actor "Deltager (app.js)" as D
+participant "Spring" as Spring
+participant "EventInfoController" as InfoCtrl
+participant "GetEventInfoService" as Info
+participant "PositionController" as Ctrl
+participant "ReceivePositionService" as Svc
+participant "ActiveEventRepository" as Repo
+participant "InMemoryRateLimiter" as RL
+participant "PositionPublisher" as Pub
 
-== Opstart ==
-Dev -> App : main(args)
-App -> Spring : SpringApplication.run(...)
-Spring -> Spring : component scan af dk.crowdcontrol.ingestion.*
-Spring -> RL : new()\n(systemets ur; grænsen kommer fra eventet)
-alt profil "offline"
-    Spring -> Repo : new InMemoryActiveEventRepository()
-    Spring -> Pub : new LoggingPositionPublisher()
-    Spring -> Src : new EmptyActiveEventSource()
-else "lokal" / "lan"
-    Spring -> Repo : new JdbcActiveEventRepository(jdbcClient)\n(event-db, Flyway-migrationer)
-    Spring -> Pub : new RabbitPositionPublisher(amqpTemplate, "positions")
-    Spring -> Src : new ProcessingActiveEventSource(restClientBuilder, baseUrl)
-end
-Spring -> UCC : receivePositionUseCase(RL, Repo, Pub)
-UCC -> Svc : new ReceivePositionService(RL, Repo, Pub)
-UCC --> Spring : ReceivePositionUseCase-bean
-Spring -> UCC : getEventInfoUseCase(Repo)
-UCC -> Info : new GetEventInfoService(Repo, Clock.systemUTC())
-UCC --> Spring : GetEventInfoUseCase-bean
-Spring -> UCC : syncActiveEventsUseCase(Src, Repo,\ndemoEventEnabled, demoEventId)
-UCC -> Sync : new SyncActiveEventsService(Src, Repo,\nlocalEventIds = {demoEventId})
-UCC --> Spring : SyncActiveEventsUseCase-bean
-Spring -> InfoCtrl : new EventInfoController(useCase)
-Spring -> Ctrl : new PositionController(useCase)
-Spring -> Spring : start webserver (Tomcat)
+note over D, Spring : Opstart og hentning af aktive events:\nse sd-ingestion-opstart og sd-synkroniser-aktive-events.
 
-note over Spring, Runner : Begge er ApplicationRunners; deres rækkefølge er ikke fast.
-opt crowdcontrol.demo-event.enabled = true
-    Spring -> Seed : run(args)
-    Seed -> Repo : createOrReplace(demo-event + 2 zoner)
-end
-Spring -> Runner : run(args)
-Runner -> Sync : sync()
-Sync -> Repo : findAllIds()
-Repo --> Sync : storedBefore
-Sync -> Src : fetchActiveEvents()
-alt processing-server svarer (EmptyActiveEventSource giver [] uden et kald)
-    Src -> Proc : GET /events/active
-    Proc --> Src : 200 List<EventDto>
-    Src -> Src : EventMapper.toDomain(dto), springer ugyldige events over
-    Src --> Sync : List<Event>
-    loop for hvert event
-        Sync -> Repo : createOrReplace(event)
-    end
-    loop for hvert ID i storedBefore, som hverken er aktivt eller lokalt (ID-35)
-        Sync -> Repo : delete(id)
-    end
-    Sync --> Runner : antal events
-else processing-server kan ikke nås
-    Src -> Proc : GET /events/active
-    Src -->x Sync : RestClientException
-    Sync -->x Runner : RestClientException
-    Runner -> Runner : logger en advarsel og kører videre uden events
-end
-
-== Deltager ==
+== Samtykke ==
 D -> Spring : GET /?event={id}
-Spring --> D : index.html, styles.css, app.js (static/)
-D -> D : trykker samtykke (ID-14),\nknappen deaktiveres, status "Starter deling …"
+Spring --> D : index.html, styles.css, app.js
+D -> D : trykker samtykke (ID-14);\nknappen deaktiveres, "Starter deling …"
 
 == Hent sendeinterval (ID-29) ==
 D -> Spring : GET /events/{eventId}
 alt eventId er ikke et UUID
-    Spring --> D : 400 Bad Request\n(Springs standard-fejl, ikke ProblemDetail)
+    Spring --> D : 400 (Springs standardfejl)
 else gyldigt UUID
     Spring -> InfoCtrl : getEventInfo(eventId)
     InfoCtrl -> Info : getEventInfo(eventId)
     Info -> Repo : findById(eventId)
     Repo --> Info : Optional<Event>
-    alt ukendt event, eller klokken er sluttid eller senere
+    alt ukendt, eller sluttiden er nået
         Info -->x InfoCtrl : EventNotFoundException
-        note over InfoCtrl, Spring : RestExceptionHandler
-        Spring --> D : 404 Not Found (ProblemDetail)
-    else kommende eller igangværende event
+        Spring --> D : 404 (ProblemDetail)
+    else kommende eller igangværende
         Info --> InfoCtrl : event
-        InfoCtrl -> InfoCtrl : EventInfoResponse.from(event)
         InfoCtrl --> D : 200 EventInfo(eventId, name, startTime,\nendTime, sendIntervalSeconds)
     end
 end
-alt 200 og telefonens ur er før endTime
-    D -> D : sessionId = crypto.randomUUID(), gemmer endTime,\nsendPosition() nu og setInterval(sendPosition,\nsendIntervalSeconds × 1000), scheduleEndTimer() (ID-21)
-else 200, men telefonens ur er allerede forbi endTime
-    D -> D : "Eventet er slut. Delingen er stoppet.",\ndelingen starter ikke
+alt 200, og telefonens ur er før endTime
+    D -> D : sessionId = crypto.randomUUID();\nsender nu og hvert sendeinterval;\nscheduleEndTimer() (ID-21)
+else 200, men endTime er passeret
+    D -> D : "Eventet er slut. Delingen er stoppet."
 else 404
-    D -> D : "Eventet findes ikke eller er afsluttet.",\ndelingen starter ikke, knappen aktiveres igen
-else anden fejl eller intet netværk
-    D -> D : "Der skete en fejl. Prøv at genindlæse siden.",\ndelingen starter ikke, knappen aktiveres igen
+    D -> D : "Eventet findes ikke eller er afsluttet.";\nknappen aktiveres igen
+else anden fejl
+    D -> D : "Der skete en fejl. Prøv at genindlæse siden.";\nknappen aktiveres igen
 end
 
 == Send position ==
-loop hvert sendeinterval, indtil deltageren stopper delingen, eller eventet slutter
-    D -> D : eventHasEnded()? Ja: stopSharing(...) (se nedenfor)
+loop hvert sendeinterval, til deltageren stopper, eller eventet slutter
+    D -> D : eventHasEnded()? Ja: stopSharing(...)
     D -> D : navigator.geolocation.getCurrentPosition()
-    alt deltageren har ikke givet adgang til positionen
+    alt ingen adgang til positionen
         D -> D : stopSharing("Du har ikke givet adgang til din position.")
     else intet GPS-fix eller timeout
         D -> D : "Deler ikke", "Kunne ikke finde din position. Prøver igen."
     else positionen er fundet
         D -> Spring : POST /positions (JSON)
-        Spring -> Spring : JSON → PositionRequest + @Valid
-        alt validering fejler
-            Spring --> D : 400 Bad Request\n(Springs standard-fejl, ikke ProblemDetail)
+        alt validering fejler (@Valid)
+            Spring --> D : 400 (Springs standardfejl)
             D -> D : "Deler position", "Der skete en fejl. Prøv at genindlæse siden."
         else gyldig
             Spring -> Ctrl : receivePosition(request)
-            Ctrl -> Ctrl : request.toDomain() → Position
-            Ctrl -> Svc : receivePosition(position, eventId)
+            Ctrl -> Svc : receivePosition(request.toDomain(), eventId)
             Svc -> Repo : findById(eventId)
             Repo --> Svc : Optional<Event>
             alt ukendt event
                 Svc -->x Ctrl : OutsideActiveEventException
-                note over Ctrl, Spring : RestExceptionHandler
                 Spring --> D : 422 (ProblemDetail)
                 D -> D : "Deler position", "Du er uden for eventets område,\neller eventet er ikke aktivt."
             else kendt event
-                Svc -> Svc : event.minTimeBetweenPositions()\n(80 % af sendeintervallet, ID-28)
-                Svc -> RL : allow(sessionId, minTimeBetween)
+                Svc -> RL : allow(sessionId, event.minTimeBetweenPositions())
+                note right of RL : 80 % af sendeintervallet (ID-28).\nTæller også, hvis positionen\nsiden afvises med 422.
                 RL --> Svc : true / false
-                alt false: for kort tid siden sidste tilladte position
+                alt false
                     Svc -->x Ctrl : RateLimitExceededException
-                    note over Ctrl, Spring : RestExceptionHandler
                     Spring --> D : 429 (ProblemDetail)
                     D -> D : "Deler position"; statuslinjen ændres ikke
                 else true
-                    note right of RL : Positionen er nu talt med i grænsen,\nogså hvis den afvises med 422 nedenfor.
                     Svc -> Svc : FilteredPosition.from(event, position)
-                    alt uden for eventets område eller tidsrum
+                    alt uden for område eller tidsrum
                         Svc -->x Ctrl : OutsideActiveEventException
-                        note over Ctrl, Spring : RestExceptionHandler
                         Spring --> D : 422 (ProblemDetail)
                         D -> D : "Deler position", "Du er uden for eventets område,\neller eventet er ikke aktivt."
                     else OK
                         Svc -> Pub : publish(filteredPosition)
-                        Pub --> Svc : (sendt til køen / logget)
-                        Svc --> Ctrl : return
                         Ctrl --> D : 202 Accepted
-                        D -> D : status "Deler position" (ID-22)
+                        D -> D : "Deler position" (ID-22)
                     end
                 end
             end
         end
-        opt netværksfejl ved POST /positions
+        opt netværksfejl
             D -> D : "Deler ikke", "Kunne ikke sende din position. Prøver igen."
         end
     end
 end
+note over Spring, Ctrl : Exceptions bliver til ProblemDetail i RestExceptionHandler.
 
-opt deltageren trykker "Stop deling" (ID-18)
-    D -> D : stopSharing("Du har stoppet delingen."):\nclearInterval, clearTimeout, sessionId = null, endTime = null,\nstatus "Deler ikke"
+opt "Stop deling" (ID-18)
+    D -> D : stopSharing("Du har stoppet delingen.")
 end
-
 opt eventet slutter (ID-21)
-    note over D : Opdages af scheduleEndTimer() præcis ved endTime\n(højst ét døgn pr. timer), eller af tjekket i sendPosition()\nhvis telefonen har sat timeren på pause.
-    D -> D : stopSharing("Eventet er slut. Delingen er stoppet."):\nclearInterval, clearTimeout, sessionId = null, endTime = null,\nstatus "Deler ikke"
+    note over D : scheduleEndTimer() ved endTime (højst et døgn pr. timer)\neller tjekket før hver afsendelse.
+    D -> D : stopSharing("Eventet er slut. Delingen er stoppet.")
 end
+note over D : stopSharing: clearInterval, clearTimeout,\nsessionId = null, endTime = null, "Deler ikke".
 
 @enduml

@@ -1,0 +1,260 @@
+@startuml klassediagram-processing-application
+' Class diagram for processing-server (C#), layer Application, drawn from the code as it is now.
+' One package per Maven module / .NET project. A relation is drawn in the diagram of the class it starts from;
+' classes from other layers are shown by name only, in grey packages.
+' Left out: demo data (DemoCatalogue etc.), EF Core configurations and migrations, Program.cs,
+' App.razor and generated attributes. class-diagram.asta holds the same diagrams in Astah.
+!include ../../styles/class-style.iuml
+left to right direction
+
+title Klassediagram – processing-server (C#): Application
+
+package "CrowdControl.Application" {
+  interface IReceivePositionUseCase {
+    + HandleAsync(position : PositionReceived, ct : CancellationToken) : Task
+  }
+  class "ReceivePositionService" as CReceive {
+    + {static} MaxAccuracyMeters : double = 50
+    - _time : TimeProvider
+  }
+  class PositionReceived <<record>> {
+    SessionId : Guid
+    EventId : Guid
+    ZoneIds : IReadOnlyList<Guid>
+    Latitude : double
+    Longitude : double
+    Accuracy : double
+    Timestamp : DateTimeOffset
+  }
+  class EventService {
+    + CreateAsync(name, startTime, endTime, sendInterval, geoPoints, ct) : Task<Event>
+    + EditAsync(id, name, startTime, endTime, sendInterval, geoPoints, ct) : Task<Event>
+    + GetEventAsync(eventId : Guid, ct : CancellationToken) : Task<Event>
+    + GetAllAsync(ct : CancellationToken) : Task<IReadOnlyList<Event>>
+    + GetActiveAsync(ct : CancellationToken) : Task<IReadOnlyList<Event>>
+    + AddZoneAsync(eventId : Guid, name : string, geoPoints, capacity : int?, ct) : Task<Zone>
+    + EditZoneAsync(eventId : Guid, zoneId : Guid, name : string, geoPoints, capacity : int?, ct) : Task<Zone>
+    + DeleteZoneAsync(eventId : Guid, zoneId : Guid, ct : CancellationToken) : Task
+    + DeleteAsync(eventId : Guid, ct : CancellationToken) : Task
+    - GetExistingAsync(eventId : Guid) : Task<Event>
+  }
+  interface IEventRepository {
+    + SaveAsync(eventToSave : Event, ct : CancellationToken) : Task
+    + UpdateAsync(eventToUpdate : Event, ct : CancellationToken) : Task
+    + GetEventAsync(id : Guid) : Task<Event?>
+    + GetAllAsync(ct : CancellationToken) : Task<IReadOnlyList<Event>>
+    + GetActiveAsync(now : DateTime, ct : CancellationToken) : Task<IReadOnlyList<Event>>
+    + DeleteAsync(id : Guid, ct : CancellationToken) : Task<bool>
+    + DeleteEndedBeforeAsync(cutoff : DateTime, ct : CancellationToken) : Task<int>
+  }
+  interface IEventChangePublisher {
+    + PublishCreatedAsync(createdEvent : Event, ct : CancellationToken) : Task
+    + PublishUpdatedAsync(updatedEvent : Event, ct : CancellationToken) : Task
+    + PublishDeletedAsync(eventId : Guid, ct : CancellationToken) : Task
+  }
+  class "EventNotFoundException" as CEventNotFound <<exception>> {
+    + EventId : Guid
+  }
+  class "ZoneNotFoundException" as CZoneNotFound <<exception>> {
+    + EventId : Guid
+    + ZoneId : Guid
+  }
+  interface ILiveEventMonitor {
+    + EventChanged(changedEvent : Event) : void
+    + EventDeleted(eventId : Guid) : void
+  }
+  class LiveEventMonitor {
+    + {static} MinimumWindow : TimeSpan = 30 s
+    + {static} WindowFor(monitoredEvent : Event) : TimeSpan
+    + Add(eventId : Guid, sessionId : Guid, position : GeoPoint, receivedAtUtc : DateTime) : void
+    + EventIdsWithoutEvent() : IReadOnlyList<Guid>
+    + Ignore(eventId : Guid) : void
+    + TakeSnapshots(nowUtc : DateTime) : IReadOnlyList<HeatmapSnapshot>
+    + CountRunningEvents(nowUtc : DateTime) : IReadOnlyList<LiveCounts>
+  }
+  class LiveCounts <<record>> {
+    Event : Event
+    ParticipantCount : int
+  }
+  class ZoneLiveCount <<record>> {
+    ZoneId : Guid
+    ParticipantCount : int
+  }
+  class LiveOverviewService {
+    + LoadActiveEventsAsync(nowUtc : DateTime, ct : CancellationToken) : Task
+    + TakeSnapshotsAsync(nowUtc : DateTime, ct : CancellationToken) : Task<IReadOnlyList<HeatmapSnapshot>>
+  }
+  class GridAggregator {
+    - _eventName : string
+    - _minLat : double
+    - _minLon : double
+    - _cellSizeLat : double
+    - _cellSizeLon : double
+    + GridAggregator(monitoredEvent : Event, cellSizeLat, cellSizeLon)
+    + Add(latitude : double, longitude : double) : void
+    + GetSnapshot() : HeatmapSnapshot
+  }
+  class HeatmapSnapshot {
+    + EventName : string
+    + Timestamp : DateTime
+    + MinLat : double
+    + MinLon : double
+    + CellSizeLat : double
+    + CellSizeLon : double
+  }
+  class GridCell {
+    + X : int
+    + Y : int
+    + Count : int
+  }
+  class ZoneCount {
+    + Name : string
+    + Capacity : int?
+    + Count : int
+  }
+  class HistorySlots {
+    + {static} SlotAt(recordedEvent : Event, nowUtc : DateTime) : DateTime
+    + NoteTick(nowUtc : DateTime) : void
+    + IsWarmingUp(recordedEvent : Event, nowUtc : DateTime) : bool
+    + LastStored(eventId : Guid) : DateTime?
+    + MarkStored(eventId : Guid, slot : DateTime) : void
+  }
+  class RecordHistoryService {
+    + RecordAsync(nowUtc : DateTime, ct : CancellationToken) : Task<int>
+  }
+  interface IHistoryRepository {
+    + SaveAsync(eventEntries, zoneEntries, ct) : Task
+    + ExistsAsync(eventId : Guid, timestamp : DateTime, ct) : Task<bool>
+    + GetEventEntriesAsync(eventId : Guid, from : DateTime, to : DateTime, ct) : Task<IReadOnlyList<HistoryEntry>>
+    + GetZoneEntriesAsync(zoneIds : IReadOnlyCollection<Guid>, from : DateTime, to : DateTime, ct) : Task<IReadOnlyList<ZoneHistoryEntry>>
+    + GetEventPeakAsync(eventId : Guid, from : DateTime, to : DateTime, ct) : Task<HistoryEntry?>
+    + GetZonePeakAsync(zoneId : Guid, from : DateTime, to : DateTime, ct) : Task<ZoneHistoryEntry?>
+    + DeleteOlderThanAsync(cutoff : DateTime, ct : CancellationToken) : Task<int>
+  }
+  class HistoryService {
+    + GetHistoryAsync(eventId : Guid, from : DateTime, to : DateTime, ct) : Task<EventHistory>
+    + GetPeaksAsync(eventId : Guid, from : DateTime, to : DateTime, ct) : Task<HistoryPeaks>
+  }
+  class EventHistory <<record>> {
+    EventId : Guid
+  }
+  class HistoryMoment <<record>> {
+    Timestamp : DateTime
+    ParticipantCount : int
+  }
+  class HistoryPeaks <<record>> {
+    EventId : Guid
+  }
+  class DeleteExpiredHistoryService {
+    + DeleteExpiredAsync(now : DateTime, ct : CancellationToken) : Task<ExpiredDataDeleted>
+    + {static} CutoffFor(now : DateTime) : DateTime
+  }
+  class ExpiredDataDeleted <<record>> {
+    Events : int
+    HistoryEntries : int
+  }
+  class SignInService {
+    + SignInAsync(username : string, password : string, ct) : Task<SignedIn?>
+  }
+  class ChangePasswordService {
+    + ChangePasswordAsync(username : string, currentPassword : string, newPassword : string, ct) : Task<SignedIn?>
+  }
+  class OrganizerAccountSeeder {
+    + CreateMissingAsync(accounts : IEnumerable<InitialAccount>, ct) : Task<int>
+  }
+  interface IOrganizerRepository {
+    + GetByUsernameAsync(username : string, ct) : Task<Organizer?>
+    + AddAsync(organizer : Organizer, ct) : Task
+    + UpdateAsync(organizer : Organizer, ct) : Task
+  }
+  interface IPasswordHasher {
+    + Hash(password : string) : string
+    + Verify(hash : string, password : string) : bool
+  }
+  interface ITokenIssuer {
+    + Issue(organizer : Organizer) : IssuedToken
+  }
+  class IssuedToken <<record>> {
+    Token : string
+    ExpiresAt : DateTime
+  }
+  class SignedIn <<record>> {
+    Token : string
+    ExpiresAt : DateTime
+    MustChangePassword : bool
+  }
+  class InitialAccount <<record>> {
+    Username : string
+    InitialPassword : string
+  }
+}
+
+package "CrowdControl.Domain" <<ref>> {
+  class "Boundary" as CBoundary
+  class "Event" as CEvent
+  class "HistoryEntry" as HistoryEntry
+  class "Organizer" as Organizer
+  class "Zone" as CZone
+  class "ZoneHistoryEntry" as ZoneHistoryEntry
+}
+
+CReceive ..|> IReceivePositionUseCase
+CReceive ..> PositionReceived
+CReceive --> LiveEventMonitor : Add(...)
+EventService --> IEventRepository
+EventService --> IEventChangePublisher
+EventService --> ILiveEventMonitor
+EventService ..> CEvent : <<create>>
+EventService ..> CZone : <<create>>
+EventService ..> CEventNotFound : <<throws>>
+EventService ..> CZoneNotFound : <<throws>>
+LiveEventMonitor ..|> ILiveEventMonitor
+LiveEventMonitor --> "0..*" CEvent : kørende events
+LiveEventMonitor ..> GridAggregator : <<create>>
+LiveEventMonitor ..> LiveCounts : <<create>>
+LiveCounts --> "1" CEvent : Event
+LiveCounts *-- "0..*" ZoneLiveCount : Zones
+LiveOverviewService --> LiveEventMonitor
+LiveOverviewService --> IEventRepository
+GridAggregator --> "0..*" CZone
+GridAggregator ..> CBoundary : Contains(punkt)
+GridAggregator ..> HeatmapSnapshot : <<create>>
+HeatmapSnapshot *-- "0..*" GridCell : Cells
+HeatmapSnapshot *-- "0..*" ZoneCount : Zones
+RecordHistoryService --> LiveEventMonitor : CountRunningEvents()
+RecordHistoryService --> HistorySlots
+RecordHistoryService --> IHistoryRepository
+HistorySlots ..> LiveEventMonitor : WindowFor()
+RecordHistoryService ..> HistoryEntry : <<create>>
+RecordHistoryService ..> ZoneHistoryEntry : <<create>>
+DeleteExpiredHistoryService --> IHistoryRepository
+DeleteExpiredHistoryService --> IEventRepository
+DeleteExpiredHistoryService ..> ExpiredDataDeleted : <<create>>
+HistoryService --> IEventRepository
+HistoryService --> IHistoryRepository
+HistoryService ..> EventHistory : <<create>>
+HistoryService ..> HistoryPeaks : <<create>>
+HistoryService ..> CEventNotFound : <<throws>>
+EventHistory *-- "0..*" HistoryMoment : Entries
+HistoryMoment --> "0..*" ZoneHistoryEntry : Zones
+HistoryPeaks --> "0..1" HistoryEntry : Event
+HistoryPeaks --> "0..*" ZoneHistoryEntry : Zones
+ChangePasswordService --> IOrganizerRepository
+ChangePasswordService --> IPasswordHasher
+ChangePasswordService --> ITokenIssuer
+ChangePasswordService ..> SignedIn : <<create>>
+ChangePasswordService ..> Organizer : ChangePassword()
+SignInService --> IOrganizerRepository
+SignInService --> IPasswordHasher
+SignInService --> ITokenIssuer
+SignInService ..> SignedIn : <<create>>
+OrganizerAccountSeeder --> IOrganizerRepository
+OrganizerAccountSeeder --> IPasswordHasher
+OrganizerAccountSeeder ..> Organizer : <<create>>
+IOrganizerRepository ..> Organizer
+ITokenIssuer ..> IssuedToken
+
+note "PosData sendes som JSON via RabbitMQ og læses\nsom PositionReceived (samme felter).\nKontrakt: PositionReceived.v1.json" as N1
+N1 .. PositionReceived
+
+@enduml

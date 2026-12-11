@@ -1,0 +1,124 @@
+@startuml klassediagram-dashboard-adapters
+' Class diagram for dashboard (C#), layer Adapters, drawn from the code as it is now.
+' One package per Maven module / .NET project. A relation is drawn in the diagram of the class it starts from;
+' classes from other layers are shown by name only, in grey packages.
+' Left out: demo data (DemoCatalogue etc.), EF Core configurations and migrations, Program.cs,
+' App.razor and generated attributes. class-diagram.asta holds the same diagrams in Astah.
+!include ../../styles/class-style.iuml
+left to right direction
+
+title Klassediagram – dashboard (C#): Adapters
+
+package "CrowdControl.Dashboard.Adapters" {
+  class SignalRHeatmapFeed {
+    - _hub : HubConnection?
+    + {static} RetryInterval : TimeSpan = 5 s
+  }
+  class FakeHeatmapFeed {
+    - _interval : TimeSpan
+    - _random : Random
+    + NextSnapshot(demoEvent : EventDto?) : HeatmapSnapshotDto
+  }
+  class SimulatedHeatmapFeed {
+    + Follow(eventId : Guid) : void
+    + NextSnapshot(e : EventDto) : HeatmapSnapshotDto
+    + NextSnapshotsAsync(ct : CancellationToken) : Task<IReadOnlyList<HeatmapSnapshotDto>>
+    + {static} ProfileFor(zoneId : Guid) : (Level : double, Swing : double)
+  }
+  class HttpEventsApi {
+    - _api : ApiAddress
+    - _httpClient : HttpClient
+    + {static} NormalizeKeys(errors) : IReadOnlyDictionary<string, string[]>
+  }
+  class FakeEventsApi {
+    - _events : List<EventDto>
+  }
+  class HttpHistoryApi {
+    - _api : ApiAddress
+    - _httpClient : HttpClient
+  }
+  class FakeHistoryApi {
+    - _events : IEventsApi
+  }
+  class FakeSmukfest <<static>> {
+    + {static} Stages : IReadOnlyList<Stage>
+    + {static} Area() : List<GeoPointDto>
+    + {static} Zones() : List<ZoneDto>
+  }
+  class Polygons <<static>> {
+    + {static} Contains(area, latitude, longitude) : bool
+  }
+  class ApiAddress <<record>> {
+    BaseUrl : Uri
+    + {static} From(template : string?, dashboardAddress : Uri) : ApiAddress
+    + Resolve(path : string) : Uri
+  }
+  class HttpAuthApi {
+    - _api : ApiAddress
+    - _httpClient : HttpClient
+  }
+  class FakeAuthApi {
+    + {static} Username : string = "organizer"
+    + {static} MinPasswordLength : int = 10
+    - _password : string?
+  }
+  class AuthorizationMessageHandler {
+    # SendAsync(request, ct) : Task<HttpResponseMessage>
+  }
+  class ServiceCollectionExtensions <<static>> {
+    + {static} AddDataMode() : IServiceCollection
+    + {static} AddHeatmapFeed(api : ApiAddress) : IServiceCollection
+    + {static} AddEventsApi(api : ApiAddress) : IServiceCollection
+    + {static} AddHistoryApi(api : ApiAddress) : IServiceCollection
+    + {static} AddAuthApi(api : ApiAddress) : IServiceCollection
+  }
+}
+
+package "CrowdControl.Dashboard.Core" <<ref>> {
+  class "CurrentDataMode" as CurrentDataMode
+  interface "IAuthApi" as IAuthApi
+  interface "IEventsApi" as IEventsApi
+  interface "IHeatmapFeed" as IHeatmapFeed
+  interface "IHistoryApi" as IHistoryApi
+  interface "ISessionExpirationNotifier" as ISessionExpirationNotifier
+  interface "ITokenSource" as ITokenSource
+  class "ValidationProblemDto" as ValidationProblemDto
+}
+
+SignalRHeatmapFeed ..|> IHeatmapFeed
+SignalRHeatmapFeed --> ApiAddress
+FakeHeatmapFeed ..|> IHeatmapFeed
+FakeHeatmapFeed --> IEventsApi
+SimulatedHeatmapFeed ..|> IHeatmapFeed
+SimulatedHeatmapFeed --> IEventsApi
+SimulatedHeatmapFeed ..> Polygons
+HttpEventsApi ..|> IEventsApi
+HttpEventsApi --> ApiAddress
+HttpEventsApi ..> ValidationProblemDto : 400
+FakeEventsApi ..|> IEventsApi
+FakeEventsApi ..> FakeSmukfest
+HttpHistoryApi ..|> IHistoryApi
+HttpHistoryApi --> ApiAddress
+HttpHistoryApi ..> ValidationProblemDto : 400
+FakeHistoryApi ..|> IHistoryApi
+FakeHistoryApi --> IEventsApi
+FakeHistoryApi ..> FakeSmukfest
+FakeHeatmapFeed ..> FakeSmukfest
+ServiceCollectionExtensions ..> CurrentDataMode : <<create>>
+ServiceCollectionExtensions ..> SignalRHeatmapFeed : DataMode
+ServiceCollectionExtensions ..> SimulatedHeatmapFeed : DataMode
+ServiceCollectionExtensions ..> FakeHeatmapFeed : DataMode
+ServiceCollectionExtensions ..> HttpEventsApi : DataMode
+ServiceCollectionExtensions ..> FakeEventsApi : DataMode
+ServiceCollectionExtensions ..> HttpHistoryApi : DataMode
+ServiceCollectionExtensions ..> FakeHistoryApi : DataMode
+ServiceCollectionExtensions ..> HttpAuthApi : DataMode
+ServiceCollectionExtensions ..> FakeAuthApi : DataMode
+HttpAuthApi ..|> IAuthApi
+HttpAuthApi --> ApiAddress
+FakeAuthApi ..|> IAuthApi
+AuthorizationMessageHandler --> ITokenSource
+AuthorizationMessageHandler --> ISessionExpirationNotifier : 401
+SignalRHeatmapFeed --> ITokenSource : access_token
+
+@enduml

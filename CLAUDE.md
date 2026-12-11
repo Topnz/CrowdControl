@@ -6,7 +6,7 @@ Architecture, rules and open items for CrowdControl (SEP3). Loaded in every sess
 >
 > **Sprint 6 is done** (ID-37, 38: history, merged, §9.19; the review of all code and docs is merged too, PR #93, §9.20). **The next sprint is not known here: ask the user which stories it holds (and their Jira subtasks) before starting anything** (§10).
 >
-> **First in every session:** `git fetch`, merge `origin/main` into your branch, then `git log --stat <last checked>..origin/main -- processing-server/src dashboard/src ingestion-server mobile-app contracts`; for each commit that changes something a diagram describes (controllers, endpoints, services, ports, pages, components, `contracts/`, tables, RabbitMQ messages), add it to the story's list. Last checked: `e417df1` (2026-12-11); the diagrams match the code up to there.
+> **First in every session:** `git fetch`, merge `origin/main` into your branch, then `git log --stat <last checked>..origin/main -- processing-server/src dashboard/src ingestion-server mobile-app contracts`; for each commit that changes something a diagram describes (controllers, endpoints, services, ports, pages, components, `contracts/`, tables, RabbitMQ messages), add it to the story's list. Last checked: `df1ec74` (2026-12-11); the diagrams match the code up to there.
 >
 > **Open items:**
 > - **Jira:** sprint 4–6 stories and subtasks can go to Done (ID-20, 26; ID-34, 19, 27, 30, 31, 32, ID-230; ID-37, 38: ask for their subtasks); copy the story texts approved on 2026-12-10 (incl. ID-37 reworded, §9.19) from `user-stories.md` into Jira (`decisions.md` §9.18).
@@ -16,7 +16,7 @@ Architecture, rules and open items for CrowdControl (SEP3). Loaded in every sess
 > - **Load test** (dev tool, §9.22): the desktop runs are still to be noted in `docs/architecture/test/benchmark-pipeline.md`; the user clears the test's counts from Neon's history.
 > - **Found in the review, not fixed (ask first):** the DUMMY organizer name, address and CVR in `mobile-app/index.html`; "Not implemented yet: zones on Create Event and the Move points tool" in `EventEditor.razor`.
 > - **Texts that name the system's parts** ("Is the Api running?" etc., 16 places): fix later on their own branch (§10); ask which story first.
-> - **Split the diagrams** (raised 2026-12-10): `klassediagram-system.puml` (over 5000 × 12000 px), the dashboard diagram in `class-diagram.asta` and `c3-dashboard.drawio` are too crowded. **Ask the user first:** which diagrams, how to split (per package/layer or per use case like `design/c4/`), and whether the two class diagrams must still match one to one. Then propose the split as a list.
+> - **Diagram split by layer** (branch `docs/split-diagrams`, `decisions.md` §9.23): done and pushed as a PR; merge it when the team has looked at it.
 > - Open team questions: §9.13.
 >
 > **Branches:** one branch per story from `main`, no stacking (§9.1; to try two together, merge them into a local branch never pushed). A story's diagrams go on its branch, or a docs branch if the code is merged. The PR names the story.
@@ -27,9 +27,9 @@ Architecture, rules and open items for CrowdControl (SEP3). Loaded in every sess
 > - Show only finished stories and the current sprint; nothing dashed for backlog stories.
 > - For each diagram: read the code, list every difference, show the list to the user, then fix step by step. The code is the truth (if it looks wrong, say so and leave the diagram).
 > - Danish text, code names in code spelling, quoted UI text in English (§10).
-> - Render every changed file into the scratchpad and look at the PNG: PlantUML with `java -DPLANTUML_LIMIT_SIZE=16384 -jar <plantuml.jar> -tpng -o <scratchpad> <file>.puml` (without the flag the class diagram is cut at 4096 px; no jar? download `net.sourceforge.plantuml:plantuml-mit` from Maven Central into the scratchpad), drawio with draw.io's `-x -f png`. Commit PNGs only where the folder already has them.
-> - **Astah (`.asta`)** is edited with the Astah API (a small Java program with Astah's JRE: `ProjectAccessor.open`, `TransactionManager`, `BasicModelEditor`, `save`; delete the `.asta.bak`) and rendered with `astah-command -image all`. C4 level 4 is drawn in Astah as UML class diagrams.
-> - **Both class diagrams are kept and must match:** `klassediagram-system.puml` and `class-diagram.asta`.
+> - Render every changed file into the scratchpad and look at the PNG: PlantUML with `java -DPLANTUML_LIMIT_SIZE=16384 -jar <plantuml.jar> -tpng -o <scratchpad> <file>.puml` (no jar? download `net.sourceforge.plantuml:plantuml-mit` from Maven Central into the scratchpad; Graphviz is needed for the class diagrams' right-angle lines, set `GRAPHVIZ_DOT` if `dot` is not on the PATH), drawio with draw.io's `-x -f png`. Commit PNGs only where the folder already has them.
+> - **Astah (`.asta`)** is edited with the Astah API (a small Java program with Astah's JRE: `ProjectAccessor.open`, `TransactionManager`, `BasicModelEditor`/`ClassDiagramEditor`, `save`; delete the `.asta.bak`) and rendered with `astah-command -image all`. Links get `line.shape` = `line_right_angle`, or corner points with `setAllPoints`. C4 level 4 is drawn in Astah as UML class diagrams.
+> - **Both class diagrams are kept and must match, one diagram per layer** (§9.23): the `klassediagram-*.puml` files and the diagrams of the same title in `class-diagram.asta`. A class is defined once, in its layer; a relation is drawn in the diagram of the class it starts from; classes from other layers are shown by name in grey packages. Implemented interfaces are realizations.
 > - **EER and GR** follow the team's notation (EER: natural keys `{PK}`/`{PPK}`; GR: keys and `{FK}` as constraints) and mirror main-db, not the code: change only what the database changed, never the notation; ask before touching keys, weak entities or multiplicities.
 
 ---
@@ -185,9 +185,9 @@ dotnet user-secrets set "ConnectionStrings:MainDb" "postgresql://<user>:<passwor
 
 The URL contains the password: **never** in this file, git or the chat; the user pastes it only in their own terminal (keep the quotes). Direct connection, not the pooler. Neon is shared: test data created there is seen by the team, so delete it afterwards or use a local database.
 
-**Diagram tools:** PlantUML jar from Rider's plugin (Linux `~/.local/share/JetBrains/Rider2026.2/plantuml4idea/lib/plantuml-mit-*.jar`; Windows `%APPDATA%/JetBrains/Rider2026.2/plugins/plantuml4idea/lib/`). Astah Professional (Windows, `C:/Program Files/astah-professional`): `"$A/jre/bin/java" -Xshare:off -cp "$A/astah-api.jar;$A/astah-pro.jar" Edit.java <file>.asta`; render with `astah-command.bat -image all -f <file>.asta -t png -o <scratchpad>`.
+**Diagram tools:** PlantUML jar from Rider's plugin (Linux `~/.local/share/JetBrains/Rider2026.2/plantuml4idea/lib/plantuml-mit-*.jar`; Windows `%APPDATA%/JetBrains/Rider2026.2/plugins/plantuml4idea/lib/`) and Graphviz for right-angle lines. Astah Professional (Windows, `C:/Program Files/astah-professional`): `"$A/jre/bin/java" -Xshare:off -cp "$A/astah-api.jar;$A/astah-pro.jar" Edit.java <file>.asta`; render with `astah-command.bat -image all -f <file>.asta -t png -o <scratchpad>`. On Linux: `drawio` is a snap and cannot write to `/tmp` (export to a folder in home); Astah is in `/usr/lib/astah_professional` and needs Java 25 (`PATH=/usr/lib/jvm/temurin-25-jdk-amd64/bin:$PATH astah-command.sh -image all -f <file>.asta -t png -o <dir>`).
 
-**Machine state** (the user's Windows machine): .NET 10 SDK, Docker Desktop, Astah Professional, draw.io and `gh` are installed; no PlantUML jar or Node.js. In Git Bash, `gh` is `"/c/Program Files/GitHub CLI/gh.exe"` and `dotnet` is only on PowerShell's PATH.
+**Machine state** (the user's Windows machine): .NET 10 SDK, Docker Desktop, Astah Professional, draw.io, Graphviz (`C:/Program Files/Graphviz/bin/dot.exe`, not on Git Bash's PATH) and `gh` are installed; no PlantUML jar or Node.js. In Git Bash, `gh` is `"/c/Program Files/GitHub CLI/gh.exe"` and `dotnet` is only on PowerShell's PATH.
 
 **Build pitfall:** with Rider open on the solution (or after a crash), `dotnet build` can hang or fail with "Internal CLR error" and `dotnet test` run an old DLL. Run `dotnet build-server shutdown`, build with `-nodeReuse:false -p:UseSharedCompilation=false`, then `dotnet test --no-build`, and check the test count.
 

@@ -1,0 +1,333 @@
+@startuml klassediagram-ingestion
+' Class diagram for ingestion-server (Java), drawn from the code as it is now.
+' One package per Maven module / .NET project. A relation is drawn in the diagram of the class it starts from;
+' classes from other layers are shown by name only, in grey packages.
+' Left out: demo data (DemoCatalogue etc.), EF Core configurations and migrations, Program.cs,
+' App.razor and generated attributes. class-diagram.asta holds the same diagrams in Astah.
+!include ../../styles/class-style.iuml
+left to right direction
+
+title Klassediagram – ingestion-server (Java)
+
+package "domain" {
+  class "GeoPoint" as JGeoPoint {
+    - latitude : double
+    - longitude : double
+  }
+  class "Boundary" as JBoundary {
+    - polygon : Path2D.Double
+    + contains(point : GeoPoint) : boolean
+  }
+  class "Event" as JEvent {
+    ~ {static} MIN_TIME_BETWEEN_POSITIONS_PERCENT : int = 80
+    - id : UUID
+    - name : String
+    - startTime : Instant
+    - endTime : Instant
+    - sendInterval : Duration
+    + isActiveAt(time : Instant) : boolean
+    + minTimeBetweenPositions() : Duration
+    + accepts(position : Position) : boolean
+    + zonesContaining(point : GeoPoint) : List<Zone>
+  }
+  class "Zone" as JZone {
+    - id : UUID
+    - name : String
+    + contains(point : GeoPoint) : boolean
+  }
+  class "Position" as JPosition {
+    - accuracy : double
+    - timestamp : Instant
+  }
+  class "SessionId" as JSessionId {
+    - value : UUID
+    + {static} of(value : String) : SessionId
+  }
+  class "FilteredPosition" as JFiltered {
+    - eventId : UUID
+    - zoneIds : List<UUID>
+    + {static} from(event : Event, position : Position) : Optional<FilteredPosition>
+  }
+}
+
+package "application" {
+  interface ReceivePositionUseCase {
+    + receivePosition(position : Position, eventId : UUID) : void
+  }
+  class ReceivePositionService
+  interface GetEventInfoUseCase {
+    + getEventInfo(eventId : UUID) : Event
+  }
+  class GetEventInfoService {
+    - clock : Clock
+  }
+  interface SyncActiveEventsUseCase {
+    + sync() : int
+  }
+  class SyncActiveEventsService {
+    - localEventIds : Set<UUID>
+  }
+  interface ApplyEventChangeUseCase {
+    + eventCreatedOrUpdated(event : Event) : void
+    + eventDeleted(eventId : UUID) : void
+  }
+  class ApplyEventChangeService
+  interface DeleteEndedEventsUseCase {
+    + deleteEndedEvents() : int
+  }
+  class DeleteEndedEventsService {
+    - clock : Clock
+  }
+  interface ActiveEventRepository {
+    + findById(eventId : UUID) : Optional<Event>
+    + findAllIds() : Set<UUID>
+    + createOrReplace(event : Event) : void
+    + delete(eventId : UUID) : void
+    + deleteEndedBefore(time : Instant) : int
+  }
+  interface ActiveEventSource {
+    + fetchActiveEvents() : List<Event>
+  }
+  interface PositionPublisher {
+    + publish(filteredPosition : FilteredPosition) : void
+  }
+  interface RateLimiter {
+    + allow(sessionId : SessionId, minTimeBetween : Duration) : boolean
+  }
+  class OutsideActiveEventException <<exception>>
+  class RateLimitExceededException <<exception>>
+  class "EventNotFoundException" as JEventNotFound <<exception>>
+}
+
+package "adapter-rest-in" {
+  class PositionController {
+    + receivePosition(request : PositionRequest) : ResponseEntity<Void>
+  }
+  class PositionRequest <<record>> {
+    sessionId : UUID
+    eventId : UUID
+    latitude : Double
+    longitude : Double
+    accuracy : Double
+    timestamp : Instant
+    + toDomain() : Position
+  }
+  class EventInfoController {
+    + getEventInfo(eventId : UUID) : EventInfoResponse
+  }
+  class EventInfoResponse <<record>> {
+    eventId : UUID
+    name : String
+    startTime : Instant
+    endTime : Instant
+    sendIntervalSeconds : long
+    + {static} from(event : Event) : EventInfoResponse
+  }
+  class RestExceptionHandler {
+    + handleRateLimitExceeded(e) : ProblemDetail
+    + handleOutsideActiveEvent(e) : ProblemDetail
+    + handleEventNotFound(e) : ProblemDetail
+  }
+}
+
+package "adapter-rabbit-in" {
+  class EventChangeListener {
+    ~ {static} CREATED : String = "event.created"
+    ~ {static} UPDATED : String = "event.updated"
+    ~ {static} DELETED : String = "event.deleted"
+    + onMessage(message : Message) : void
+  }
+  class EventMessageMapper <<static>> {
+    ~ {static} toDomain(message : EventMessage) : Event
+  }
+  class EventChangesConfig {
+    + eventChangesExchange(name : String) : TopicExchange
+    + eventChangesQueue(name : String) : Queue
+    + eventChangesBinding(queue, exchange) : Binding
+  }
+  class EventMessage <<record>> {
+    eventId : UUID
+    name : String
+    startTime : Instant
+    endTime : Instant
+    sendIntervalSeconds : Integer
+  }
+  class ZoneMessage <<record>> {
+    zoneId : UUID
+    name : String
+  }
+  class GeoPointMessage <<record>> {
+    latitude : Double
+    longitude : Double
+  }
+  class EventDeletedMessage <<record>> {
+    eventId : UUID
+  }
+}
+
+package "adapter-rabbit-out" {
+  class RabbitPositionPublisher {
+    - queueName : String
+  }
+  class PosData <<record>> {
+    sessionId : UUID
+    eventId : UUID
+    zoneIds : List<UUID>
+    latitude : double
+    longitude : double
+    accuracy : double
+    timestamp : Instant
+    + {static} from(fp : FilteredPosition) : PosData
+  }
+  class MessagingConfig {
+    + positionsQueue(queueName : String) : Queue
+    + converter() : MessageConverter
+  }
+}
+
+package "adapter-persistence-jdbc" {
+  class JdbcActiveEventRepository {
+    - jdbc : JdbcClient
+  }
+  class EventRows <<static>> {
+    ~ {static} eventRow(rs, rowNum) : EventRow
+    ~ {static} cornerRow(rs, rowNum) : CornerRow
+    ~ {static} zoneRow(rs, rowNum) : ZoneRow
+    ~ {static} toBoundary(corners : List<CornerRow>) : Boundary
+  }
+}
+
+package "adapter-processing-client" {
+  class ProcessingActiveEventSource {
+    - restClient : RestClient
+    + fetchActiveEvents() : List<Event>
+  }
+  class EventMapper <<static>> {
+    ~ {static} toDomain(dto : EventDto) : Event
+  }
+  class "EventDto" as JEventDto <<record>> {
+    eventId : UUID
+    name : String
+    startTime : Instant
+    endTime : Instant
+    sendIntervalSeconds : int
+  }
+  class "ZoneDto" as JZoneDto <<record>> {
+    zoneId : UUID
+    name : String
+  }
+  class "GeoPointDto" as JGeoPointDto <<record>> {
+    latitude : double
+    longitude : double
+  }
+}
+
+package "adapter-in-memory" {
+  class InMemoryActiveEventRepository {
+    - activeEvents : Map<UUID, Event>
+  }
+  class InMemoryRateLimiter {
+    ~ {static} CLEANUP_INTERVAL : Duration
+    - nextAllowed : Map<SessionId, Instant>
+    - clock : Clock
+  }
+  class LoggingPositionPublisher
+  class EmptyActiveEventSource
+  class DemoEventSeeder {
+    - eventId : UUID
+    - sendInterval : Duration
+    - duration : Duration
+  }
+}
+
+package "bootstrap" {
+  class IngestionServerApplication
+  class UseCaseConfig
+  class SchedulingConfig
+  class ActiveEventSync {
+    + run(args : ApplicationArguments) : void
+  }
+  class EndedEventCleaner {
+    ~ deleteEndedEvents() : void
+  }
+  class EventDbLogger {
+    ~ {static} describe(jdbcUrl : String) : String
+  }
+  class MobileAppLinks {
+    + print(label : String, baseUrl : String) : void
+  }
+  class LocalLinkPrinter
+  class CloudflareTunnel
+}
+
+JBoundary "1" o-- "3..*" JGeoPoint : geoPoints
+JEvent "1" *-- "1" JBoundary : perimeter
+JEvent "1" *-- "0..*" JZone : zones
+JZone "1" *-- "1" JBoundary : boundary
+JPosition --> "1" JSessionId
+JPosition --> "1" JGeoPoint
+JFiltered --> "1" JPosition
+ReceivePositionService ..|> ReceivePositionUseCase
+ReceivePositionService --> RateLimiter
+ReceivePositionService --> ActiveEventRepository
+ReceivePositionService --> PositionPublisher
+ReceivePositionService ..> OutsideActiveEventException : <<throws>>
+ReceivePositionService ..> RateLimitExceededException : <<throws>>
+GetEventInfoService ..|> GetEventInfoUseCase
+GetEventInfoService --> ActiveEventRepository
+GetEventInfoService ..> JEventNotFound : <<throws>>
+SyncActiveEventsService ..|> SyncActiveEventsUseCase
+SyncActiveEventsService --> ActiveEventSource
+SyncActiveEventsService --> ActiveEventRepository
+ApplyEventChangeService ..|> ApplyEventChangeUseCase
+ApplyEventChangeService --> ActiveEventRepository
+DeleteEndedEventsService ..|> DeleteEndedEventsUseCase
+DeleteEndedEventsService --> ActiveEventRepository
+PositionController --> ReceivePositionUseCase
+PositionController ..> PositionRequest
+EventInfoController --> GetEventInfoUseCase
+EventInfoController ..> EventInfoResponse
+EventChangeListener --> ApplyEventChangeUseCase
+EventChangeListener ..> EventMessageMapper
+EventChangeListener ..> EventDeletedMessage
+EventMessageMapper ..> EventMessage
+EventMessageMapper ..> JEvent : <<create>>
+EventMessage *-- "3..*" GeoPointMessage : area
+EventMessage *-- "0..*" ZoneMessage : zones
+ZoneMessage *-- "3..*" GeoPointMessage : area
+RabbitPositionPublisher ..|> PositionPublisher
+RabbitPositionPublisher ..> PosData
+JdbcActiveEventRepository ..|> ActiveEventRepository
+JdbcActiveEventRepository ..> EventRows
+ProcessingActiveEventSource ..|> ActiveEventSource
+ProcessingActiveEventSource ..> EventMapper
+EventMapper ..> JEventDto
+EventMapper ..> JEvent : <<create>>
+JEventDto *-- "3..*" JGeoPointDto : area
+JEventDto *-- "0..*" JZoneDto : zones
+JZoneDto *-- "3..*" JGeoPointDto : area
+LoggingPositionPublisher ..|> PositionPublisher
+InMemoryActiveEventRepository ..|> ActiveEventRepository
+InMemoryRateLimiter ..|> RateLimiter
+EmptyActiveEventSource ..|> ActiveEventSource
+DemoEventSeeder --> ActiveEventRepository
+UseCaseConfig ..> ReceivePositionService : <<create>>
+UseCaseConfig ..> GetEventInfoService : <<create>>
+UseCaseConfig ..> SyncActiveEventsService : <<create>>
+UseCaseConfig ..> ApplyEventChangeService : <<create>>
+UseCaseConfig ..> DeleteEndedEventsService : <<create>>
+ActiveEventSync --> SyncActiveEventsUseCase
+EndedEventCleaner --> DeleteEndedEventsUseCase
+LocalLinkPrinter --> MobileAppLinks
+CloudflareTunnel --> MobileAppLinks
+
+note "PosData sendes som JSON via RabbitMQ og læses\nsom PositionReceived (samme felter).\nKontrakt: PositionReceived.v1.json" as N1
+N1 .. PosData
+
+note "EventMessage (C#) sendes på exchange event-changes\nog læses som EventMessage (Java).\nKontrakter: EventCreated/-Updated/-Deleted.v1.json" as N7
+N7 .. EventMessage
+
+note "Api'ens EventDto læses af ingestion som EventDto\n(GET /events/active). Kontrakt: Event i common.v1.json" as N4
+N4 .. JEventDto
+
+@enduml

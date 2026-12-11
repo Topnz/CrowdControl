@@ -1,0 +1,73 @@
+@startuml klassediagram-processing-domain
+' Class diagram for processing-server (C#), layer Domain, drawn from the code as it is now.
+' One package per Maven module / .NET project. A relation is drawn in the diagram of the class it starts from;
+' classes from other layers are shown by name only, in grey packages.
+' Left out: demo data (DemoCatalogue etc.), EF Core configurations and migrations, Program.cs,
+' App.razor and generated attributes. class-diagram.asta holds the same diagrams in Astah.
+!include ../../styles/class-style.iuml
+left to right direction
+
+title Klassediagram – processing-server (C#): Domain
+
+package "CrowdControl.Domain" {
+  class "GeoPoint" as CGeoPoint {
+    + Latitude : double {-90..90}
+    + Longitude : double {-180..180}
+  }
+  class "Boundary" as CBoundary {
+    + GeoPoints : IReadOnlyList<GeoPoint>
+    + Boundary(points : IEnumerable<GeoPoint>)
+    + Contains(point : GeoPoint) : bool
+    + Contains(other : Boundary) : bool
+    - {static} HasCrossingEdges(points) : bool
+    - {static} SegmentsCross(p1, p2, q1, q2) : bool
+  }
+  class "Event" as CEvent {
+    + Id : Guid
+    + Name : string
+    + StartTime : DateTime
+    + EndTime : DateTime
+    + SendInterval : int
+    + Event(name, startTime, endTime, sendInterval, perimeter)
+    + Update(name, startTime, endTime, sendInterval, perimeter) : void
+    + AssignId(id : Guid) : void
+    + AddZone(zone : Zone) : void
+    + EditZone(zone : Zone) : bool
+    + RemoveZone(zoneId : Guid) : bool
+  }
+  class "Zone" as CZone {
+    + Id : Guid
+    + Name : string
+    + Capacity : int?
+    + Zone(id, name, boundary, capacity = null)
+  }
+  class HistoryEntry {
+    + EventId : Guid
+    + Timestamp : DateTime
+    + ParticipantCount : int
+  }
+  class ZoneHistoryEntry {
+    + ZoneId : Guid
+    + Timestamp : DateTime
+    + ParticipantCount : int
+  }
+  class Organizer {
+    + {static} MinPasswordLength : int = 10
+    + Username : string
+    + PasswordHash : string
+    + MustChangePassword : bool
+    + ChangePassword(newPassword : string, hash : Func<string, string>) : void
+  }
+}
+
+CBoundary "1" o-- "3..*" CGeoPoint
+CEvent "1" *-- "1" CBoundary : Perimeter
+CEvent "1" *-- "0..*" CZone : Zones
+CZone "1" *-- "1" CBoundary : Boundary
+HistoryEntry --> "1" CEvent : EventId
+ZoneHistoryEntry --> "1" CZone : ZoneId
+
+note "Boundary: mindst 3 hjørner; kanterne krydser ikke hinanden.\nContains(punkt): kanten tæller som inde.\nContains(område): alle hjørner inde, ingen kant krydser ud.\nAddZone/EditZone: zonen ligger i Perimeter, navnet er unikt\n(store/små bogstaver ens), zoner må overlappe." as N6
+N6 .. CBoundary
+
+@enduml
