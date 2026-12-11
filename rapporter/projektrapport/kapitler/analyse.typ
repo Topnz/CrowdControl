@@ -293,16 +293,18 @@ Handlingerne er farvet efter, hvem der udfører dem: blå for systemet, grøn fo
 Forudsætningen og postbetingelsen fra use-case-beskrivelsen er vist som noter ved start- og slutknuden.
 De øvrige aktivitetsdiagrammer findes i Bilag G.
 
-// Diagrammet fylder en hel side: det står øverst på en side (placement: top) og
-// er 4 mm bredere end tekstområdet i hver side (pad med negativ x), så der ikke
-// er plads til en linje tekst under det. width og height skrives med vilje her,
-// så skabelonens grænse for billedhøjde ikke gør det mindre.
-#figure(
-  pad(x: -0.4cm, image("../billeder/aktivitetsdiagram-administrer-event.png", width: 100%, height: auto)),
-  kind: image,
-  placement: top,
-  caption: [Aktivitetsdiagram for Administrér event.],
-) <fig:aktivitet-administrer-event>
+// Diagrammet fylder en hel side: det flyder til toppen af næste side (place med
+// float), mens teksten efter det fylder resten af den aktuelle side. Det er 4 mm
+// bredere end tekstområdet i hver side (pad med negativ x), så der ikke er plads
+// til en linje tekst under det. width og height skrives med vilje her, så
+// skabelonens grænse for billedhøjde ikke gør det mindre.
+#place(top, float: true)[
+  #figure(
+    pad(x: -0.4cm, image("../billeder/aktivitetsdiagram-administrer-event.png", width: 100%, height: auto)),
+    kind: image,
+    caption: [Aktivitetsdiagram for Administrér event.],
+  ) <fig:aktivitet-administrer-event>
+]
 
 Følgende er bemærkelsesværdigt ved diagrammet:
 
