@@ -288,10 +288,32 @@ Det ses fx ved ID-20, der handler om arrangørens overblik over antal deltagere 
 
 == Aktivitetsdiagrammer <aktivitetsdiagrammer>
 
-XXX Note: Vis kun aktivitetsdiagrammet for ID-7 Administrér event; resten i bilag.
-Beskriv det som i 2. semester ("Følgende er bemærkelsesværdigt"): beslutningsnoden med tre grene (opret, redigér, slet), valideringsløkkerne tilbage til input, kaldet til ID-8 Administrér Zone, noten om 30 sekunder og slutningen, der viser eventet med eller uden positionsdata.
-Tjek ordlyden mod koden: positioner gemmes aldrig, så det, der slettes med eventet, er dets historik, ikke positionsdata.
-ID-13 kræver også, at sluttiden ligger i fremtiden; den fejl mangler i diagrammets vagter.
+Aktivitetsdiagrammet i @fig:aktivitet-administrer-event viser forløbet i use-casen Administrér event fra @tab:uc-administrer-event.
+Handlingerne er farvet efter, hvem der udfører dem: blå for systemet, grøn for arrangøren og gul for et skift til en anden use-case.
+Forudsætningen og postbetingelsen fra use-case-beskrivelsen er vist som noter ved start- og slutknuden.
+De øvrige aktivitetsdiagrammer findes i Bilag G.
+
+// Diagrammet fylder en hel side: det står øverst på en side (placement: top) og
+// er 4 mm bredere end tekstområdet i hver side (pad med negativ x), så der ikke
+// er plads til en linje tekst under det. width og height skrives med vilje her,
+// så skabelonens grænse for billedhøjde ikke gør det mindre.
+#figure(
+  pad(x: -0.4cm, image("../billeder/aktivitetsdiagram-administrer-event.png", width: 100%, height: auto)),
+  kind: image,
+  placement: top,
+  caption: [Aktivitetsdiagram for Administrér event.],
+) <fig:aktivitet-administrer-event>
+
+Følgende er bemærkelsesværdigt ved diagrammet:
+
+- Efter oversigten deler to beslutningsknuder forløbet i tre grene for opret, redigér og slet, svarende til scenarie A, B og C i use-case-beskrivelsen.
+- I grenene for opret og redigér valideres oplysningerne og området hver for sig, og ved en fejl går forløbet i en løkke tilbage til arrangørens handling, svarende til ALT 1–4.
+- Før arrangøren bekræfter, kan forløbet skifte til ID-8 Administrér zone, svarende til ALT 5 og «extend»-relationen i use-casediagrammet.
+- Noten om, at ændringer træder i kraft inden for 30 sekunder, binder diagrammet til ID-23 og NFR-P3. Den står ved gemningen i redigér-grenen, men kravet gælder også for et nyoprettet event.
+- Grenene for opret og redigér samles igen, og eventet vises med eller uden data, afhængigt af om det er aktivt (ALT 7), mens slet-grenen går direkte til slutknuden.
+- Muligheden for at annullere er vist som én note frem for en udgang fra hvert trin, så diagrammet forbliver overskueligt.
+
+Grenen for opret event er grundlaget for system-sekvensdiagrammet i @ssd, der viser de samme trin som udveksling mellem arrangøren og systemet.
 
 == System-sekvensdiagrammer <ssd>
 
