@@ -24,4 +24,6 @@
 
 = Konklusion
 
-#lorem(10)
+XXX Note: Besvar problemformuleringen direkte, del for del: realtidsoverblik over persontæthed, støtte til arrangørens beslutninger akut og ved efterfølgende planlægning, og beskyttelse af positionsdata.
+Opsummér kort metoden og resultatet: alle user stories er implementeret og testet på flere niveauer, og hvad belastningstesten viste.
+Ingen nye oplysninger, som ikke står tidligere i rapporten.

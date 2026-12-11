@@ -29,4 +29,5 @@
 // Tilføj bilag med #bilag("bogstav", [beskrivelse og placering]), f.eks.
 // #bilag("A", [Mødereferater (C. Scrum > C.2 Møder)])
 
-#lorem(10)
+XXX Note: Bilag som i 2. semester, med sti til mappen i afleveringen: projektbeskrivelse, user stories og use cases, personaer, aktivitetsdiagrammer, SSD'er, C4- og klassediagrammer, sekvensdiagrammer, kommunikationsprotokoller, EER og GR, systemtests og belastningstest.
+Brug `#bilag("A", [...])`, og henvis til dem fra teksten som (Bilag A).
