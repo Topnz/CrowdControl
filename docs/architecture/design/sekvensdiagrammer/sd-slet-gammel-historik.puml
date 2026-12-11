@@ -1,0 +1,60 @@
+@startuml sd-slet-gammel-historik
+!include ../../styles/astah-style.iuml
+title SD: Slet data automatisk efter 24 måneder (ID-39)
+
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "ExpiredHistoryCleaner\n(BackgroundService)" as Cleaner
+    participant "DeleteExpiredHistoryService" as Svc
+    participant "EfHistoryRepository\n(IHistoryRepository)" as HRepo
+    participant "EfEventRepository\n(IEventRepository)" as ERepo
+end box
+database "Main Database" as Db
+box "Ingestion-server (Spring Boot)" #FFFFFF
+    participant "EndedEventCleaner\n(@Scheduled)" as ICleaner
+    participant "DeleteEndedEventsService" as ISvc
+    participant "JdbcActiveEventRepository\n(ActiveEventRepository)" as IRepo
+end box
+database "Event-database" as EDb
+
+== Processing-server: ved opstart og derefter én gang i døgnet ==
+loop ved opstart, derefter hvert døgn (PeriodicTimer)
+    Cleaner -> Cleaner : nyt scope (ny DbContext)
+    Cleaner -> Svc : DeleteExpiredAsync(DateTime.UtcNow)
+    Svc -> Svc : cutoff = CutoffFor(nu) = nu - 24 måneder\n(RetentionMonths = 24)
+    Svc -> HRepo : DeleteOlderThanAsync(cutoff)
+    HRepo -> Db : DELETE FROM zone_history_entries WHERE timestamp < cutoff;\nDELETE FROM history_entries WHERE timestamp < cutoff\n(ExecuteDeleteAsync)
+    HRepo --> Svc : antal historikrækker
+    Svc -> ERepo : DeleteEndedBeforeAsync(cutoff)
+    ERepo -> Db : DELETE FROM events WHERE end_time < cutoff\n(ON DELETE CASCADE: område, zoner, zonernes hjørner og historik)
+    ERepo --> Svc : antal events
+    Svc --> Cleaner : ExpiredDataDeleted(events, historyEntries)
+    Cleaner -> Cleaner : LogInformation(antal slettede)
+    opt databasen svarer ikke
+        Cleaner -> Cleaner : LogError; prøves igen næste døgn
+    end
+end
+note right of Svc
+  Historikken slettes først, så antallet ikke
+  afhænger af kaskaden. Der sendes ingen besked
+  til ingestion-serveren: et event, der sluttede for
+  24 måneder siden, er allerede slettet dér.
+end note
+
+== Ingestion-server: ved opstart og derefter hver time (§9.5) ==
+loop initialDelay = 0, derefter hver crowdcontrol.cleanup.interval (1h)
+    ICleaner -> ISvc : deleteEndedEvents()
+    ISvc -> IRepo : deleteEndedBefore(clock.instant())
+    IRepo -> EDb : DELETE FROM events WHERE end_time < nu\n(område og zoner slettes med kaskade)
+    IRepo --> ISvc : antal
+    ISvc --> ICleaner : antal
+    opt event-db svarer ikke (DataAccessException)
+        ICleaner -> ICleaner : log.warn; prøves igen ved næste kørsel
+    end
+end
+
+note over Cleaner, ERepo
+  Arrangøren skal ikke gøre noget (ID-39). Opbevaringstiden
+  står som fast tekst på samtykkesiden og under Settings.
+end note
+
+@enduml

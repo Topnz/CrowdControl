@@ -8,18 +8,16 @@ public class Boundary
 {
     private List<GeoPoint> _geoPoints = [];
 
+    /// <summary>The corners in drawing order.</summary>
     public IReadOnlyList<GeoPoint> GeoPoints => _geoPoints.AsReadOnly();
 
+    /// <summary>
+    /// Creates the area; throws ArgumentException (ParamName area) for fewer than 3 corners or crossing
+    /// edges.
+    /// </summary>
     public Boundary(IEnumerable<GeoPoint> points)
     {
         AddGeoPoints(points);
-    }
-
-    private void AddGeoPoint(GeoPoint point)
-    {
-        ArgumentNullException.ThrowIfNull(point);
-
-        _geoPoints.Add(point);
     }
 
     private void AddGeoPoints(IEnumerable<GeoPoint> points)

@@ -56,6 +56,7 @@ public sealed class LiveEventMonitor : ILiveEventMonitor
         }
     }
 
+    /// <inheritdoc />
     public void EventChanged(Event changedEvent)
     {
         ArgumentNullException.ThrowIfNull(changedEvent);
@@ -66,6 +67,7 @@ public sealed class LiveEventMonitor : ILiveEventMonitor
         }
     }
 
+    /// <inheritdoc />
     public void EventDeleted(Guid eventId)
     {
         lock (_lock)

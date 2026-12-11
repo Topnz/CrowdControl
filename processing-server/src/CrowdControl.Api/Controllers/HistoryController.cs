@@ -16,6 +16,7 @@ namespace CrowdControl.Api.Controllers;
 [Route("events/{eventId:guid}/history")]
 public class HistoryController(HistoryService historyService) : ControllerBase
 {
+    /// <summary>GET /events/{eventId}/history: the moments stored in the range, oldest first.</summary>
     [HttpGet]
     public async Task<ActionResult<EventHistoryDto>> GetHistory(Guid eventId, [FromQuery] DateTimeOffset? from,
         [FromQuery] DateTimeOffset? to, CancellationToken ct)
@@ -40,6 +41,10 @@ public class HistoryController(HistoryService historyService) : ControllerBase
         }
     }
 
+    /// <summary>
+    /// GET /events/{eventId}/history/peaks: the highest counts in the range and when they were first
+    /// reached.
+    /// </summary>
     [HttpGet("peaks")]
     public async Task<ActionResult<HistoryPeaksDto>> GetPeaks(Guid eventId, [FromQuery] DateTimeOffset? from,
         [FromQuery] DateTimeOffset? to, CancellationToken ct)

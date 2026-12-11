@@ -8,16 +8,19 @@ namespace CrowdControl.Simulator.Simulation;
 /// no code), so the map looks the same in every test mode. The area and the stages' positions are
 /// invented; the stage names are Smukfest's.
 /// <para>
-/// Capacities (ID-27) are a share of the run's participants, so every run shows each level
-/// whatever --participants is: a participant heads for a stage 70 % of the time, so a stage holds
-/// roughly 14–18 % of them. Bøgescenerne is then around 90 % (amber), Teltet over capacity (red),
-/// Stjernescenen and The Hood have room, and Udsigten has no capacity, as in FakeSmukfest.
+/// Capacities (ID-27) are a share of the run's participants, so the stages are filled whatever
+/// --participants is. How full each one gets comes from its zone ID (CrowdPlan, the same levels as
+/// the dashboard's ?feed=sim), as at any other event; Udsigten has no capacity, as in FakeSmukfest.
 /// </para>
 /// </summary>
 public static class Festival
 {
+    /// <summary>The festival's area, roughly the size of a festival site.</summary>
     public static IReadOnlyList<GeoPointDto> Area { get; } = Rectangle(56.0285, 56.0345, 9.9330, 9.9480);
 
+    /// <summary>
+    /// The stages: each one's name, area and capacity as a share of the participants (null for none).
+    /// </summary>
     public static IReadOnlyList<(string Name, IReadOnlyList<GeoPointDto> Area, double? CapacityShare)> Stages { get; } =
     [
         ("Bøgescenerne", Rectangle(56.0300, 56.0322, 9.9350, 9.9395), 0.17),

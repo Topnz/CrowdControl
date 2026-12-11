@@ -13,6 +13,7 @@ public class AuthService
     private readonly IAuthApi _authApi;
     private readonly SessionStore _sessions;
 
+    /// <summary>Creates the service with the Api client and where the session is kept.</summary>
     public AuthService(IAuthApi authApi, SessionStore sessions)
     {
         _authApi = authApi;
@@ -65,6 +66,7 @@ public class AuthService
         return true;
     }
 
+    /// <summary>True if a session that has not expired is kept.</summary>
     public async Task<bool> IsSignedIn() => await _sessions.GetAsync() is not null;
 
     /// <summary>

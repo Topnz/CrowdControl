@@ -124,11 +124,12 @@ if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Offline"))
     MainDbContext db = scope.ServiceProvider.GetRequiredService<MainDbContext>();
     db.Database.Migrate();
 
-    // Demo data in an empty main-db, so the dashboard has something to show. Only in Database
+    // The exam's demo data in an empty main-db. Off by default: turn it on for one start with
+    // Seed:DemoData = true (e.g. the environment variable Seed__DemoData=true). Only in Database
     // mode (InMemory would not see it), and never when main-db already has events.
     bool databaseMode = (app.Configuration["Persistence:Mode"] ?? "Database") == "Database";
     if (databaseMode && app.Configuration.GetValue("Seed:DemoData", false)
-        && await MainDbSeeder.SeedIfEmptyAsync(db, DateTime.UtcNow, CancellationToken.None))
+        && await MainDbSeeder.SeedIfEmptyAsync(db, DateTime.UtcNow, app.Logger, CancellationToken.None))
     {
         app.Logger.LogInformation("main-db was empty and has been seeded with demo data (Seed:DemoData)");
     }
@@ -151,6 +152,10 @@ StartupLinks.PrintOnStarted(app);
 app.Run();
 
 // Lets the integration tests start the Api with WebApplicationFactory<Program>
+/// <summary>
+/// The Api's entry point; public and partial so the integration tests can start it with
+/// WebApplicationFactory.
+/// </summary>
 public partial class Program
 {
 }

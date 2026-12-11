@@ -14,6 +14,12 @@ public sealed record HistoryRow(string Name, Guid? ZoneId, int? Capacity, int? N
 {
     /// <summary>How full the zone was at the chosen moment, for its colour on the map.</summary>
     public ZoneLevel Level => ZoneStatus.LevelFor(Now, Capacity);
+
+    /// <summary>
+    /// How full the zone was at the day's peak, for the colour of the Peak number: amber from 90 %
+    /// of the capacity, red over it, like the live overview (ID-27).
+    /// </summary>
+    public ZoneLevel PeakLevel => ZoneStatus.LevelFor(Peak, Capacity);
 }
 
 /// <summary>
@@ -35,10 +41,13 @@ public sealed class HistorySummary
     /// <summary>The moment shown, or null when none is chosen.</summary>
     public HistoryEntryDto? Shown { get; }
 
+    /// <summary>One row per zone, in the event's order.</summary>
     public IReadOnlyList<HistoryRow> Zones { get; }
 
+    /// <summary>The row for the whole event area.</summary>
     public HistoryRow WholeEvent { get; }
 
+    /// <summary>The rows for the chosen moment and the day's peaks.</summary>
     /// <param name="e">The event, for its zones, their order, names and capacities.</param>
     /// <param name="shown">The chosen moment, or null.</param>
     /// <param name="peaks">The chosen day's peaks, or null before they are loaded.</param>

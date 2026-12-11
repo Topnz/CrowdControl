@@ -1087,8 +1087,9 @@ body {
     border-bottom: 0;
 }
 
-/* A zone that went over capacity */
-.cc-table tr.cc-row--danger td:first-child { color: var(--cc-danger); font-weight: 600; }
+/* A number coloured by its level, e.g. History's Peak: amber from 90 % of the capacity, red over it */
+.cc-table .cc-num--warning { color: var(--cc-warning); font-weight: 600; }
+.cc-table .cc-num--danger  { color: var(--cc-danger); font-weight: 600; }
 
 /* ------------------------------------------------------------------ */
 /* 9. Badges, capacity bars and zone items                            */
@@ -1187,6 +1188,50 @@ body {
     transition: box-shadow 200ms ease;
 }
 
+/* History's zone table (PastEvent.razor): smaller than other tables, so about 15 zones and the
+   whole event's row fit in the height 8 rows of a normal table would take; after that it scrolls
+   by itself, so many zones do not stretch the map next to it. The header and the whole event's row
+   stay in view. Like the zone list, no scrollbar is drawn, so every column fits the panel; it still
+   scrolls with the wheel, touch and keys. Positioned, so map.js can measure where a row sits when it
+   scrolls to it. */
+.cc-zone-table {
+    --cc-zone-table-head: calc(2 * var(--cc-space-2) + var(--cc-font-size-xs) * var(--cc-line-height) + 1px);
+    --cc-zone-table-row: calc(2 * var(--cc-space-3) + var(--cc-font-size-sm) * var(--cc-line-height) + 1px);
+    position: relative;
+    max-height: calc(var(--cc-zone-table-head) + 9 * var(--cc-zone-table-row));
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+}
+
+.cc-zone-table .cc-table { font-size: var(--cc-font-size-xs); }
+
+.cc-zone-table .cc-table th,
+.cc-zone-table .cc-table td { padding: var(--cc-space-1) var(--cc-space-2); }
+
+/* Headers such as "Peak at" stay on one line; the zone's name is the column that wraps */
+.cc-zone-table .cc-table th { white-space: nowrap; }
+
+.cc-zone-table::-webkit-scrollbar { display: none; }
+
+.cc-zone-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--cc-surface);
+}
+
+.cc-zone-table tfoot td {
+    position: sticky;
+    bottom: 0;
+    background: var(--cc-surface);
+}
+
+/* A row clicked on the map: a table row cannot show the outline, so its cells are shaded */
+.cc-table tr.cc-zone--focused { box-shadow: none; }
+.cc-table tr.cc-zone--focused td { background: var(--cc-hover); }
+
 /* A long zone name is cut with "…" instead of making its zone taller */
 .cc-zone-list .cc-zone__head > :first-child {
     min-width: 0;
@@ -1227,6 +1272,7 @@ body {
 }
 
 .cc-zone--warning { border-color: var(--cc-warning); }
+.cc-zone--warning .cc-zone__state { color: var(--cc-warning); }
 .cc-zone--danger {
     border-color: var(--cc-danger);
     background: var(--cc-danger-soft);
@@ -1404,7 +1450,7 @@ body {
 .cc-event-status strong { color: var(--cc-text); }
 
 /* ------------------------------------------------------------------ */
-/* 11. Alerts, dialogs and toasts                                     */
+/* 11. Alerts and dialogs                                             */
 /* ------------------------------------------------------------------ */
 
 /* Inline message, e.g. "Wrong username or password" or "Api cannot be reached" */

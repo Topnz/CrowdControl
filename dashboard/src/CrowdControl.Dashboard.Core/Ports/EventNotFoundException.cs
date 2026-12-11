@@ -8,8 +8,10 @@ namespace CrowdControl.Dashboard.Core.Ports;
 /// </summary>
 public class EventNotFoundException : Exception
 {
+    /// <summary>The ID the Api knows no event by.</summary>
     public Guid EventId { get; }
 
+    /// <summary>Creates the exception for the given event ID.</summary>
     public EventNotFoundException(Guid eventId)
         : base($"Event {eventId} does not exist")
     {

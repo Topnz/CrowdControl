@@ -7,5 +7,6 @@ namespace CrowdControl.Dashboard.Core.State;
 /// </summary>
 public class CurrentDataMode
 {
+    /// <summary>The chosen mode; Real until Program.cs sets it.</summary>
     public DataMode Mode { get; set; } = DataMode.Real;
 }

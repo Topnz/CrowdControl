@@ -2,7 +2,7 @@ asyncapi: 3.0.0
 info:
   title: CrowdControl Messaging
   version: 0.1.0
-  description: RabbitMQ-kontrakter mellem ingestion-server (Java) og processing-server (C#).
+  description: RabbitMQ contracts between ingestion-server (Java) and processing-server (C#).
 servers:
   local:
     host: localhost:5672
@@ -10,16 +10,16 @@ servers:
 channels:
   positions:
     address: positions
-    description: Kø med positioner (Java -> C#).
+    description: Queue with positions (Java -> C#).
     messages:
       PositionReceived:
         $ref: '#/components/messages/PositionReceived'
   eventChanges:
     address: event-changes
     description: |
-      Exchange med event-ændringer (C# -> Java). Routing key angiver beskedtypen:
-      `event.created`, `event.updated` og `event.deleted`. EventCreated og EventUpdated
-      indeholder hele eventet inkl. zoner, så ingestion-server blot erstatter sin kopi.
+      Exchange with event changes (C# -> Java). The routing key gives the message type:
+      `event.created`, `event.updated` and `event.deleted`. EventCreated and EventUpdated
+      hold the whole event with its zones, so ingestion-server simply replaces its copy.
       EventDeleted is published when an event is deleted through DELETE /events/{eventId} (ID-35);
       ingestion-server then removes the event and its zones and stops accepting positions for it.
       Ended events deleted by processing-server's 24-month job (ID-39) are not published, since
@@ -38,22 +38,22 @@ operations:
     action: send
     channel:
       $ref: '#/channels/positions'
-    summary: Ingestion-server publicerer en valideret position.
+    summary: Ingestion-server publishes a validated position.
   receivePosition:
     action: receive
     channel:
       $ref: '#/channels/positions'
-    summary: Processing-server modtager positioner til aggregering.
+    summary: Processing-server receives positions for the live counts.
   publishEventChange:
     action: send
     channel:
       $ref: '#/channels/eventChanges'
-    summary: Processing-server publicerer EventCreated/EventUpdated/EventDeleted.
+    summary: Processing-server publishes EventCreated/EventUpdated/EventDeleted.
   receiveEventChange:
     action: receive
     channel:
       $ref: '#/channels/eventChanges'
-    summary: Ingestion-server opdaterer sin kopi af aktive events.
+    summary: Ingestion-server updates its copy of the active events.
 components:
   messages:
     PositionReceived:

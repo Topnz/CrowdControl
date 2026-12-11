@@ -17,12 +17,14 @@ public class HttpEventsApi : IEventsApi
     private readonly ApiAddress _api;
     private readonly HttpClient _httpClient;
 
+    /// <summary>Creates the client for the Api's address.</summary>
     public HttpEventsApi(ApiAddress api, HttpClient httpClient)
     {
         _api = api;
         _httpClient = httpClient;
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<EventDto>> GetEventsAsync(CancellationToken cancellationToken = default)
     {
         // No 404 or 400 here: the list is empty when there are no events
@@ -30,6 +32,7 @@ public class HttpEventsApi : IEventsApi
         return events ?? [];
     }
 
+    /// <inheritdoc />
     public async Task<EventDto> CreateEventAsync(CreateEventRequestDto request, CancellationToken cancellationToken = default)
     {
         using HttpResponseMessage response = await _httpClient.PostAsJsonAsync(_api.Resolve("/events"), request, cancellationToken);
@@ -37,18 +40,21 @@ public class HttpEventsApi : IEventsApi
         return await ReadAsync<EventDto>(response, null, cancellationToken);
     }
 
+    /// <inheritdoc />
     public async Task<EventDto> GetEventAsync(Guid eventId, CancellationToken cancellationToken = default)
     {
         using HttpResponseMessage response = await _httpClient.GetAsync(_api.Resolve($"/events/{eventId}"), cancellationToken);
         return await ReadAsync<EventDto>(response, eventId, cancellationToken);
     }
 
+    /// <inheritdoc />
     public async Task<ZoneDto> CreateZoneAsync(Guid eventId, CreateZoneRequestDto request, CancellationToken cancellationToken = default)
     {
         using HttpResponseMessage response = await _httpClient.PostAsJsonAsync(_api.Resolve($"/events/{eventId}/zones"), request, cancellationToken);
         return await ReadAsync<ZoneDto>(response, eventId, cancellationToken);
     }
 
+    /// <inheritdoc />
     public async Task<ZoneDto> EditZoneAsync(Guid eventId, Guid zoneId, EditZoneRequestDto request, CancellationToken cancellationToken = default)
     {
         using HttpResponseMessage response = await _httpClient.PutAsJsonAsync(_api.Resolve($"/events/{eventId}/zones/{zoneId}"), request, cancellationToken);
@@ -59,12 +65,14 @@ public class HttpEventsApi : IEventsApi
         return await ReadAsync<ZoneDto>(response, eventId, cancellationToken);
     }
 
+    /// <inheritdoc />
     public async Task<EventDto> EditEventAsync(Guid eventId, EditEventRequestDto request, CancellationToken cancellationToken = default)
     {
         using HttpResponseMessage response = await _httpClient.PutAsJsonAsync(_api.Resolve($"/events/{eventId}"), request, cancellationToken);
         return await ReadAsync<EventDto>(response, eventId, cancellationToken);
     }
 
+    /// <inheritdoc />
     public async Task DeleteEventAsync(Guid eventId, CancellationToken cancellationToken = default)
     {
         using HttpResponseMessage response = await _httpClient.DeleteAsync(_api.Resolve($"/events/{eventId}"), cancellationToken);
@@ -77,6 +85,7 @@ public class HttpEventsApi : IEventsApi
         response.EnsureSuccessStatusCode();
     }
 
+    /// <inheritdoc />
     public async Task DeleteZoneAsync(Guid eventId, Guid zoneId, CancellationToken cancellationToken = default)
     {
         using HttpResponseMessage response = await _httpClient.DeleteAsync(_api.Resolve($"/events/{eventId}/zones/{zoneId}"), cancellationToken);

@@ -56,14 +56,14 @@ class CloudflareTunnel
     catch (IOException e)
     {
       log.warn("""
-          cloudflared blev ikke fundet, så der er ingen tunnel. Installér den og genstart:
+          cloudflared was not found, so there is no tunnel. Install it and restart:
             Windows: winget install --id Cloudflare.cloudflared
             macOS:   brew install cloudflared
             Linux:   https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/""");
       return;
     }
 
-    log.info("Starter Cloudflare-tunnel ...");
+    log.info("Starting the Cloudflare tunnel ...");
     Thread reader = new Thread(this::readOutput, "cloudflared");
     reader.setDaemon(true);
     reader.start();
@@ -96,7 +96,7 @@ class CloudflareTunnel
     }
     if (!found)
     {
-      log.warn("Cloudflare-tunnelen stoppede uden at give et link. Kør med logging.level.dk.crowdcontrol=DEBUG for at se cloudflareds output.");
+      log.warn("The Cloudflare tunnel stopped without giving a link. Run with logging.level.dk.crowdcontrol=DEBUG to see cloudflared's output.");
     }
   }
 

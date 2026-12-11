@@ -168,7 +168,12 @@ public class FakeHeatmapFeedTests
     {
         await using FakeHeatmapFeed feed = new FakeHeatmapFeed();
 
-        await feed.StopAsync();
-        await feed.StopAsync();
+        Exception? error = await Record.ExceptionAsync(async () =>
+        {
+            await feed.StopAsync();
+            await feed.StopAsync();
+        });
+
+        Assert.Null(error);
     }
 }

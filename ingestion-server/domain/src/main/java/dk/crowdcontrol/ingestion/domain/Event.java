@@ -43,7 +43,7 @@ public class Event
                Duration sendInterval, Boundary perimeter, List<Zone> zones)
   {
     if (!endTime.isAfter(startTime))
-      throw new IllegalArgumentException("endTime skal ligge efter startTime");
+      throw new IllegalArgumentException("endTime must be after startTime");
     this.id = Objects.requireNonNull(id, "id");
     this.name = name;
     this.startTime = startTime;

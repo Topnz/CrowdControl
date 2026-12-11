@@ -26,6 +26,7 @@ public static class FakeSmukfest
     /// <summary>One stage area: a zone with its capacity and the range its fake count is drawn from.</summary>
     public sealed record Stage(string Name, double South, double North, double West, double East, int? Capacity, int MinCount, int MaxCount)
     {
+        /// <summary>True if the point lies in the stage's rectangle.</summary>
         public bool Contains(double latitude, double longitude) =>
             latitude >= South && latitude <= North && longitude >= West && longitude <= East;
     }
@@ -48,8 +49,10 @@ public static class FakeSmukfest
     public const int MinWalking = 3000;
     public const int MaxWalking = 5000;
 
+    /// <summary>The festival's area as a rectangle.</summary>
     public static List<GeoPointDto> Area() => Rectangle(South, North, West, East);
 
+    /// <summary>The stages as zones, each with a new ID.</summary>
     public static List<ZoneDto> Zones() => Stages
         .Select(stage => new ZoneDto
         {
