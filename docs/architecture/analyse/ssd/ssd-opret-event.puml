@@ -1,0 +1,35 @@
+@startuml ssd-opret-event
+!include ../../styles/astah-style.iuml
+title SSD: Opret event (ID-13, UC3 Administrér event)
+
+actor "Arrangør" as A
+participant ":CrowdControl" as S
+
+note over A, S
+  Arrangøren er logget ind (ID-19).
+end note
+
+A -> S : opretEvent()
+S --> A : anmodning om navn, start, slut og sendeinterval, og et kort
+A -> S : tegnOmråde(punkter)
+S --> A : området på kortet
+A -> S : gemEvent(navn, start, slut, sendeinterval, område)
+alt eventet er gyldigt
+    S --> A : eventet med navn, tidsrum og området på kortet;\neventet er blandt de aktive events (ID-24)
+else navnet mangler
+    S --> A : "Enter the event's name"
+else start eller slut mangler
+    S --> A : "Enter a date and a time for both start and end"
+else området mangler
+    S --> A : "Draw the event's area with at least 3 points"
+else slut er ikke efter start
+    S --> A : "End must be after start"
+else slut er ikke i fremtiden
+    S --> A : "End must be after start and in the future"
+else områdets kanter krydser hinanden
+    S --> A : "The area needs at least 3 points, and its edges must not cross"
+else et andet event har samme navn og starttid
+    S --> A : "The name is missing, or another event has the same name and start time"
+end
+
+@enduml

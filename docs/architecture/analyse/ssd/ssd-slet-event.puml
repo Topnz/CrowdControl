@@ -12,19 +12,11 @@ note over A, S
 end note
 
 A -> S : vælgSletEvent(eventId)
-S --> A : "Delete event?"\n"Delete "navn"? The event and its zones are removed from the list,\nand no more positions are received for it. This cannot be undone."
+S --> A : "Delete event?"
 
 alt arrangøren bekræfter
     A -> S : bekræftSletning(eventId)
-    alt systemet svarer
-        S --> A : Home; eventet er fjernet fra listen
-        note right of S
-          Også når eventet allerede var slettet
-          (fx i en anden fane): resultatet er det samme.
-        end note
-    else systemet kan ikke nås
-        S --> A : "The event could not be deleted. Is the Api running?"
-    end
+    S --> A : eventet er slettet
 else arrangøren fortryder
     A -> S : annullér()
     S --> A : eventet er uændret
@@ -32,8 +24,7 @@ end
 
 note right of S
   Eventets område, zoner og historik slettes med det.
-  Ingestion-serveren holder op med at modtage
-  positioner til eventet.
+  Der modtages ikke flere positioner til eventet.
 end note
 
 @enduml

@@ -6,43 +6,32 @@ actor "Arrangør" as A
 participant ":CrowdControl" as S
 
 note over A, S
+  Forudsætning: eventet er oprettet og afsluttet (ID-13).
   Arrangøren er logget ind (ID-19).
   Systemet har gemt antal deltagere i eventet og hver zone
   én gang pr. sendeinterval, mens eventet kørte (ID-37).
 end note
 
-A -> S : åbnDashboard()
-S --> A : "Past Events": afsluttede events, det senest afsluttede øverst (ID-38)
+A -> S : seEvents()
+S --> A : afsluttede events, det senest afsluttede først (ID-38)
 
 A -> S : vælgAfsluttetEvent(eventId)
-alt eventet findes
-    S --> A : navn, tidsrum og området tegnet på kortet med zonerne (ID-38)
-    S --> A : "Day", "Hour" og "Time": eventets første dag, den time med dagens\nhøjeste antal, og tidspunktet for det højeste antal
-    S --> A : antal deltagere i hver zone og i "Whole event" på det tidspunkt ("Now"),\nog dagens højeste antal ("Peak") og hvornår ("Peak at"), på kortet og i listen
-else eventet findes ikke (fx slettet)
-    S --> A : siden "Event not found"
-end
+S --> A : navn, tidsrum og området tegnet på kortet med zonerne (ID-38)
+S --> A : valgt: eventets første dag, den time med dagens\nhøjeste antal, og tidspunktet for det højeste antal
+S --> A : antal deltagere i hver zone og i hele eventet på det tidspunkt,\nog dagens højeste antal og hvornår, på kortet
 
 loop arrangøren vælger et andet tidspunkt
     alt vælgDag(dag)
-        S --> A : dagens timer, den time med dagens højeste antal,\nog dagens "Peak" og "Peak at"
+        S --> A : dagens timer, den time med dagens højeste antal,\nog dagens højeste antal og hvornår
     else vælgTime(time)
         S --> A : timens tidspunkter (i trin af sendeintervallet), det første valgt
     else vælgTidspunkt(tidspunkt)
-        S --> A : antal deltagere på det tidspunkt ("Now") på kortet og i listen
+        S --> A : antal deltagere på det tidspunkt på kortet
     end
     opt intet gemt i den valgte time
         S --> A : "Nothing was recorded in this hour."
     end
 end
 
-alt historikken kan ikke hentes
-    S --> A : "The history could not be loaded. Please try again later."
-end
-
-note over A, S
-  Zoner, hvis højeste antal kom over kapaciteten, er markeret med rødt.
-  Tiderne vises i browserens tidszone.
-end note
 
 @enduml

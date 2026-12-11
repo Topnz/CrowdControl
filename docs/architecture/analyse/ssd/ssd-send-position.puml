@@ -6,51 +6,36 @@ actor "Deltager" as D
 participant ":CrowdControl" as S
 
 note over D, S
+  Forudsætning: eventet findes og er ikke afsluttet (ID-13).
   Arrangøren sætter sendeintervallet, når eventet
   oprettes eller redigeres (ID-29).
-  Siden åbnes med linket /?event={eventId}.
 end note
 
-D -> S : hentSide(eventId)
-alt linket har et event
-    S --> D : side med samtykketekst og samtykkeknap, "Deler ikke"
-else linket mangler et event
-    S --> D : "Linket mangler et event. Brug det link, du har fået af arrangøren."
-    note right of S : Samtykkeknappen kan ikke bruges.
-end
+D -> S : åbnDeling(eventId)
+S --> D : samtykketekst og "Deler ikke"
 
 D -> S : giverSamtykke()
 S --> D : "Starter deling …"
-alt eventet findes og er ikke slut
-    S --> D : sendeinterval og sluttid
-else eventet findes ikke eller er afsluttet
-    S --> D : "Deler ikke", "Eventet findes ikke eller er afsluttet."
-else systemet kan ikke nås
-    S --> D : "Deler ikke", "Der skete en fejl. Prøv at genindlæse siden."
-end
+S --> D : sendeinterval og sluttid
 
 loop hvert sendeinterval, indtil deltageren stopper delingen, eller eventet slutter
     D -> S : sendPosition(sessionId, eventId, latitude, longitude, accuracy, timestamp)
     alt positionen godkendes
         S --> D : "Deler position"
-    else uden for eventets område eller tidsrum, eller ukendt event
+    else uden for eventets område eller tidsrum
         S --> D : "Deler position", "Du er uden for eventets område, eller eventet er ikke aktivt."
         note right of S : Appen bliver ved med at sende i sit interval.
     else sendt for tidligt (ID-28)
         note right of S : Afvises; deltageren ser ingen ændring.
-    else systemet svarer med en anden fejl
-        S --> D : "Deler position", "Der skete en fejl. Prøv at genindlæse siden."
     else positionen kan ikke læses (intet GPS-signal)
         S --> D : "Deler ikke", "Kunne ikke finde din position. Prøver igen."
-    else positionen kan ikke sendes (intet netværk)
-        S --> D : "Deler ikke", "Kunne ikke sende din position. Prøver igen."
     else deltageren har ikke givet adgang til positionen
         S --> D : "Deler ikke", "Du har ikke givet adgang til din position."
-        note right of S : Delingen stopper; samtykkeknappen vises igen.
+        note right of S : Delingen stopper; deltageren kan give samtykke igen.
     end
 end
 
-alt deltageren trykker "Stop deling" (ID-18)
+alt deltageren stopper delingen (ID-18)
     D -> S : stopDeling()
     S --> D : "Deler ikke", "Du har stoppet delingen."
 else eventet slutter (ID-21)
