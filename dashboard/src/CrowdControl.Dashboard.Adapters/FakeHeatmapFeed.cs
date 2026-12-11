@@ -34,21 +34,31 @@ public class FakeHeatmapFeed : IHeatmapFeed
     private CancellationTokenSource? _cancellationSource;
     private Task? _loop;
 
+    /// <inheritdoc />
     public event Func<HeatmapSnapshotDto, Task>? SnapshotReceived;
 
     // Made-up data needs no connection
+    /// <inheritdoc />
     public bool IsConnected => true;
 
+    /// <summary>Creates the feed with a snapshot every 3 seconds around the made-up Smukfest.</summary>
     public FakeHeatmapFeed() : this(TimeSpan.FromSeconds(3), new Random())
     {
     }
 
+    /// <summary>
+    /// Creates the feed with a snapshot every 3 seconds for the fake events' demo event.
+    /// </summary>
     /// <param name="events">The fake events, whose demo event the snapshots follow.</param>
     public FakeHeatmapFeed(IEventsApi events) : this(TimeSpan.FromSeconds(3), new Random(), events)
     {
     }
 
     // Tests pass a short interval and a seeded Random
+    /// <summary>
+    /// Creates the feed with the given interval and random numbers; tests pass a short interval and a
+    /// seeded Random.
+    /// </summary>
     public FakeHeatmapFeed(TimeSpan interval, Random random, IEventsApi? events = null)
     {
         _interval = interval;
@@ -56,6 +66,7 @@ public class FakeHeatmapFeed : IHeatmapFeed
         _events = events;
     }
 
+    /// <inheritdoc />
     public Task StartAsync(CancellationToken cancellationToken = default)
     {
         // Started already (the sidebar and Active Event both start it); one loop is enough
@@ -269,5 +280,6 @@ public class FakeHeatmapFeed : IHeatmapFeed
         }
     }
 
+    /// <summary>Stops the feed.</summary>
     public async ValueTask DisposeAsync() => await StopAsync();
 }

@@ -3,12 +3,19 @@ using CrowdControl.Domain;
 
 namespace CrowdControl.Application.ManageEvent;
 
-// Rule: ID is only valid after the event is saved.
-// Every change is published to ingestion-server after it is saved (ID-23), and given to the live
-// overview, so a new zone is counted at once (ID-26).
+/// <summary>
+/// Creates, edits and deletes events and their zones (ID-13, ID-33, ID-35, ID-25, ID-34, ID-36). An
+/// event gets its ID when it is saved. Every change is published to ingestion-server after it is saved
+/// (ID-23) and given to the live overview, so a new zone is counted at once (ID-26).
+/// </summary>
 public class EventService(IEventRepository eventRepository, IEventChangePublisher eventChangePublisher,
     ILiveEventMonitor liveMonitor)
 {
+    /// <summary>
+    /// Creates and saves a new event and publishes it as event.created (ID-13).
+    /// Throws ArgumentException (ParamName names the field) for a broken rule, also when the end time
+    /// is not in the future.
+    /// </summary>
     public async Task<Event> CreateAsync(string name, DateTime startTime, DateTime endTime, int sendInterval, IEnumerable<GeoPoint> geoPoints, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -30,12 +37,18 @@ public class EventService(IEventRepository eventRepository, IEventChangePublishe
         return newEvent;
     }
 
+    /// <summary>
+    /// Changes an event's name, times, send interval and area, keeping its ID and zones, and publishes
+    /// it as event.updated (ID-33).
+    /// Throws EventNotFoundException for an unknown event and ArgumentException for a broken rule, also
+    /// when the end time is not in the future or a zone no longer lies inside the area.
+    /// </summary>
     public async Task<Event> EditAsync(Guid id, string name, DateTime startTime, DateTime endTime, int sendInterval, IEnumerable<GeoPoint> geoPoints, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
 
         // An event that has already ended can never receive positions, so it is most likely a
-        // typo. An event that has started but not ended is allowed (created while it is running).
+        // typo. An event that has started but not ended may be edited (e.g. its area while it runs).
         // The rule needs the current time, which the domain does not know, so it lives here.
         if (endTime <= DateTime.UtcNow)
         {
@@ -166,6 +179,9 @@ public class EventService(IEventRepository eventRepository, IEventChangePublishe
         return existingEvent ?? throw new EventNotFoundException(eventId);
     }
 
+    /// <summary>
+    /// The events that have not ended yet (upcoming and running), for ingestion-server's startup sync.
+    /// </summary>
     public Task<IReadOnlyList<Event>> GetActiveAsync(CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

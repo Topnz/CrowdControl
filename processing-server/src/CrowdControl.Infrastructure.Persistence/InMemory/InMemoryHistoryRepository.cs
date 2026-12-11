@@ -10,6 +10,7 @@ public sealed class InMemoryHistoryRepository : IHistoryRepository
     private readonly List<HistoryEntry> _eventEntries = [];
     private readonly List<ZoneHistoryEntry> _zoneEntries = [];
 
+    /// <inheritdoc />
     public Task SaveAsync(IReadOnlyList<HistoryEntry> eventEntries, IReadOnlyList<ZoneHistoryEntry> zoneEntries,
         CancellationToken ct)
     {
@@ -22,6 +23,80 @@ public sealed class InMemoryHistoryRepository : IHistoryRepository
         }
         return Task.CompletedTask;
     }
+
+    /// <inheritdoc />
+    public Task<bool> ExistsAsync(Guid eventId, DateTime timestamp, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        lock (_lock)
+        {
+            return Task.FromResult(_eventEntries.Any(entry => entry.EventId == eventId && entry.Timestamp == timestamp));
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<HistoryEntry>> GetEventEntriesAsync(Guid eventId, DateTime from, DateTime to,
+        CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        lock (_lock)
+        {
+            IReadOnlyList<HistoryEntry> entries = EventRange(eventId, from, to).OrderBy(entry => entry.Timestamp).ToList();
+            return Task.FromResult(entries);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<ZoneHistoryEntry>> GetZoneEntriesAsync(IReadOnlyCollection<Guid> zoneIds, DateTime from,
+        DateTime to, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        HashSet<Guid> zones = zoneIds.ToHashSet();
+
+        lock (_lock)
+        {
+            IReadOnlyList<ZoneHistoryEntry> entries = _zoneEntries
+                .Where(entry => zones.Contains(entry.ZoneId) && entry.Timestamp >= from && entry.Timestamp < to)
+                .OrderBy(entry => entry.Timestamp)
+                .ToList();
+            return Task.FromResult(entries);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<HistoryEntry?> GetEventPeakAsync(Guid eventId, DateTime from, DateTime to, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        lock (_lock)
+        {
+            return Task.FromResult(EventRange(eventId, from, to)
+                .OrderByDescending(entry => entry.ParticipantCount)
+                .ThenBy(entry => entry.Timestamp)
+                .FirstOrDefault());
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<ZoneHistoryEntry?> GetZonePeakAsync(Guid zoneId, DateTime from, DateTime to, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        lock (_lock)
+        {
+            return Task.FromResult(_zoneEntries
+                .Where(entry => entry.ZoneId == zoneId && entry.Timestamp >= from && entry.Timestamp < to)
+                .OrderByDescending(entry => entry.ParticipantCount)
+                .ThenBy(entry => entry.Timestamp)
+                .FirstOrDefault());
+        }
+    }
+
+    // Call inside the lock
+    private IEnumerable<HistoryEntry> EventRange(Guid eventId, DateTime from, DateTime to) =>
+        _eventEntries.Where(entry => entry.EventId == eventId && entry.Timestamp >= from && entry.Timestamp < to);
 
     /// <summary>
     /// Deletes every history entry of a deleted event and of its zones (ID-35). Called by
@@ -55,6 +130,7 @@ public sealed class InMemoryHistoryRepository : IHistoryRepository
         }
     }
 
+    /// <inheritdoc />
     public Task<int> DeleteOlderThanAsync(DateTime cutoff, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

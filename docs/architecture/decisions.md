@@ -80,8 +80,8 @@ Numbered as `CLAUDE.md` §9.3 and the system tests cite them:
 - Alternate keys are unique indexes, not `HasAlternateKey`, since name and start time can be edited. A duplicate (name, start) gives 400 in both persistence modes.
 - Compositions cascade on delete. Corners are updated in place by number. `UpdateAsync` adds, updates and deletes zone rows to match the domain event (a deleted zone loses its corners and history by cascade).
 - **ID-39:** `DeleteExpiredHistoryService` (run by `ExpiredHistoryCleaner` at startup and daily) deletes history older than 24 months and events whose `end_time` is more than 24 months ago (cascade). Entries exactly 24 months old are kept.
-- **Zones in history:** per window, `RecordHistoryService` reads each event's zones and counts a participant in a zone if one of their positions is inside it. Every zone gets an entry each window, also 0 (playback can tell "empty" from "no data"); a new zone counts from the next window. Positions for events not in main-db are skipped (they used to fail the FK and lose the window).
-- **Demo data:** `MainDbSeeder` seeds an **empty** main-db once (`Seed:DemoData`): 35 Danish events (5 running, 20 ended, 10 upcoming) with zones and history every 5 minutes, built through the domain.
+- **History** is recorded from the live counts (§9.19).
+- **Demo data:** the exam's Smukfest data (§9.21) replaced the 35 Danish events (2026-12-10).
 
 ### 9.5 Ingestion's event-db
 
@@ -131,8 +131,8 @@ A zone's history is deleted with it (cascade); the event's history is kept. Zone
 - Sidebar order: running then upcoming (next first); Past Events most recently ended first; an event moves when its end passes, without a reload.
 - **No default send interval** (decided 2026-12-03); it is set per event (10 s – 10 min, `SendIntervals`).
 - Settings shows fixed rules read-only (90 %, 50 m, 24 months, next automatic deletion); keep them in step with the code.
-- The history DTOs and `IHistoryApi` are provisional until `HeatmapHistory` is in the contract (ID-37/38); proposal per entry: timestamp, participantCount, and per zone zoneId, name, capacity, participantCount.
-- Fake data is a made-up Smukfest (`FakeSmukfest`); `?feed=sim` puts a simulated crowd in a real event's area. No developer badge or settings card for the data mode (decided 2026-12-03).
+- History: see §9.19.
+- Fake data is a made-up Smukfest (`FakeSmukfest`); `?feed=sim` simulates every running event (§9.21). No developer badge or settings card for the data mode (decided 2026-12-03).
 - Place search uses GeoNames' DK postcodes (CC BY 4.0, credited in the generated file); DAWA needs a token.
 - **Design profile:** page title 2rem with 1rem subtitle; card titles 1.25rem; inputs and buttons 1rem and the same height, `cc-btn--sm` in tables and under the map; hints 12px; a form's buttons fill its width; maps fill their card; sidebar 17.5rem, logo at most 11rem; long lists scroll on their own.
 - **Zones table on Edit Event (PR #87):** Add zone sits next to Draw on map in the new zone's row; the actions column is 19rem. **Redraw is part of Edit:** it shows only while a zone is edited, is pressed while drawing and cancels the drawing when pressed again; one Confirm saves name, capacity and any new area in one `PUT`.
@@ -177,3 +177,35 @@ A zone's history is deleted with it (cascade); the event's history is kept. Zone
 `afvigelser-user-stories.md`, `non-functional-requirements.md` (NFR-F1, F2, U3, P3, P6, L2) and `CLAUDE.md` (§1 epic ID-9, §1.3, §1.4) follow these texts.
 
 **Still open:** ID-31's AC2 (§9.17); UC2 lists ID-20; the questions behind ID-22 (should the app stop outside the area?) and ID-41 (phone's clock or server's clock).
+
+### 9.19 History (ID-37, ID-38)
+
+Decided by the user (2026-12-10):
+- **Stored once per send interval, with the live rule.** While an event runs, `RecordHistoryService` stores `LiveEventMonitor`'s counts (§9.11) for the event and every zone at the event's start + k × send interval (`HistorySlots`), also 0. History shows what the organizer saw live at that moment. It replaced `ParticipantCounter` (one global 30 s window, a participant counted in every zone they had visited, no entry for an event without positions). The database model (§1.4) did not change.
+- Nothing is stored within one window after the Api started, since the monitor starts empty and the counts would drop falsely; History shows a gap instead. The first moment after a start is checked against main-db (`ExistsAsync`), so a restart within an interval does not break the key. After an edited send interval, the next moment after the last stored one is used.
+- **No playback.** History chooses a moment with Day, Hour and Time dropdowns (the stored moments of that hour, so a changed interval or a gap shows as it is); **Peak and Peak at are for the chosen day.** No From/To: departs from Balsamiq, accepted by the user. ID-37 and UC6 were reworded to match.
+- **Contract:** `GET /events/{eventId}/history?from=&to=` (`EventHistory.v1.json`, entries oldest first with per-zone counts by `zoneId`) and `…/history/peaks?from=&to=` (`HistoryPeaks.v1.json`, the first moment each peak was reached). `from` included, `to` not, so an hour or a day does not overlap the next; 400 when either is missing or `to` is not after `from`, 404 for an unknown event. Zone names and capacities come from the event (no capacity is stored per moment). The dashboard fetches one hour's entries and the day's peaks, never a whole day (8,640 entries at 10 s). `GET /history` and `HeatmapHistory` were removed.
+- Dashboard: `HistoryCalendar` builds the days and hours in the browser's time zone (hours stepped in UTC, so 23 or 25 on DST days); on a new day the hour and moment of the day's peak are chosen first. The Peak number is coloured by `HistoryRow.PeakLevel` (amber from 90 %, red over), like the live overview.
+- The EF read queries are not covered by an automatic test (integration tests use InMemory); `system-test-id37-38.md` tries them against a real main-db.
+
+### 9.20 Code and docs review (2026-12-10, outside the sprint, PR #93)
+
+- XML docs on every public C# type and member (`GenerateDocumentationFile` not turned on, the user's choice); all public Java has Javadoc; log, exception and contract texts in English.
+- Packages pinned to 10.0.16 in both C# solutions (GHSA-rqwp-67g9-2w53), and `Microsoft.Bcl.Cryptography` 10.0.16 in the Api, since JwtBearer brings the vulnerable 10.0.2 (GHSA-jhxf-6qff-p2jg).
+- Kept on purpose: `deleteEndedBefore` in Java uses `<` (an event ending exactly at the cut-off is kept until the next hourly run). Known: a point exactly on an edge may count as outside in Java and inside in C# (documented in `Boundary.contains`).
+- Drawing: a dashed preview line from the last corner to the mouse and back to the first; a corner can be added on the closing edge.
+
+### 9.21 Demo data for the exam (dev tool, 2026-12-10)
+
+The program is only used by the team for the exam (18 January 2027), so the old catalogue was replaced (decided by the user).
+- **One installation owned by Smukfest**, each festival as three events at once: the site ("Smukfest", 40 zones), Kærligheden (24) and Boldbanerne (12), next to each other in Dyrehaven, Skanderborg. Layouts in metres (`DemoLayout`, `DemoZone`); zones are ordered by importance, so a year with fewer zones takes the first.
+- **15 events:** 3 running from midnight on the day of seeding until 21 January 2027; 2025 and 2026 ended; 2027 and 2028 upcoming. 2024 is left out: ID-39 would delete it at once.
+- **History (`DemoHistory`) as the recorder stores it** (§9.19): one entry per send interval, also 0; daily and weekly curves, stage timetables, rain, a 12-minute outage gap in 2026; each zone with a capacity reaches a chosen share of it (45–108 %), so every capacity level shows. Consistent like real counts (no zone above the event, a front at most 60 % of its stage). Deterministic.
+- **Seeding** in one transaction (EF Core for events, Npgsql binary COPY for history), only into an empty main-db and only with `Seed:DemoData = true` (default `false`, so no one fills Neon by accident). The running events get no real history after seeding unless real positions arrive (`?feed=sim` runs in the browser).
+- **`?feed=sim`** (`SimulatedHeatmapFeed`) fetches `GET /events` every tick and sends one snapshot per running event; each zone with a capacity follows a profile by its ID (`ProfileFor`: half 40–78 %, a fifth around 90 %, a fifth around 100 %, a tenth around 110 %), swinging every 1.5–5 minutes.
+
+### 9.22 Load test through the whole pipeline (dev tool, 2026-12-10)
+
+`?feed=sim` never touches ingestion, RabbitMQ or processing-server, so the simulator now loads the whole pipeline: up to 300,000 phones, spread by the zones' capacity levels (`CrowdPlan`, the same `ProfileFor` as `?feed=sim`), `--all-running`, and churn (1–7 % away for 2–10 minutes, back with a new `sessionId`; 1 % of sends missed). Runs per machine: `docs/architecture/test/benchmark-pipeline.md`.
+
+**Finding:** ingestion's `ReceivePositionService` calls `ActiveEventRepository.findById` for every position, and `JdbcActiveEventRepository` runs four SQL queries each time. With Spring's 10 connections this capped a laptop at about 1,500 positions/s (40 connections: 2,200 briefly); RabbitMQ and processing-server kept up. **Proposed, not done** (Java, agree with the Java developer): keep active events in memory (updated by `event.*` messages and the startup sync); send positions non-persistent; only if needed later, more consumer concurrency in `RabbitMqPositionConsumer` and counting outside `LiveEventMonitor`'s lock. The exam demo (`--all-running --participants 7000`, 21,000 phones) runs fine on the laptop.

@@ -1,56 +1,72 @@
-using CrowdControl.Application.ManageEvent;
+using CrowdControl.Application.MonitorEvent;
 using CrowdControl.Domain;
 
 namespace CrowdControl.Application.RecordHistory;
 
 /// <summary>
-/// Turns the window that has just ended into history entries and saves them. Called
-/// periodically by a hosted service in the Api. The zones are read from the event repository
-/// at the end of every window, so a zone created during an event is counted from the next
-/// window, without ingestion-server knowing about it.
+/// Stores the live counts of every running event once per send interval (ID-37), at the event's
+/// start time plus a whole number of intervals (<see cref="HistorySlots"/>). The counts are those of
+/// <see cref="LiveEventMonitor"/>, the same as the live overview (ID-26): each participant's latest
+/// position within the window, so history shows what the organizer saw then, and a running event
+/// without participants is stored as 0. Called every second by a hosted service in the Api; a tick
+/// stores only the events whose next moment has come.
 /// </summary>
 public class RecordHistoryService
 {
-    private readonly ParticipantCounter _counter;
+    private readonly LiveEventMonitor _monitor;
+    private readonly HistorySlots _slots;
     private readonly IHistoryRepository _repository;
-    private readonly IEventRepository _events;
 
-    public RecordHistoryService(ParticipantCounter counter, IHistoryRepository repository, IEventRepository events)
+    /// <summary>
+    /// Creates the service for the live counts, the rule for the moments and the history in main-db.
+    /// </summary>
+    public RecordHistoryService(LiveEventMonitor monitor, HistorySlots slots, IHistoryRepository repository)
     {
-        _counter = counter;
+        _monitor = monitor;
+        _slots = slots;
         _repository = repository;
-        _events = events;
     }
 
-    /// <param name="timestamp">The end of the window in UTC (the server's clock, not the phones').</param>
+    /// <summary>
+    /// Stores the counts of every running event whose next moment has come and has not been stored yet.
+    /// </summary>
+    /// <param name="nowUtc">The server's clock (not the phones').</param>
     /// <returns>The number of event entries saved.</returns>
-    public async Task<int> RecordAsync(DateTime timestamp, CancellationToken ct)
+    public async Task<int> RecordAsync(DateTime nowUtc, CancellationToken ct)
     {
-        IReadOnlyList<EventWindow> windows = _counter.TakeWindow();
-        if (windows.Count == 0)
-        {
-            return 0;
-        }
-
         List<HistoryEntry> eventEntries = new List<HistoryEntry>();
         List<ZoneHistoryEntry> zoneEntries = new List<ZoneHistoryEntry>();
-        foreach (EventWindow window in windows)
+        List<(Guid EventId, DateTime Slot)> stored = new List<(Guid, DateTime)>();
+        _slots.NoteTick(nowUtc);
+
+        foreach (LiveCounts counts in _monitor.CountRunningEvents(nowUtc))
         {
-            Event? storedEvent = await _events.GetEventAsync(window.EventId);
-            if (storedEvent == null)
+            Event running = counts.Event;
+            if (_slots.IsWarmingUp(running, nowUtc))
             {
-                // Not an event in main-db (e.g. ingestion's demo event). Its entries would break
-                // the foreign key and make the whole window fail, so the event is skipped.
                 continue;
             }
 
-            eventEntries.Add(new HistoryEntry(window.EventId, timestamp, window.ParticipantCount));
-            // Every zone gets an entry, also with 0 participants, so playback (ID-38) can tell
-            // "empty" from "no data"
-            foreach (Zone zone in storedEvent.Zones)
+            DateTime slot = HistorySlots.SlotAt(running, nowUtc);
+            DateTime? last = _slots.LastStored(running.Id);
+            // "<=": the send interval may have been edited, so the new step can land on or before
+            // the last moment; the next one after it is stored
+            if (last >= slot)
             {
-                zoneEntries.Add(new ZoneHistoryEntry(zone.Id, timestamp, window.CountInside(zone.Boundary)));
+                continue;
             }
+            // First time since the Api started: the moment may have been stored before a restart
+            if (last == null && await _repository.ExistsAsync(running.Id, slot, ct))
+            {
+                _slots.MarkStored(running.Id, slot);
+                continue;
+            }
+
+            eventEntries.Add(new HistoryEntry(running.Id, slot, counts.ParticipantCount));
+            // Every zone gets an entry, also with 0 participants, so the History page can tell
+            // "empty" from "no data"
+            zoneEntries.AddRange(counts.Zones.Select(zone => new ZoneHistoryEntry(zone.ZoneId, slot, zone.ParticipantCount)));
+            stored.Add((running.Id, slot));
         }
 
         if (eventEntries.Count == 0)
@@ -59,6 +75,10 @@ public class RecordHistoryService
         }
 
         await _repository.SaveAsync(eventEntries, zoneEntries, ct);
+        foreach ((Guid eventId, DateTime slot) in stored)
+        {
+            _slots.MarkStored(eventId, slot);
+        }
         return eventEntries.Count;
     }
 }

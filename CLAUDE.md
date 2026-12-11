@@ -2,18 +2,21 @@
 
 Architecture, rules and open items for CrowdControl (SEP3). Loaded in every session, so it keeps only what still applies. The reasoning behind decisions is in `docs/architecture/decisions.md` (same section numbers); story history (steps, test runs) is not kept, it is in git and the PRs.
 
-> **Next session – start here (updated 2026-12-10). Mention this box in the first reply of a session; update or remove items as they are done.**
+> **Next session – start here (updated 2026-12-11). Mention this box in the first reply of a session; update or remove items as they are done.**
 >
-> **Sprint 5 is done** (ID-27, 34, 19, 30, 31, 32). **The next sprint is not known here: ask the user which stories it holds (and their Jira subtasks) before starting anything** (§10). History (ID-37/38) is on the backlog.
+> **Sprint 6 is done** (ID-37, 38: history, merged, §9.19; the review of all code and docs is merged too, PR #93, §9.20). **The next sprint is not known here: ask the user which stories it holds (and their Jira subtasks) before starting anything** (§10).
 >
-> **First in every session:** `git fetch`, merge `origin/main` into your branch, then `git log --stat <last checked>..origin/main -- processing-server/src dashboard/src ingestion-server mobile-app contracts`; for each commit that changes something a diagram describes (controllers, endpoints, services, ports, pages, components, `contracts/`, tables, RabbitMQ messages), add it to the story's list. Last checked: `5bc21fe` (2026-12-10, PR #87; its diagrams are done).
+> **First in every session:** `git fetch`, merge `origin/main` into your branch, then `git log --stat <last checked>..origin/main -- processing-server/src dashboard/src ingestion-server mobile-app contracts`; for each commit that changes something a diagram describes (controllers, endpoints, services, ports, pages, components, `contracts/`, tables, RabbitMQ messages), add it to the story's list. Last checked: `fd1c4d3` (2026-12-11). Not yet in the diagrams: `6bda696` (ID-38: `HistoryRow.PeakLevel`, History's "Map labels" switch → `SetLabelsVisibleAsync`, zones linked to the map) and `71fdd13` (`SimulatedHeatmapFeed` rewritten; check its members in both class diagrams).
 >
 > **Open items:**
-> - **Jira:** sprint 4 and 5 stories and subtasks can go to Done (ID-20, 26; ID-34, 19, 27, 30, 31, 32, ID-230); copy the story texts approved on 2026-12-10 from `user-stories.md` into Jira (`decisions.md` §9.18).
-> - **Tell the team:** ID-31's AC2 no longer holds (nothing is locked, §9.17; reword it together, `user-stories.md` unchanged until then); counts are participants, not positions added up; the capacity toasts became the sidebar's circles.
+> - **Jira:** sprint 4–6 stories and subtasks can go to Done (ID-20, 26; ID-34, 19, 27, 30, 31, 32, ID-230; ID-37, 38: ask for their subtasks); copy the story texts approved on 2026-12-10 (incl. ID-37 reworded, §9.19) from `user-stories.md` into Jira (`decisions.md` §9.18).
+> - **Tell the team:** ID-31's AC2 no longer holds (nothing is locked, §9.17; reword it together, `user-stories.md` unchanged until then); counts are participants, not positions added up; the capacity toasts became the sidebar's circles; History has day/hour/time dropdowns instead of playback.
+> - **System tests not run yet** (`docs/architecture/test/`): `system-test-id37-38.md` (with `?feed=fake` and against a real main-db), `system-test-id35-36.md`, `system-test-mobile-app.md` (ID-29 against `Ingestion – offline`).
+> - **Exam demo data** (dev tool, §9.21): the user's browser test is left (History with `?feed=real`; Active Event and the sidebar with `?feed=sim`, its speed in WebAssembly). **Do not seed Neon again.**
+> - **Load test** (dev tool, §9.22): the desktop runs are still to be noted in `docs/architecture/test/benchmark-pipeline.md`; the user clears the test's counts from Neon's history.
+> - **Found in the review, not fixed (ask first):** the DUMMY organizer name, address and CVR in `mobile-app/index.html`; "Not implemented yet: zones on Create Event and the Move points tool" in `EventEditor.razor`.
 > - **Texts that name the system's parts** ("Is the Api running?" etc., 16 places): fix later on their own branch (§10); ask which story first.
 > - **Split the diagrams** (raised 2026-12-10): `klassediagram-system.puml` (over 5000 × 12000 px), the dashboard diagram in `class-diagram.asta` and `c3-dashboard.drawio` are too crowded. **Ask the user first:** which diagrams, how to split (per package/layer or per use case like `design/c4/`), and whether the two class diagrams must still match one to one. Then propose the split as a list.
-> - **Not clicked through in a browser yet:** ID-35's Delete event (Active Event, Edit Event, History), ID-36's Delete zone (Active Event, Edit Event); the mobile app against `Ingestion – offline` (ID-29, sends at the interval).
 > - Open team questions: §9.13.
 >
 > **Branches:** one branch per story from `main`, no stacking (§9.1; to try two together, merge them into a local branch never pushed). A story's diagrams go on its branch, or a docs branch if the code is merged. The PR names the story.
@@ -24,7 +27,7 @@ Architecture, rules and open items for CrowdControl (SEP3). Loaded in every sess
 > - Show only finished stories and the current sprint; nothing dashed for backlog stories.
 > - For each diagram: read the code, list every difference, show the list to the user, then fix step by step. The code is the truth (if it looks wrong, say so and leave the diagram).
 > - Danish text, code names in code spelling, quoted UI text in English (§10).
-> - Render every changed file into the scratchpad and look at the PNG: PlantUML with `java -DPLANTUML_LIMIT_SIZE=16384 -jar <plantuml.jar> -tpng -o <scratchpad> <file>.puml` (without the flag the class diagram is cut at 4096 px), drawio with draw.io's `-x -f png`. Commit PNGs only where the folder already has them.
+> - Render every changed file into the scratchpad and look at the PNG: PlantUML with `java -DPLANTUML_LIMIT_SIZE=16384 -jar <plantuml.jar> -tpng -o <scratchpad> <file>.puml` (without the flag the class diagram is cut at 4096 px; no jar? download `net.sourceforge.plantuml:plantuml-mit` from Maven Central into the scratchpad), drawio with draw.io's `-x -f png`. Commit PNGs only where the folder already has them.
 > - **Astah (`.asta`)** is edited with the Astah API (a small Java program with Astah's JRE: `ProjectAccessor.open`, `TransactionManager`, `BasicModelEditor`, `save`; delete the `.asta.bak`) and rendered with `astah-command -image all`. C4 level 4 is drawn in Astah as UML class diagrams.
 > - **Both class diagrams are kept and must match:** `klassediagram-system.puml` and `class-diagram.asta`.
 > - **EER and GR** follow the team's notation (EER: natural keys `{PK}`/`{PPK}`; GR: keys and `{FK}` as constraints) and mirror main-db, not the code: change only what the database changed, never the notation; ask before touching keys, weak entities or multiplicities.
@@ -65,7 +68,7 @@ CrowdControl viser et live overblik over, hvor deltagere befinder sig til et eve
 | Ingestion → Processing | Aktive events ved opstart (`GET /events/active`) | REST |
 | Processing → Main Database | Bruger, events, zoner, historik | EF Core, SQL |
 | Processing → Dashboard | Live-opdateringer (`HeatmapUpdated`) | SignalR |
-| Dashboard → Processing | `/auth/*`, `/events…`, `/heatmap`; history is still `TODO` in the contract (ID-37/38) | REST |
+| Dashboard → Processing | `/auth/*`, `/events…`, `/events/{eventId}/history` and `…/history/peaks` (live counts come over SignalR) | REST |
 
 **Epics** (Jira-projekt `ID`; stories, acceptkriterier og use cases i `docs/architecture/analyse/krav/user-stories.md`)
 
@@ -112,7 +115,7 @@ The EER and GR diagrams: `Organizer`, `Event` (natural key `name` + `startTime` 
 
 ### 1.5 Dashboard mockup (Balsamiq)
 
-The team's Balsamiq mockup is the **target design** (project **SEP3**, board "New board 1", <https://balsamiq.cloud/svx64zp/p4fmaj5/rA310>, readable with the Balsamiq MCP tools; export and description in `docs/architecture/design/balsamiq/`). Pages in `dashboard/src/CrowdControl.Dashboard/Pages/` follow its screens; copy its labels. Still open against it: History needs zone counts over time (ID-37/38). Settings' read-only values (90 %, 50 m, 24 months) must match the code. Password rule: at least 10 characters.
+The team's Balsamiq mockup is the **target design** (project **SEP3**, board "New board 1", <https://balsamiq.cloud/svx64zp/p4fmaj5/rA310>, readable with the Balsamiq MCP tools; export and description in `docs/architecture/design/balsamiq/`). Pages in `dashboard/src/CrowdControl.Dashboard/Pages/` follow its screens; copy its labels. Departs from it on purpose: History chooses a moment (day, hour, time) and shows the day's Peak, not From/To (ID-37, accepted by the user). Settings' read-only values (90 %, 50 m, 24 months) must match the code. Password rule: at least 10 characters.
 
 ### 1.6 Visual style: clean and minimal
 
@@ -157,6 +160,8 @@ No project references between `dashboard/` and `processing-server/`: DTOs exist 
 
 ### 4.1 Run configurations (shared, in git; never make local ones)
 
+Details and troubleshooting: `docs/development.md`.
+
 | Mode | Ingestion (Spring profile) | Api (launch profile → environment) | Docker compose |
 |---|---|---|---|
 | `offline` | in-memory fakes, no RabbitMQ/event-db | `Offline`: no RabbitMQ (main-db still used) | No |
@@ -165,9 +170,9 @@ No project references between `dashboard/` and `processing-server/`: DTOs exist 
 
 - **IntelliJ:** root `.run/` (Maven `-pl bootstrap -am spring-boot:run`). **Rider:** `processing-server/.run/` and `dashboard/.run/`. **VS Code:** `.vscode/launch.json` + `tasks.json` (compounds `Alt – lokal`/`Alt – LAN`). `launchSettings.json` has only the three profiles (Api 5262, dashboard 5111). From a shell: `dotnet run --project src/CrowdControl.Api --launch-profile lokal`, same for the dashboard; start ingestion after the Api, or its startup sync fails.
 - The dashboard calls the Api via `ApiBaseUrl` in `wwwroot/appsettings.json`; the Api allows its origin via CORS (`Dashboard:Origins`).
-- **Data modes:** `?feed=fake` (no Api), `?feed=sim` (simulated crowd in a real event's area) or `?feed=real`, remembered across navigation. Not by environment: a standalone WASM app's environment is fixed at build time.
+- **Data modes:** `?feed=fake` (no Api), `?feed=sim` (`SimulatedHeatmapFeed`: a crowd in every running event's real area, zones with a capacity below 90 %, around 90 %, around 100 % or over, chosen by zone ID) or `?feed=real`, remembered across navigation. Not by environment: a standalone WASM app's environment is fixed at build time.
 - **Api storage:** `Persistence:Mode` = `Database` (default) or `InMemory`. Neon (§4.2) is used when `ConnectionStrings:MainDb` is set in user secrets or the environment, never in `appsettings.json`; the Api logs `main-db: host:port/database`. **Pitfall:** in `Offline`, user secrets win over environment variables. Manual requests: `Api/Auth.http` (sign in first) and `Api/Events.http`.
-- **Participant simulator:** `dotnet run --project tools/participant-simulator/src/CrowdControl.Simulator -- --username organizer` (password from `CROWDCONTROL_PASSWORD` or a prompt; `-- --help` for options). Needs ingestion and the Api in `lokal`/`LAN`. Creates a "Simuleret festival" with `--participants` phones (default 200), `--bad-share` adds invalid positions; deletes the festival at the end unless `--keep`/`--event <id>`. Exit 3: a check failed; 1: a server unreachable.
+- **Participant simulator:** `dotnet run -c Release --project tools/participant-simulator/src/CrowdControl.Simulator -- --username organizer` (password from `CROWDCONTROL_PASSWORD` or a prompt; `-- --help` for options). Needs ingestion and the Api in `lokal`/`LAN`; unlike `?feed=sim` it goes through the whole pipeline. Uses a new "Simuleret festival" (deleted at the end unless `--keep`), `--event <id>` or every running event (`--all-running`). `--participants` phones per event (up to 300,000 in all; default auto, by the zones' capacity levels as in `?feed=sim`); phones come and go (`--no-churn`), `--bad-share` adds invalid positions. Exit 3: a check failed; 1: a server unreachable. Load test results: `docs/architecture/test/benchmark-pipeline.md` (§9.22).
 - Startup links are printed by `bootstrap/…/startup/` (Java) and `Api/StartupLinks.cs`; new applications must print theirs too.
 
 ### 4.2 Developer setup
@@ -181,6 +186,8 @@ dotnet user-secrets set "ConnectionStrings:MainDb" "postgresql://<user>:<passwor
 The URL contains the password: **never** in this file, git or the chat; the user pastes it only in their own terminal (keep the quotes). Direct connection, not the pooler. Neon is shared: test data created there is seen by the team, so delete it afterwards or use a local database.
 
 **Diagram tools:** PlantUML jar from Rider's plugin (Linux `~/.local/share/JetBrains/Rider2026.2/plantuml4idea/lib/plantuml-mit-*.jar`; Windows `%APPDATA%/JetBrains/Rider2026.2/plugins/plantuml4idea/lib/`). Astah Professional (Windows, `C:/Program Files/astah-professional`): `"$A/jre/bin/java" -Xshare:off -cp "$A/astah-api.jar;$A/astah-pro.jar" Edit.java <file>.asta`; render with `astah-command.bat -image all -f <file>.asta -t png -o <scratchpad>`.
+
+**Machine state** (the user's Windows machine): .NET 10 SDK, Docker Desktop, Astah Professional, draw.io and `gh` are installed; no PlantUML jar or Node.js. In Git Bash, `gh` is `"/c/Program Files/GitHub CLI/gh.exe"` and `dotnet` is only on PowerShell's PATH.
 
 **Build pitfall:** with Rider open on the solution (or after a crash), `dotnet build` can hang or fail with "Internal CLR error" and `dotnet test` run an old DLL. Run `dotnet build-server shutdown`, build with `-nodeReuse:false -p:UseSharedCompilation=false`, then `dotnet test --no-build`, and check the test count.
 
@@ -211,8 +218,8 @@ Projects: `Domain`, `Application` (one folder per use case with its ports: `Mana
 ### 6.4 Dashboard (C#)
 
 A client, so no domain layer.
-- **`Dashboard.Core`** (no packages): `Contracts/` (DTOs after `contracts/`), `Ports/` (`IHeatmapFeed`, `IEventsApi`, provisional `IHistoryApi`, `IAuthApi`), `State/` (UI state and pure UI logic: `EventLists`, `ZoneStatus`, `CapacityBadges`, `HistorySummary`, `SendIntervals`, `DataRetention`, …).
-- **`Dashboard.Adapters`**: real adapters (`SignalRHeatmapFeed`, `HttpEventsApi`, `HttpAuthApi`, `AuthorizationMessageHandler`) and a fake per port (`FakeHeatmapFeed`, `FakeEventsApi`, `FakeHistoryApi`, `FakeAuthApi`, `FakeSmukfest`). Must run in WebAssembly.
+- **`Dashboard.Core`** (no packages): `Contracts/` (DTOs after `contracts/`), `Ports/` (`IHeatmapFeed`, `IEventsApi`, `IHistoryApi`, `IAuthApi`), `State/` (UI state and pure UI logic: `EventLists`, `ZoneStatus`, `CapacityBadges`, `HistorySummary`, `SendIntervals`, `DataRetention`, …).
+- **`Dashboard.Adapters`**: real adapters (`SignalRHeatmapFeed`, `HttpEventsApi`, `HttpHistoryApi`, `HttpAuthApi`, `AuthorizationMessageHandler`), `SimulatedHeatmapFeed`, and a fake per port (`FakeHeatmapFeed`, `FakeEventsApi`, `FakeHistoryApi`, `FakeAuthApi`, `FakeSmukfest`). Must run in WebAssembly.
 - **`CrowdControl.Dashboard`**: Blazor WASM (Pages, Components, Layout, `Services/MapService` → `map.js`); `Program.cs` is the composition root.
 
 A new Api call = a port in Core, a real adapter and a fake, starting in `contracts/`. No automatic page tests (no bUnit).
@@ -239,7 +246,8 @@ A new Api call = a port in Core, a real adapter and a fake, starting in `contrac
 Short summaries; reasoning in `decisions.md` under the same number.
 
 **Backlog to-dos (only when a story needs them, §10):**
-- `contracts/`: `HeatmapHistory` (ID-37/38); HeatmapSnapshot v2 (`eventId`, `zoneId` per zone, `level` per zone, `column`/`row`, maybe `windowSeconds`, `cells` or a direct event total; `decisions.md` §9); `zoneIds` out in `PositionReceived.v2`.
+- **Ingestion's throughput (§9.22):** four SQL queries against event-db per position (`JdbcActiveEventRepository.findById`) cap it at about 1,500 positions/s on a laptop. Proposed: active events in memory, positions sent non-persistent. Java; agree with the Java developer.
+- `contracts/`: HeatmapSnapshot v2 (`eventId`, `zoneId` per zone, `level` per zone, `column`/`row`, maybe `windowSeconds`, `cells` or a direct event total; `decisions.md` §9); `zoneIds` out in `PositionReceived.v2`.
 - Make acceptance criteria measurable (SMART).
 - Central package management (`Directory.Packages.props` in both C# solutions).
 - Open question: grid aggregation in `Domain` or `Application` (it is in `Application/MonitorEvent/`).
@@ -276,8 +284,8 @@ A missing event → 404 "Event not found".
 - Tables follow the GR diagram: `organizers`, `events`, `event_perimeters`, `zones`, `zone_boundaries`, `history_entries`, `zone_history_entries`.
 - The Event aggregate is stored through persistence records (`Entities/`, `EventRecordMapping`, `corner_no`); alternate keys are unique indexes; compositions cascade on delete; `UpdateAsync` syncs zone rows to the domain event.
 - **ID-39:** `DeleteExpiredHistoryService` (startup and daily) deletes history older than 24 months and events that ended more than 24 months ago.
-- **Zones in history:** every zone gets an entry each window, also 0. Positions for events not in main-db are skipped.
-- **Demo data:** `MainDbSeeder` fills an **empty** main-db once (`Seed:DemoData`); on shared Neon the first to start seeds it for the team.
+- **History is the live counts (ID-37, §9.19):** `RecordHistoryService` (ticked every second by `HistoryRecorder`) stores `LiveEventMonitor`'s counts at the event's start + k × send interval (`HistorySlots`), also 0, for the event and every zone; nothing within one window after the Api started (no false drop); a moment already stored is not stored again. `HistoryService` serves `GET /events/{eventId}/history` and `…/peaks` (`from` included, `to` not).
+- **Demo data for the exam (18 January 2027, §9.21):** `MainDbSeeder` fills an **empty** main-db once (Development/Offline, `Database` mode) only with `Seed:DemoData = true` set on purpose (default `false`; e.g. `Seed__DemoData=true` for one start): Smukfest's three areas as 15 events (`Seeding/DemoCatalogue.cs`; 3 running until 21 January 2027, 2027/2028 upcoming, 2025/2026 ended) with history as the recorder stores it (`Seeding/DemoHistory.cs`, about 1.16 million rows, binary COPY).
 
 ### 9.5 Ingestion's event-db
 Always local docker, never Neon; plain PostgreSQL (containment stays in the domain); areas as numbered corners; ended events deleted hourly; ingestion logs `event-db: host:port/database`.
@@ -302,13 +310,13 @@ Create → `event.created`; edit, add/edit/delete zone → `event.updated` (whol
 ### 9.11 Live counts (ID-26)
 - `LiveEventMonitor` (singleton) keeps each participant's latest position per event and builds a new `GridAggregator(event)` per running event for every snapshot: counts are **current participants**, a new zone counts at once.
 - Window: 2 × the send interval, at least 30 s, by arrival time. Upcoming events give no snapshot; running events without positions give 0.
-- `EventService` calls `ILiveEventMonitor.EventChanged`/`EventDeleted` after every change. `HeatmapBroadcaster` sends one `HeatmapUpdated` per running event; `GET /heatmap` returns the last one sent.
+- `EventService` calls `ILiveEventMonitor.EventChanged`/`EventDeleted` after every change. `HeatmapBroadcaster` sends one `HeatmapUpdated` per running event; `GET /heatmap` returns the last one sent (no client uses it; only a test).
 - Dashboard: `ZoneStatus.IsFor` keeps the page's event's snapshots; `ZonesDiffer` refetches when zone names change.
 - **The 90 % rule** stays in the dashboard (`ZoneStatus.LevelFor`, `CapacityBadges`) while the snapshot is v1; with v2 it moves to the domain `Zone` as a `level` per zone.
 - Limits: renaming a running event makes an open Active Event ignore snapshots until reloaded (no `eventId` in v1); counts restart at 0 after an Api restart.
 
 ### 9.12 Dashboard pages
-Create/Edit Event is one page (`EventEditor.razor`, `/create-event`, `/edit-event/{id}`); Active Event `/events/{id}`; History `/history/{id}` (`PastEvent.razor`, only `FakeHistoryApi` answers); Settings; Sign In. Sidebar: running then upcoming; Past Events most recently ended first. **Zones table:** Add zone next to Draw on map; **Redraw is part of Edit** (shown only while editing, pressed while drawing, pressed again cancels the drawing); one Confirm saves name, capacity and area. UI details and the design profile: `decisions.md` §9.12.
+Create/Edit Event is one page (`EventEditor.razor`, `/create-event`, `/edit-event/{id}`); Active Event `/events/{id}`; History `/history/{id}` (`PastEvent.razor`: Day, Hour and Time dropdowns from `Core/State/HistoryCalendar` in the browser's time zone; the chosen hour's moments and the day's peaks through `IHistoryApi`; "Map labels" switch, Peak coloured by `HistoryRow.PeakLevel`); Settings; Sign In. Sidebar: running then upcoming; Past Events most recently ended first. **Zones table:** Add zone next to Draw on map; **Redraw is part of Edit** (shown only while editing, pressed while drawing, pressed again cancels the drawing); one Confirm saves name, capacity and area. UI details and the design profile: `decisions.md` §9.12.
 
 ### 9.13 Open team decisions
 Not decided yet; when the team decides, write the decision and date here and do it.

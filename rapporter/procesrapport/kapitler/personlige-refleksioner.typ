@@ -39,7 +39,19 @@
 
 == Oscar <oscar>
 
-#lorem(10)
+Projekt perioden startede med at finde nogen at lav projektet med, hvor jeg kom ind i en gruppe af medstuderende, der i forvejen har lavet de sidste 2 semesterprojekter sammen.
+Resultatet af det kan ende i at prøve at komme ind i en allerede velfungerende gruppe, hvor man skal prøve at passe ind.
+Her har gruppen taget i mod mig med åbne arme. 
+Da vi alle har en meget blå profil, har det betydet at vi tænker på ca. samme måde og dermed også har nogenlunde den samme arbejdsform, så nervøsiteten omkring at passe ind forsvandt.
+
+Sidste semesterprojektet nævnte jeg, at i det fremtidige projekter ville jeg vælge opgaver jeg er mindre tryg i.
+Hvilket jeg har gjort i dette projekt ved f.eks. at lave meget af kort logikken, samt noget af kommunikationen til processing server, som jeg først lærte om dette semester.
+
+I løbet af dette semester har jeg lært en masse nyt omkring kommunikationsprotokoller, som tydeligt ses i omfanget af dette projekt. 
+Her lærte jeg vigtigheden i at opdele programmet, så hver person kan lave hvert sit uden at påvirke noget andet.
+
+Min profil er meget blå, som betyder at jeg nemt kan komme til at fokusere for meget på små ting, hvilket har gjort at jeg nogle gange har lavet noget der ikke helt giver mening for selve projektet.
+Dermed ville jeg i fremtiden være mere opmærksom på helt præcis, hvad der skal laves, så det ikke kun er mig der er tilfreds med det jeg laver, men gruppen.
 
 == Tobias <tobias>
 

@@ -1,13 +1,8 @@
 @startuml klassediagram-system
-' Class diagram for the whole system, drawn from the code as it is now (checked 2026-12-07).
-' One package per Maven module / .NET project. Only finished stories and sprint 4 are shown;
-' code for backlog stories (history playback ID-37/38: IHistoryApi, FakeHistoryApi,
-' UnavailableHistoryApi, HistorySummary, EventHistoryDto) and the demo data behind MainDbSeeder (DemoCatalogue etc.) are left out. ID-27 (zone capacity)
-' is drawn although it is not in sprint 4, since it is merged (decided by the user, 2026-12-07).
-' Sign-in (ID-19, sprint 5) is drawn from feat/id-19-sign-in (2026-12-09), and changing the
-' password (ID-30, sprint 5) from feat/id-30-change-password (2026-12-09), and signing out
-' (ID-32, sprint 5) from feat/id-32-sign-out (2026-12-09); the first sign-in (ID-31, sprint 5)
-' from feat/id-31-first-login (2026-12-10).
+' Class diagram for the whole system, drawn from the code as it is now (checked 2026-12-10).
+' One package per Maven module / .NET project; only finished stories and the current sprint are shown.
+' Left out: the demo data behind MainDbSeeder (DemoCatalogue etc.), EF Core configurations and
+' migrations, Program.cs, App.razor and generated attributes.
 ' class-diagram.asta holds the same model in Astah.
 !include ../../styles/class-style.iuml
 left to right direction
@@ -300,10 +295,6 @@ package "processing-server (C#)" {
       + Capacity : int?
       + Zone(id, name, boundary, capacity = null)
     }
-    class "Position" as CPosition {
-      + Timestamp : DateTime
-      + Accuracy : int
-    }
     class HistoryEntry {
       + EventId : Guid
       + Timestamp : DateTime
@@ -320,9 +311,6 @@ package "processing-server (C#)" {
       + PasswordHash : string
       + MustChangePassword : bool
       + ChangePassword(newPassword : string, hash : Func<string, string>) : void
-    }
-    class Participant {
-      + HasConsented : bool
     }
   }
 
@@ -387,6 +375,15 @@ package "processing-server (C#)" {
       + EventIdsWithoutEvent() : IReadOnlyList<Guid>
       + Ignore(eventId : Guid) : void
       + TakeSnapshots(nowUtc : DateTime) : IReadOnlyList<HeatmapSnapshot>
+      + CountRunningEvents(nowUtc : DateTime) : IReadOnlyList<LiveCounts>
+    }
+    class LiveCounts <<record>> {
+      Event : Event
+      ParticipantCount : int
+    }
+    class ZoneLiveCount <<record>> {
+      ZoneId : Guid
+      ParticipantCount : int
     }
     class LiveOverviewService {
       + LoadActiveEventsAsync(nowUtc : DateTime, ct : CancellationToken) : Task
@@ -399,10 +396,8 @@ package "processing-server (C#)" {
       - _cellSizeLat : double
       - _cellSizeLon : double
       + GridAggregator(monitoredEvent : Event, cellSizeLat, cellSizeLon)
-      + GridAggregator(eventName : string, cellSizeLat, cellSizeLon)
       + Add(latitude : double, longitude : double) : void
       + GetSnapshot() : HeatmapSnapshot
-      + Reset() : void
     }
     class HeatmapSnapshot {
       + EventName : string
@@ -422,20 +417,38 @@ package "processing-server (C#)" {
       + Capacity : int?
       + Count : int
     }
-    class ParticipantCounter {
-      + Add(eventId : Guid, sessionId : Guid, position : GeoPoint) : void
-      + TakeWindow() : IReadOnlyList<EventWindow>
-    }
-    class EventWindow {
-      + EventId : Guid
-      + CountInside(area : Boundary) : int
+    class HistorySlots {
+      + {static} SlotAt(recordedEvent : Event, nowUtc : DateTime) : DateTime
+      + NoteTick(nowUtc : DateTime) : void
+      + IsWarmingUp(recordedEvent : Event, nowUtc : DateTime) : bool
+      + LastStored(eventId : Guid) : DateTime?
+      + MarkStored(eventId : Guid, slot : DateTime) : void
     }
     class RecordHistoryService {
-      + RecordAsync(timestamp : DateTime, ct : CancellationToken) : Task<int>
+      + RecordAsync(nowUtc : DateTime, ct : CancellationToken) : Task<int>
     }
     interface IHistoryRepository {
       + SaveAsync(eventEntries, zoneEntries, ct) : Task
+      + ExistsAsync(eventId : Guid, timestamp : DateTime, ct) : Task<bool>
+      + GetEventEntriesAsync(eventId : Guid, from : DateTime, to : DateTime, ct) : Task<IReadOnlyList<HistoryEntry>>
+      + GetZoneEntriesAsync(zoneIds : IReadOnlyCollection<Guid>, from : DateTime, to : DateTime, ct) : Task<IReadOnlyList<ZoneHistoryEntry>>
+      + GetEventPeakAsync(eventId : Guid, from : DateTime, to : DateTime, ct) : Task<HistoryEntry?>
+      + GetZonePeakAsync(zoneId : Guid, from : DateTime, to : DateTime, ct) : Task<ZoneHistoryEntry?>
       + DeleteOlderThanAsync(cutoff : DateTime, ct : CancellationToken) : Task<int>
+    }
+    class HistoryService {
+      + GetHistoryAsync(eventId : Guid, from : DateTime, to : DateTime, ct) : Task<EventHistory>
+      + GetPeaksAsync(eventId : Guid, from : DateTime, to : DateTime, ct) : Task<HistoryPeaks>
+    }
+    class EventHistory <<record>> {
+      EventId : Guid
+    }
+    class HistoryMoment <<record>> {
+      Timestamp : DateTime
+      ParticipantCount : int
+    }
+    class HistoryPeaks <<record>> {
+      EventId : Guid
     }
     class DeleteExpiredHistoryService {
       + DeleteExpiredAsync(now : DateTime, ct : CancellationToken) : Task<ExpiredDataDeleted>
@@ -610,6 +623,37 @@ package "processing-server (C#)" {
     class HeatmapController {
       + GetSnapshot() : ActionResult<HeatmapSnapshotDto>
     }
+    class HistoryController {
+      + GetHistory(eventId : Guid, from : DateTimeOffset?, to : DateTimeOffset?, ct) : Task<ActionResult<EventHistoryDto>>
+      + GetPeaks(eventId : Guid, from : DateTimeOffset?, to : DateTimeOffset?, ct) : Task<ActionResult<HistoryPeaksDto>>
+    }
+    class HistoryMapping <<static>> {
+      + {static} ToDto(history : EventHistory) : EventHistoryDto
+      + {static} ToDto(peaks : HistoryPeaks) : HistoryPeaksDto
+    }
+    class "EventHistoryDto" as ApiEventHistoryDto {
+      + EventId : Guid
+    }
+    class "HistoryEntryDto" as ApiHistoryEntryDto {
+      + Timestamp : DateTime
+      + ParticipantCount : int
+    }
+    class "HistoryZoneCountDto" as ApiHistoryZoneCountDto {
+      + ZoneId : Guid
+      + ParticipantCount : int
+    }
+    class "HistoryPeaksDto" as ApiHistoryPeaksDto {
+      + EventId : Guid
+    }
+    class "PeakDto" as ApiPeakDto {
+      + ParticipantCount : int
+      + Timestamp : DateTime
+    }
+    class "ZonePeakDto" as ApiZonePeakDto {
+      + ZoneId : Guid
+      + ParticipantCount : int
+      + Timestamp : DateTime
+    }
     class "CreateEventRequestDto" as ApiCreateEventRequestDto {
       + Name : string
       + StartTime : DateTimeOffset
@@ -748,6 +792,33 @@ package "dashboard (C#)" {
       + CreateZoneAsync(eventId : Guid, request : CreateZoneRequestDto, ct) : Task<ZoneDto>
       + EditZoneAsync(eventId : Guid, zoneId : Guid, request : EditZoneRequestDto, ct) : Task<ZoneDto>
       + DeleteZoneAsync(eventId : Guid, zoneId : Guid, ct) : Task
+    }
+    interface IHistoryApi {
+      + GetHistoryAsync(eventId : Guid, from : DateTime, to : DateTime, ct) : Task<EventHistoryDto>
+      + GetPeaksAsync(eventId : Guid, from : DateTime, to : DateTime, ct) : Task<HistoryPeaksDto>
+    }
+    class "EventHistoryDto" as DashEventHistoryDto {
+      + EventId : Guid
+    }
+    class "HistoryEntryDto" as DashHistoryEntryDto {
+      + Timestamp : DateTime
+      + ParticipantCount : int
+    }
+    class "HistoryZoneCountDto" as DashHistoryZoneCountDto {
+      + ZoneId : Guid
+      + ParticipantCount : int
+    }
+    class "HistoryPeaksDto" as DashHistoryPeaksDto {
+      + EventId : Guid
+    }
+    class "PeakDto" as DashPeakDto {
+      + ParticipantCount : int
+      + Timestamp : DateTime
+    }
+    class "ZonePeakDto" as DashZonePeakDto {
+      + ZoneId : Guid
+      + ParticipantCount : int
+      + Timestamp : DateTime
     }
     class "EventNotFoundException" as DashEventNotFound <<exception>> {
       + EventId : Guid
@@ -946,6 +1017,37 @@ package "dashboard (C#)" {
       Latitude : double
       Longitude : double
     }
+    class HistoryCalendar <<static>> {
+      + {static} Days(e : EventDto, nowUtc : DateTime, zone : TimeZoneInfo) : IReadOnlyList<HistoryDay>
+      + {static} Hours(e : EventDto, day : HistoryDay, nowUtc : DateTime, zone : TimeZoneInfo) : IReadOnlyList<HistoryHour>
+      + {static} HourOf(hours : IReadOnlyList<HistoryHour>, utc : DateTime) : HistoryHour?
+      + {static} TimeLabel(utc : DateTime, zone : TimeZoneInfo) : string
+    }
+    class HistoryDay <<record>> {
+      Date : DateOnly
+      FromUtc : DateTime
+      ToUtc : DateTime
+      Label : string
+    }
+    class HistoryHour <<record>> {
+      FromUtc : DateTime
+      ToUtc : DateTime
+      Label : string
+    }
+    class HistorySummary {
+      + {static} WholeEventName : string = "Whole event"
+      + {static} For(e : EventDto, shown : HistoryEntryDto?, peaks : HistoryPeaksDto?) : HistorySummary
+    }
+    class HistoryRow <<record>> {
+      Name : string
+      ZoneId : Guid?
+      Capacity : int?
+      Now : int?
+      Peak : int?
+      PeakAt : DateTime?
+      WentOverCapacity : bool
+      + Level : ZoneLevel
+    }
   }
 
   package "CrowdControl.Dashboard.Adapters" as dadapters {
@@ -969,6 +1071,13 @@ package "dashboard (C#)" {
     }
     class FakeEventsApi {
       - _events : List<EventDto>
+    }
+    class HttpHistoryApi {
+      - _api : ApiAddress
+      - _httpClient : HttpClient
+    }
+    class FakeHistoryApi {
+      - _events : IEventsApi
     }
     class FakeSmukfest <<static>> {
       + {static} Stages : IReadOnlyList<Stage>
@@ -999,6 +1108,7 @@ package "dashboard (C#)" {
       + {static} AddDataMode() : IServiceCollection
       + {static} AddHeatmapFeed(api : ApiAddress) : IServiceCollection
       + {static} AddEventsApi(api : ApiAddress) : IServiceCollection
+      + {static} AddHistoryApi(api : ApiAddress) : IServiceCollection
       + {static} AddAuthApi(api : ApiAddress) : IServiceCollection
     }
   }
@@ -1024,7 +1134,6 @@ package "dashboard (C#)" {
       + OnPolygonCompleted(coordinates : List<GeoPointDto>) : Task
     }
     class CapacityBadgeService {
-      - _badges : CapacityBadges
       + Changed : event Action
       + StartAsync() : Task
       + For(e : EventDto) : ZoneWarnings
@@ -1071,6 +1180,14 @@ package "dashboard (C#)" {
       + OnDeleted : EventCallback<Guid>
     }
     class PlaceSearch <<razor>>
+    class PasswordInput <<razor>> {
+      + Id : string
+      + Value : string?
+      + ValueChanged : EventCallback<string?>
+      + AutoComplete : string
+      + Invalid : bool
+      + DescribedBy : string?
+    }
     class SignIn <<razor>> {
       + ReturnUrl : string?
     }
@@ -1170,7 +1287,6 @@ CBoundary "1" o-- "3..*" CGeoPoint
 CEvent "1" *-- "1" CBoundary : Perimeter
 CEvent "1" *-- "0..*" CZone : Zones
 CZone "1" *-- "1" CBoundary : Boundary
-CPosition --> "1" CGeoPoint
 HistoryEntry --> "1" CEvent : EventId
 ZoneHistoryEntry --> "1" CZone : ZoneId
 
@@ -1178,7 +1294,6 @@ ZoneHistoryEntry --> "1" CZone : ZoneId
 CReceive ..|> IReceivePositionUseCase
 CReceive ..> PositionReceived
 CReceive --> LiveEventMonitor : Add(...)
-CReceive --> ParticipantCounter : Add(...)
 EventService --> IEventRepository
 EventService --> IEventChangePublisher
 EventService --> ILiveEventMonitor
@@ -1189,6 +1304,9 @@ EventService ..> CZoneNotFound : <<throws>>
 LiveEventMonitor ..|> ILiveEventMonitor
 LiveEventMonitor --> "0..*" CEvent : kørende events
 LiveEventMonitor ..> GridAggregator : <<create>> pr. event og snapshot
+LiveEventMonitor ..> LiveCounts : <<create>>
+LiveCounts --> "1" CEvent : Event
+LiveCounts *-- "0..*" ZoneLiveCount : Zones
 LiveOverviewService --> LiveEventMonitor
 LiveOverviewService --> IEventRepository
 GridAggregator --> "0..*" CZone
@@ -1196,15 +1314,24 @@ GridAggregator ..> CBoundary : Contains(punkt)
 GridAggregator ..> HeatmapSnapshot : <<create>>
 HeatmapSnapshot *-- "0..*" GridCell : Cells
 HeatmapSnapshot *-- "0..*" ZoneCount : Zones
-ParticipantCounter ..> EventWindow : <<create>>
-RecordHistoryService --> ParticipantCounter
+RecordHistoryService --> LiveEventMonitor : CountRunningEvents()
+RecordHistoryService --> HistorySlots
 RecordHistoryService --> IHistoryRepository
-RecordHistoryService --> IEventRepository
+HistorySlots ..> LiveEventMonitor : WindowFor()
 RecordHistoryService ..> HistoryEntry : <<create>>
 RecordHistoryService ..> ZoneHistoryEntry : <<create>>
 DeleteExpiredHistoryService --> IHistoryRepository
 DeleteExpiredHistoryService --> IEventRepository
 DeleteExpiredHistoryService ..> ExpiredDataDeleted : <<create>>
+HistoryService --> IEventRepository
+HistoryService --> IHistoryRepository
+HistoryService ..> EventHistory : <<create>>
+HistoryService ..> HistoryPeaks : <<create>>
+HistoryService ..> CEventNotFound : <<throws>>
+EventHistory *-- "0..*" HistoryMoment : Entries
+HistoryMoment --> "0..*" ZoneHistoryEntry : Zones
+HistoryPeaks --> "0..1" HistoryEntry : Event
+HistoryPeaks --> "0..*" ZoneHistoryEntry : Zones
 
 ' --- C#: infrastructure
 RabbitMqPositionConsumer --> RabbitMqOptions
@@ -1297,7 +1424,16 @@ ApiSnapshotDto *-- "0..*" ApiCellDto : Cells
 ApiSnapshotDto *-- "0..*" ApiZoneCountDto : Zones
 LatestHeatmap --> "0..1" ApiSnapshotDto : Snapshot
 HeatmapController --> LatestHeatmap
-HistoryRecorder ..> RecordHistoryService : scope pr. vindue
+HistoryRecorder ..> RecordHistoryService : scope pr. sekund
+HistoryController --> HistoryService
+HistoryController ..> HistoryMapping : ToDto()
+HistoryController ..> CEventNotFound : 404
+HistoryMapping ..> ApiEventHistoryDto : <<create>>
+HistoryMapping ..> ApiHistoryPeaksDto : <<create>>
+ApiEventHistoryDto *-- "0..*" ApiHistoryEntryDto : Entries
+ApiHistoryEntryDto *-- "0..*" ApiHistoryZoneCountDto : Zones
+ApiHistoryPeaksDto *-- "0..1" ApiPeakDto : Event
+ApiHistoryPeaksDto *-- "0..*" ApiZonePeakDto : Zones
 ExpiredHistoryCleaner ..> DeleteExpiredHistoryService : scope pr. døgn
 
 ' --- Dashboard: Core
@@ -1315,6 +1451,21 @@ IEventsApi ..> DashEventDto
 IEventsApi ..> DashEventNotFound : <<throws>>
 IEventsApi ..> DashZoneNotFound : <<throws>>
 IEventsApi ..> ApiValidationException : <<throws>>
+IHistoryApi ..> DashEventHistoryDto
+IHistoryApi ..> DashHistoryPeaksDto
+IHistoryApi ..> DashEventNotFound : <<throws>>
+IHistoryApi ..> ApiValidationException : <<throws>>
+DashEventHistoryDto *-- "0..*" DashHistoryEntryDto : Entries
+DashHistoryEntryDto *-- "0..*" DashHistoryZoneCountDto : Zones
+DashHistoryPeaksDto *-- "0..1" DashPeakDto : Event
+DashHistoryPeaksDto *-- "0..*" DashZonePeakDto : Zones
+HistoryCalendar ..> HistoryDay : <<create>>
+HistoryCalendar ..> HistoryHour : <<create>>
+HistorySummary *-- "0..*" HistoryRow : Zones
+HistorySummary *-- "1" HistoryRow : WholeEvent
+HistorySummary --> "0..1" DashHistoryEntryDto : Shown
+HistorySummary ..> DashHistoryPeaksDto
+HistoryRow ..> ZoneStatus : LevelFor
 EventLists --> "0..*" DashEventDto
 ZoneStatus --> "1" DashZoneDto : Zone
 ZoneStatus ..> ZoneLevel
@@ -1341,6 +1492,12 @@ HttpEventsApi --> ApiAddress
 HttpEventsApi ..> ValidationProblemDto : læser 400
 FakeEventsApi ..|> IEventsApi
 FakeEventsApi ..> FakeSmukfest
+HttpHistoryApi ..|> IHistoryApi
+HttpHistoryApi --> ApiAddress
+HttpHistoryApi ..> ValidationProblemDto : læser 400
+FakeHistoryApi ..|> IHistoryApi
+FakeHistoryApi --> IEventsApi
+FakeHistoryApi ..> FakeSmukfest
 FakeHeatmapFeed ..> FakeSmukfest
 ServiceCollectionExtensions ..> CurrentDataMode : <<create>>
 ServiceCollectionExtensions ..> SignalRHeatmapFeed : vælger efter DataMode
@@ -1348,6 +1505,8 @@ ServiceCollectionExtensions ..> SimulatedHeatmapFeed : vælger efter DataMode
 ServiceCollectionExtensions ..> FakeHeatmapFeed : vælger efter DataMode
 ServiceCollectionExtensions ..> HttpEventsApi : vælger efter DataMode
 ServiceCollectionExtensions ..> FakeEventsApi : vælger efter DataMode
+ServiceCollectionExtensions ..> HttpHistoryApi : vælger efter DataMode
+ServiceCollectionExtensions ..> FakeHistoryApi : vælger efter DataMode
 ServiceCollectionExtensions ..> HttpAuthApi : vælger efter DataMode
 ServiceCollectionExtensions ..> FakeAuthApi : vælger efter DataMode
 HttpAuthApi ..|> IAuthApi
@@ -1373,6 +1532,7 @@ MainLayout ..> SignInAddress
 SignIn --> AuthService
 SignIn ..> ReturnUrls : AfterSignIn()
 SignIn ..> AuthLayout
+SignIn ..> PasswordInput
 AuthService --> IAuthApi
 AuthService --> SessionStore
 SessionStore ..|> ITokenSource
@@ -1393,6 +1553,7 @@ Home --> EventListService
 Home ..> ZoneStatus : WarningShare
 Settings --> EventListService
 Settings ..> DataRetention
+Settings ..> PasswordInput
 ActiveEvent --> IEventsApi
 ActiveEvent --> IHeatmapFeed
 ActiveEvent --> MapService
@@ -1412,6 +1573,9 @@ PastEvent --> IEventsApi
 PastEvent --> MapService
 PastEvent ..> ZoneLabel
 PastEvent ..> DeleteEventButton
+PastEvent --> IHistoryApi
+PastEvent ..> HistoryCalendar
+PastEvent ..> HistorySummary
 PlaceSearch --> MapService
 PlaceSearch ..> DanishPostcodes
 DeleteEventButton --> IEventsApi
@@ -1435,7 +1599,7 @@ note "Api -> SignalR/REST -> dashboard: de to sæt DTO'er\ner adskilte kopier ud
 ApiSnapshotDto .. N2
 N2 .. DashSnapshotDto
 
-note "Dashboard -> REST -> Api: EventDto, CreateEventRequestDto,\nEditEventRequestDto, CreateZoneRequestDto, EditZoneRequestDto,\nLoginRequestDto, LoginResponseDto og ChangePasswordRequestDto\nfindes på begge sider\nuden kodeafhængighed. Kontrakterne er contracts/schemas/rest/\nog Event/Zone i contracts/schemas/shared/common.v1.json" as N3
+note "Dashboard -> REST -> Api: EventDto, CreateEventRequestDto,\nEditEventRequestDto, CreateZoneRequestDto, EditZoneRequestDto,\nLoginRequestDto, LoginResponseDto, ChangePasswordRequestDto,\nEventHistoryDto og HistoryPeaksDto findes på begge sider\nuden kodeafhængighed. Kontrakterne er contracts/schemas/rest/\nog Event/Zone i contracts/schemas/shared/common.v1.json" as N3
 DashEventDto .. N3
 N3 .. ApiEventDto
 

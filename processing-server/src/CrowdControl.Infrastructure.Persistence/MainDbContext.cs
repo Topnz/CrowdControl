@@ -10,9 +10,13 @@ namespace CrowdControl.Infrastructure.Persistence;
 /// </summary>
 public class MainDbContext(DbContextOptions<MainDbContext> options) : DbContext(options)
 {
+    /// <summary>Table organizers.</summary>
     public DbSet<Organizer> Organizers => Set<Organizer>();
+    /// <summary>Table events, with their area and zones.</summary>
     public DbSet<EventRecord> Events => Set<EventRecord>();
+    /// <summary>Table history_entries.</summary>
     public DbSet<HistoryEntry> HistoryEntries => Set<HistoryEntry>();
+    /// <summary>Table zone_history_entries.</summary>
     public DbSet<ZoneHistoryEntry> ZoneHistoryEntries => Set<ZoneHistoryEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

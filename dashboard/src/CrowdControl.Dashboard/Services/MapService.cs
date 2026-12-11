@@ -5,25 +5,32 @@ using Microsoft.JSInterop;
 
 namespace CrowdControl.Dashboard.Services;
 
-// Draws the map (Leaflet via map.js): the event's area and zones, their participant counts as
-// labels, and the drawing tools. It starts the heatmap feed for pages with live data; the page
-// itself listens to the feed. The feed is not stopped with the map, since the sidebar's capacity
-// circles (CapacityBadgeService, ID-27) listen to it on every page. Whether the feed is SignalR
-// or a fake is decided in Program.cs.
+/// <summary>
+/// Draws the map (Leaflet via map.js): the event's area and zones, their participant counts as labels,
+/// and the drawing tools. It starts the live feed (IHeatmapFeed) for pages with live data; the page
+/// itself listens to the feed. The feed is not stopped with the map, since the sidebar's capacity
+/// circles (CapacityBadgeService, ID-27) listen to it on every page. Whether the feed is SignalR or a
+/// fake is decided in Program.cs.
+/// </summary>
 public class MapService : IAsyncDisposable
 {
     private readonly IJSRuntime _js;
     private readonly IHeatmapFeed _feed;
     private bool _mapInitialized;
     private DotNetObjectReference<MapService>? _dotNetReference;
+    /// <summary>Raised with the corners when the organizer finishes drawing a polygon.</summary>
     public event Action<List<GeoPointDto>>? PolygonCompleted;
 
+    /// <summary>Creates the service with the JS runtime and the live feed.</summary>
     public MapService(IJSRuntime js, IHeatmapFeed feed)
     {
         _js = js;
         _feed = feed;
     }
 
+    /// <summary>
+    /// Draws the map in the page's map element and, unless told not to, starts the live feed.
+    /// </summary>
     /// <param name="startHeatmapFeed">False on a page without live data, e.g. History, so no
     /// SignalR connection is opened.</param>
     public async Task InitializeAsync(bool startHeatmapFeed = true)
@@ -117,8 +124,9 @@ public class MapService : IAsyncDisposable
         await _js.InvokeAsync<bool>("mapLabels.isVisible");
 
     /// <summary>
-    /// Shows or hides the map's labels as remembered in this browser (Active Event only, so other
-    /// pages always show the zones' names). Call it after <see cref="InitializeAsync"/>.
+    /// Shows or hides the map's labels as remembered in this browser (Active Event and History, the
+    /// pages with the "Map labels" switch; the editor always shows the zones' names). Call it after
+    /// <see cref="InitializeAsync"/>.
     /// </summary>
     public async Task ApplyLabelsVisibilityAsync()
     {
@@ -132,6 +140,7 @@ public class MapService : IAsyncDisposable
     public async Task SetLabelsVisibleAsync(bool visible) =>
         await _js.InvokeVoidAsync("mapLabels.setVisible", visible);
 
+    /// <summary>Removes the map and the page's JS reference; the feed keeps running.</summary>
     public async ValueTask DisposeAsync()
     {
         // Everything that belongs to this page is removed before the first await: Blazor disposes
@@ -145,6 +154,7 @@ public class MapService : IAsyncDisposable
         dotNetReference?.Dispose();
     }
 
+    /// <summary>Called by map.js with the corners of a finished polygon.</summary>
     [JSInvokable]
     public Task OnPolygonCompleted(List<GeoPointDto> coordinates)
     {
@@ -153,6 +163,7 @@ public class MapService : IAsyncDisposable
         return Task.CompletedTask;
     }
 
+    /// <summary>Starts drawing a polygon on the map.</summary>
     public Task StartPolygonDrawingAsync()
     {
         return _js.InvokeVoidAsync(
@@ -160,11 +171,13 @@ public class MapService : IAsyncDisposable
         ).AsTask();
     }
 
+    /// <summary>Finishes the polygon being drawn; PolygonCompleted is raised with its corners.</summary>
     public async Task FinishPolygonDrawingAsync()
     {
         await _js.InvokeVoidAsync("finishPolygonDrawing");
     }
 
+    /// <summary>Cancels the polygon being drawn.</summary>
     public Task CancelPolygonDrawingAsync()
     {
         return _js.InvokeVoidAsync(
@@ -172,6 +185,7 @@ public class MapService : IAsyncDisposable
         ).AsTask();
     }
 
+    /// <summary>Removes the last corner of the polygon being drawn.</summary>
     public Task RemoveLastPointAsync()
     {
         return _js.InvokeVoidAsync(
@@ -179,6 +193,7 @@ public class MapService : IAsyncDisposable
         ).AsTask();
     }
 
+    /// <summary>Replaces the polygon being drawn, e.g. an existing area to edit.</summary>
     public Task ChangePolygonDrawing(List<GeoPointDto> polygon)
     {
         return _js.InvokeVoidAsync(

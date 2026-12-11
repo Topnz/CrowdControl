@@ -30,7 +30,7 @@ end note
 
 == Slet zone ==
 A -> Btn : klikker "Delete" ved zonen
-Btn --> A : dialog "Delete zone?"\n"Delete zone "navn"? The zone disappears from the live overview straight away.\nPositions in the area still count in the heatmap."
+Btn --> A : dialog "Delete zone?"\n"Delete zone "navn"? The zone disappears from the live overview straight away.\nParticipants in the area still count in the event area's total."
 A -> Btn : klikker "Delete zone" i dialogen
 Btn -> Api : DeleteZoneAsync(eventId, zoneId)
 alt Api'en svarer
@@ -90,8 +90,9 @@ Apply -> JRepo : createOrReplace(event)
 JRepo -> JRepo : DELETE FROM zones WHERE event_id = eventId,\nINSERT de resterende zoner
 
 note over Svc, MQ
-  Historikken: RecordHistoryService læser eventets zoner
-  i hvert vindue, så zonen får ingen nye historikrækker.
+  Historikken: RecordHistoryService gemmer LiveEventMonitors tal
+  (CountRunningEvents), og EventChanged har fjernet zonen dér,
+  så zonen får ingen nye historikrækker.
 end note
 
 @enduml

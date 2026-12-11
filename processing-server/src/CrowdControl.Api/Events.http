@@ -279,6 +279,26 @@ DELETE {{baseUrl}}/events/3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90/zones/{{zoneId}}
 Authorization: Bearer {{token}}
 
 # ---------------------------------------------------------------------------------------------
+# History (ID-37). While the event runs, the Api stores its counts once per send interval. Set
+# the range to an hour (the moments) or a day (the peaks) while it ran; from is included, to is not.
+@from = 2026-07-01T12:00:00Z
+@to = 2026-07-01T13:00:00Z
+
+### 24. The stored moments in the range -> 200, entries oldest first (empty when nothing was stored)
+GET {{baseUrl}}/events/{{eventId}}/history?from={{from}}&to={{to}}
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### 25. The highest counts in the range -> 200, "event": null when nothing was stored
+GET {{baseUrl}}/events/{{eventId}}/history/peaks?from={{from}}&to={{to}}
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### 26. to not after from -> 400 with errors.to
+GET {{baseUrl}}/events/{{eventId}}/history?from={{to}}&to={{from}}
+Authorization: Bearer {{token}}
+
+# ---------------------------------------------------------------------------------------------
 ### 16. Delete the event (ID-35) -> 204 without a body. Its zones and history go with it, and
 # event.deleted is published, so ingestion-server stops accepting positions for it.
 # Run it last: requests 9-15 need the event. Check the Api's log for a docker host, not neon.tech.

@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://crowdcontrol.dk/schemas/rest/EventHistory.v1.json",
+  "title": "EventHistory",
+  "description": "An event's history in a time range (ID-37): the number of distinct participants in the event and in each of its zones at each moment the counts were stored. The counts are the live counts at that moment (the same rule as the live overview, ID-26), stored once per send interval. Grid cells and session IDs are never stored (CLAUDE.md §1.4). Zone names and capacities are not repeated here: they are the zone's current ones, from GET /events/{eventId}.",
+  "type": "object",
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "entries": {
+      "type": "array",
+      "description": "One entry per stored moment in the range, oldest first; an empty array when nothing was stored in it",
+      "items": { "$ref": "#/$defs/HistoryEntry" }
+    }
+  },
+  "required": ["eventId", "entries"],
+  "additionalProperties": false,
+  "$defs": {
+    "HistoryEntry": {
+      "type": "object",
+      "description": "The counts at one moment",
+      "properties": {
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UTC, the server's clock. Normally the event's start time plus a whole number of send intervals; moments are missing while the server was not running, and the step changes if the send interval is edited during the event."
+        },
+        "participantCount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Distinct participants in the event's area"
+        },
+        "zones": {
+          "type": "array",
+          "description": "One count per zone that existed at that moment and still exists (a deleted zone's history is deleted with it, ID-36); 0 when the zone was empty",
+          "items": { "$ref": "#/$defs/ZoneCount" }
+        }
+      },
+      "required": ["timestamp", "participantCount", "zones"],
+      "additionalProperties": false
+    },
+    "ZoneCount": {
+      "type": "object",
+      "properties": {
+        "zoneId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "zoneId in the event's Zone"
+        },
+        "participantCount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Distinct participants in the zone. A participant in overlapping zones counts in each of them."
+        }
+      },
+      "required": ["zoneId", "participantCount"],
+      "additionalProperties": false
+    }
+  }
+}

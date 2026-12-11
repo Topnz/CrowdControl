@@ -15,6 +15,10 @@ public class AuthorizationMessageHandler : DelegatingHandler
     private readonly ITokenSource _tokenSource;
     private readonly ISessionExpirationNotifier _sessionExpiration;
 
+    /// <summary>
+    /// Creates the handler with where the token comes from and who is told when it is no longer
+    /// accepted.
+    /// </summary>
     public AuthorizationMessageHandler(ITokenSource tokenSource, ISessionExpirationNotifier sessionExpiration)
     {
         _tokenSource = tokenSource;

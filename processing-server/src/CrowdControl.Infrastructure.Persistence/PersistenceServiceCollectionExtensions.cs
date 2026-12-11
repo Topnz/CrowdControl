@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CrowdControl.Infrastructure.Persistence;
 
+/// <summary>Registers main-db or the in-memory repositories (AddPersistence).</summary>
 public static class PersistenceServiceCollectionExtensions
 {
     /// <summary>
@@ -20,7 +21,7 @@ public static class PersistenceServiceCollectionExtensions
         // docker's main-db by default (appsettings.json); a hosted database such as Neon when
         // ConnectionStrings:MainDb is set in user secrets or as an environment variable
         var connectionString = MainDbConnectionString.Normalize(configuration.GetConnectionString("MainDb")
-            ?? throw new InvalidOperationException("Connection string 'MainDb' mangler."));
+            ?? throw new InvalidOperationException("Connection string 'MainDb' is missing."));
 
         services.AddDbContext<MainDbContext>(options => options
             .UseNpgsql(connectionString)

@@ -7,10 +7,13 @@ namespace CrowdControl.Application.ManageEvent;
 /// </summary>
 public class ZoneNotFoundException : Exception
 {
+    /// <summary>The event that was searched.</summary>
     public Guid EventId { get; }
 
+    /// <summary>The ID the event has no zone with.</summary>
     public Guid ZoneId { get; }
 
+    /// <summary>Creates the exception for the given event and zone IDs.</summary>
     public ZoneNotFoundException(Guid eventId, Guid zoneId)
         : base($"Event {eventId} has no zone {zoneId}")
     {

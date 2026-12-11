@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://crowdcontrol.dk/schemas/rest/HistoryPeaks.v1.json",
+  "title": "HistoryPeaks",
+  "description": "The highest stored count in a time range for the event and each of its zones, and when it was first reached (ID-37: Peak and Peak at for the chosen day). Computed by the server, so the dashboard does not have to fetch a whole day of entries.",
+  "type": "object",
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "event": {
+      "description": "The event area's peak, or null when nothing was stored in the range",
+      "oneOf": [
+        { "$ref": "#/$defs/Peak" },
+        { "type": "null" }
+      ]
+    },
+    "zones": {
+      "type": "array",
+      "description": "One peak per zone with stored counts in the range; a zone without any is left out",
+      "items": { "$ref": "#/$defs/ZonePeak" }
+    }
+  },
+  "required": ["eventId", "event", "zones"],
+  "additionalProperties": false,
+  "$defs": {
+    "Peak": {
+      "type": "object",
+      "properties": {
+        "participantCount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The highest count in the range"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UTC; the first moment in the range with that count"
+        }
+      },
+      "required": ["participantCount", "timestamp"],
+      "additionalProperties": false
+    },
+    "ZonePeak": {
+      "type": "object",
+      "properties": {
+        "zoneId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "zoneId in the event's Zone"
+        },
+        "participantCount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The zone's highest count in the range"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UTC; the first moment in the range with that count"
+        }
+      },
+      "required": ["zoneId", "participantCount", "timestamp"],
+      "additionalProperties": false
+    }
+  }
+}

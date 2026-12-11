@@ -14,6 +14,7 @@ public class LiveOverviewService
     private readonly LiveEventMonitor _monitor;
     private readonly IEventRepository _events;
 
+    /// <summary>Creates the service for the monitor and the events in main-db.</summary>
     public LiveOverviewService(LiveEventMonitor monitor, IEventRepository events)
     {
         _monitor = monitor;

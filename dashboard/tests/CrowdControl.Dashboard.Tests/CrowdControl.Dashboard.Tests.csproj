@@ -22,6 +22,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\CrowdControl.Dashboard.Core\CrowdControl.Dashboard.Core.csproj" />
     <ProjectReference Include="..\..\src\CrowdControl.Dashboard.Adapters\CrowdControl.Dashboard.Adapters.csproj" />
+    <!-- The app's services (sign-in, session, sidebar lists and capacity circles); no pages are tested -->
+    <ProjectReference Include="..\..\src\CrowdControl.Dashboard\CrowdControl.Dashboard.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -33,6 +35,8 @@
     <None Include="..\..\..\contracts\schemas\rest\LoginRequest.v1.json" Link="contracts\LoginRequest.v1.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\contracts\schemas\rest\LoginResponse.v1.json" Link="contracts\LoginResponse.v1.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\contracts\schemas\rest\ChangePasswordRequest.v1.json" Link="contracts\ChangePasswordRequest.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\contracts\schemas\rest\EventHistory.v1.json" Link="contracts\EventHistory.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\contracts\schemas\rest\HistoryPeaks.v1.json" Link="contracts\HistoryPeaks.v1.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\contracts\schemas\shared\common.v1.json" Link="contracts\common.v1.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

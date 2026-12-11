@@ -1,14 +1,14 @@
 # Afvigelser mellem user stories og programmet
 
-Gennemgang af alle 32 user stories og acceptkriterier i `user-stories.md` mod koden på `main`
-(commit `be2efdb`), 2026-12-10, efter sprint 5 og PR #84. Teamet har godkendt teksterne i
+Gennemgang af alle 29 user stories og acceptkriterier i `user-stories.md` mod koden på `main`
+(commit `36c9558`), 2026-12-10, efter sprint 5 og ID-37. Teamet har godkendt teksterne i
 `user-stories.md` og implementeringen, som den er (2026-12-10).
 
 ## A. Ikke implementeret
 
-| Story | Acceptkriterium | I koden |
-|---|---|---|
-| **ID-37** Historik over tid | Arrangøren kan vælge et tidsinterval, afspille og bladre i antal deltagere og se zonetallene for perioden. | Api'et har intet `/history`-endpoint, og `HeatmapHistory` er stadig `TODO` i kontrakten. Mod det rigtige Api siger siden "History is not available yet"; kun `?feed=fake` har data. Siden kan bladre ("Show"), men ikke afspille. |
+Ingen. ID-37 (omformuleret i sprint 6) er implementeret: antal gemmes én gang pr.
+sendeinterval, og arrangøren vælger dag, time og tidspunkt og ser antal på tidspunktet og dagens
+højeste antal for eventet og hver zone. Dens diagrammer og systemtest mangler endnu.
 
 ## B. Implementeret, men afviger fra acceptkriterierne
 
@@ -24,8 +24,8 @@ Gennemgang af alle 32 user stories og acceptkriterier i `user-stories.md` mod ko
 
 ## D. Stemmer med koden
 
-ID-13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 33, 34, 35, 36, 38, 39,
-40 og 41, og ID-31 bortset fra AC2.
+ID-13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 33, 34, 35, 36, 37,
+38, 39, 40 og 41, og ID-31 bortset fra AC2.
 
 Åbne spørgsmål bag nogle af dem (`CLAUDE.md` §9 og §9.13):
 

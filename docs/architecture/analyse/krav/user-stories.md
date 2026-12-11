@@ -71,9 +71,9 @@ o	Acceptkriterier: Positionsdata samles i grid-celler. Grid-data bruges til at v
 o	Beskrivelse: Positioner uden for eventets område eller tidsrum frasorteres og indgår ikke i det visuelle overblik. Ingestion-serveren afviser dem, så de hverken sendes videre eller gemmes.
 o	Acceptkriterier: Positionsdata uden for eventets område afvises og gemmes ikke. Positionsdata uden for eventets tidsrum (efter positionens tidspunkt) afvises og gemmes ikke. Kun relevante data vises i det visuelle overblik.
 ID-10 Se historik
-•	ID-37. Som Arrangør, ønsker jeg at kunne tilgå en historik over positionsdata i givne tidsintervaller, så jeg for det enkelte event samt dets zoner kan se, hvordan deltagermængder har bevæget sig rundt.
-o	Beskrivelse: Arrangøren vælger et event og et tidsinterval og kan afspille eller bladre i antal deltagere for eventet og dets zoner for den periode.
-o	Acceptkriterier: Arrangøren kan vælge et event og et tidsinterval. Arrangøren kan afspille og bladre i antal deltagere for perioden. Arrangøren kan se zonetallene for perioden. Det gælder både eventet som helhed og dets zoner.
+•	ID-37. Som Arrangør, ønsker jeg at kunne se antal deltagere i et event og dets zoner på et valgt tidspunkt, så jeg for det enkelte event samt dets zoner kan se, hvordan deltagermængder har bevæget sig rundt.
+o	Beskrivelse: Systemet gemmer antal deltagere i eventet og hver zone én gang pr. sendeinterval, mens eventet kører, efter samme regel som det live overblik. Arrangøren vælger et event og derefter en dag, en time og et tidspunkt i timen (i trin af eventets sendeinterval). Kortet og zonelisten viser antal deltagere på det tidspunkt og det højeste antal på den valgte dag.
+o	Acceptkriterier: Antal deltagere i eventet og hver zone gemmes én gang pr. sendeinterval, mens eventet kører. Arrangøren kan vælge et event og et tidspunkt med dag, time og tidspunkt i timen. Arrangøren kan se antal deltagere i eventet som helhed og i hver zone på det valgte tidspunkt, både på kortet og i en liste. Arrangøren kan se det højeste antal på den valgte dag for eventet og hver zone, og hvornår det blev nået.
 •	ID-38. Som Arrangør, ønsker jeg at kunne tilgå en historik over allerede afholdte events, så jeg kan se tidligere events' informationer vedr. navn, start- og sluttid og et område tegnet på et kort.
 o	Beskrivelse: Dashboardet har en liste over afsluttede events. Arrangøren kan åbne et event og se navn, tidsrum og område på kortet.
 o	Acceptkriterier: Dashboardet viser en liste over afsluttede events. Arrangøren kan åbne et afsluttet event. Visningen viser navn, tidsrum og området tegnet på et kort.
@@ -120,7 +120,7 @@ UC5 – Overvåg event (ID-9)
 •	Stories: ID-17, ID-41
 UC6 – Se historik (ID-10)
 •	Aktør: Arrangør (primær), System (automatisk sletning)
-•	Summary: Arrangøren kan åbne afsluttede events og se navn, tidsrum og område. For et valgt event og tidsinterval kan arrangøren afspille antal deltagere for eventet og dets zoner for at evaluere flowet. Systemet sletter automatisk historik, der er ældre end 24 måneder, og events, der sluttede for mere end 24 måneder siden.
+•	Summary: Arrangøren kan åbne afsluttede events og se navn, tidsrum og område. For et valgt event og tidspunkt kan arrangøren se antal deltagere i eventet og dets zoner, og det højeste antal den dag, for at evaluere flowet. Systemet sletter automatisk historik, der er ældre end 24 måneder, og events, der sluttede for mere end 24 måneder siden.
 •	Stories: ID-37, ID-38, ID-39
 UC7 – Log ind & administrér konto (ID-11)
 •	Aktør: Arrangør

@@ -10,7 +10,7 @@ public enum DataMode
 {
     // Events, zones and positions from the Api (SignalR); needs the whole system
     Real,
-    // Events and zones from the Api, positions made up in the dashboard for the open event;
+    // Events and zones from the Api, positions made up in the dashboard for every running event;
     // needs only the Api
     SimulatedPositions,
     // Everything made up in the dashboard (the fake Smukfest); needs nothing

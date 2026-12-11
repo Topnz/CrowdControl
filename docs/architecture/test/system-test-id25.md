@@ -22,7 +22,7 @@ since the event must be saved first. Active Event's "Add zone" opens the same pa
    `docker compose ps` that main-db shows `0.0.0.0:5434->5432`. Preferably use the local
    main-db, so the test events do not end up in the team's Neon database: the Api logs
    `main-db: localhost:5434/maindb` at startup. If it logs a `neon.tech` host, the
-   `ConnectionStrings:MainDb` user secret points to Neon (README, "Hosted main-db (Neon)").
+   `ConnectionStrings:MainDb` user secret points to Neon (`docs/development.md`, "Hosted main-db (Neon)").
 2. Start `Api – lokal` (Rider, `processing-server/`). The Api listens on `http://localhost:5262`.
 3. Start `Dashboard – lokal` (Rider, `dashboard/`). The dashboard runs on `http://localhost:5111`.
    Open it with `?feed=real` once, so the dashboard uses the real Api and not a remembered

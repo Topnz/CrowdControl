@@ -9,6 +9,7 @@ namespace CrowdControl.Simulator.Contracts;
 /// </summary>
 public static class IngestionTime
 {
+    /// <summary>Reads the time, cutting decimals beyond seven.</summary>
     public static DateTimeOffset Parse(string value)
     {
         int dot = value.IndexOf('.');

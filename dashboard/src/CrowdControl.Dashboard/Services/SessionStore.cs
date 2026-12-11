@@ -22,6 +22,7 @@ public sealed class SessionStore : ITokenSource
 
     private readonly IJSRuntime _js;
 
+    /// <summary>Creates the store on the browser's sessionStorage.</summary>
     public SessionStore(IJSRuntime js)
     {
         _js = js;
@@ -55,6 +56,7 @@ public sealed class SessionStore : ITokenSource
         return session is not null && session.IsValidAt(DateTime.UtcNow) ? session : null;
     }
 
+    /// <summary>Keeps the session in this tab's sessionStorage (cc-session).</summary>
     public async Task SaveAsync(SignInSession session) =>
         await _js.InvokeVoidAsync("sessionStorage.setItem", StorageKey, JsonSerializer.Serialize(session));
 
@@ -76,5 +78,6 @@ public sealed class SessionStore : ITokenSource
         }
     }
 
+    /// <inheritdoc />
     public async Task<string?> GetTokenAsync() => (await GetAsync())?.Token;
 }

@@ -4,6 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CrowdControl.Dashboard.Adapters;
 
+/// <summary>
+/// Registers the dashboard's adapters: the real ones, or the fakes for the chosen data mode.
+/// </summary>
 public static class ServiceCollectionExtensions
 {
     /// <summary>
@@ -18,7 +21,7 @@ public static class ServiceCollectionExtensions
 
     /// <summary>
     /// Registers the heatmap feed: the real feed via SignalR in <see cref="DataMode.Real"/>,
-    /// participants simulated in the event the page shows (from the Api) in
+    /// participants simulated in every running event (areas and zones from the Api) in
     /// <see cref="DataMode.SimulatedPositions"/>, and the fake events' demo event in
     /// <see cref="DataMode.AllFake"/> (ID-26). Needs <see cref="AddEventsApi"/> and
     /// <see cref="AddDataMode"/>.
@@ -49,6 +52,9 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
+    /// <summary>
+    /// Registers IAuthApi: HttpAuthApi when the data mode uses the Api, otherwise FakeAuthApi.
+    /// </summary>
     public static IServiceCollection AddAuthApi(this IServiceCollection services, ApiAddress api)
     {
         services.AddScoped<IAuthApi>(serviceProvider => DataModes.UsesApi(Mode(serviceProvider))
@@ -58,14 +64,14 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Registers the access to an event's history (ID-37/38): in <see cref="DataMode.AllFake"/>
-    /// made-up history for the fake events, otherwise a stand-in that says the Api has no history
-    /// yet. Needs <see cref="AddEventsApi"/> and <see cref="AddDataMode"/>.
+    /// Registers the access to an event's history (ID-37): the real Api over HTTP, or in
+    /// <see cref="DataMode.AllFake"/> made-up history for the fake events. Needs an HttpClient,
+    /// <see cref="AddEventsApi"/> and <see cref="AddDataMode"/>.
     /// </summary>
-    public static IServiceCollection AddHistoryApi(this IServiceCollection services)
+    public static IServiceCollection AddHistoryApi(this IServiceCollection services, ApiAddress api)
     {
         services.AddScoped<IHistoryApi>(serviceProvider => DataModes.UsesApi(Mode(serviceProvider))
-            ? new UnavailableHistoryApi()
+            ? new HttpHistoryApi(api, serviceProvider.GetRequiredService<HttpClient>())
             : new FakeHistoryApi(serviceProvider.GetRequiredService<IEventsApi>()));
         return services;
     }

@@ -1,5 +1,5 @@
 /*
- * The app's own rules that are not part of the look: Blazor's validation, error and loading UI,
+ * The app's own rules that are not part of the look: Blazor's error and loading UI,
  * and page-specific helpers. The look itself is in theme.css (cc- classes) on top of
  * Material Dashboard (lib/material-dashboard/); see CLAUDE.md §1.6.
  */
@@ -9,21 +9,9 @@ h1:focus {
     outline: none;
 }
 
-.valid.modified:not([type=checkbox]) {
-    outline: 1px solid #26b050;
-}
-
-.invalid {
-    outline: 1px solid red;
-}
-
-.validation-message {
-    color: red;
-}
-
-/* "An unhandled error has occurred" (markup in index.html). A card like .cc-toast--danger, at the
+/* "An unhandled error has occurred" (markup in index.html). A card like .cc-alert--danger, at the
    bottom centre of the window. It lies in front of everything: the largest z-index there is, above
-   the sidebar and dialogs (1050), toasts (1060), Leaflet's controls (1000) and Material Dashboard.
+   the sidebar and dialogs (1050), Leaflet's controls (1000) and Material Dashboard.
    It sits outside .cc-app, so it sets its own font and colours from the theme's tokens. */
 #blazor-error-ui {
     display: none;                      /* Blazor sets display: block when an error happens */
@@ -133,7 +121,8 @@ h1:focus {
         content: var(--blazor-load-percentage-text, "Loading");
     }
 
-/* History (PastEvent.razor): space under the time range, and the note under the zone table */
+/* History (PastEvent.razor): space under the Day, Hour and Time card, and the notes under it and
+   under the zone table */
 .cc-history-range {
     margin-bottom: var(--cc-space-5);
 }

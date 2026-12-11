@@ -22,6 +22,7 @@ public class FakeAuthApi : IAuthApi
     // Null until the password is changed: any password is accepted until then
     private string? _password;
 
+    /// <inheritdoc />
     public Task<LoginResponseDto?> SignInAsync(LoginRequestDto request, CancellationToken cancellationToken = default)
     {
         if (request.Username != Username || !IsCurrentPassword(request.Password))
@@ -32,6 +33,7 @@ public class FakeAuthApi : IAuthApi
         return Task.FromResult<LoginResponseDto?>(NewToken());
     }
 
+    /// <inheritdoc />
     public Task<LoginResponseDto?> ChangePasswordAsync(ChangePasswordRequestDto request, CancellationToken cancellationToken = default)
     {
         Dictionary<string, string[]> errors = new Dictionary<string, string[]>();

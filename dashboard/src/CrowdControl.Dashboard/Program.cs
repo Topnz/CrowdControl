@@ -44,7 +44,7 @@ builder.Services.AddDataMode();
 builder.Services.AddHeatmapFeed(api);
 builder.Services.AddEventsApi(api);
 builder.Services.AddAuthApi(api);
-builder.Services.AddHistoryApi();
+builder.Services.AddHistoryApi(api);
 builder.Services.AddSingleton<DataModeAddress>();
 
 builder.Services.AddScoped<MapService>();

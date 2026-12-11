@@ -65,8 +65,8 @@ For at følge fremdriften brugte vi, som på sidste semester, et burnup chart ud
 Det viser den akkumulerede mængde afsluttede user stories opgjort i timer over sprintenes arbejdsdage, sammenholdt med en trendlinje for den forventede lineære fremdrift (@fig:burnup).
 
 #figure(
-  image("../billeder/WIP_burnup_chart.png", width: 100%),
-  caption: [Sprint burnup chart over afsluttede user stories opgjort i timer pr. arbejdsdag. Datapunkterne (orange) viser den faktiske fremdrift, mens trendlinjen (blå) viser den forventede lineære fremdrift. Udarbejdet i Excel på baggrund af data fra Jira (Bilag J).XXX],
+  image("../billeder/burnup_chart.png", width: 100%),
+  caption: [Sprint burnup chart over afsluttede user stories opgjort i timer pr. arbejdsdag. Datapunkterne (orange) viser den faktiske fremdrift, mens trendlinjen (blå) viser den forventede lineære fremdrift. Udarbejdet i Excel på baggrund af data fra Jira (Bilag J).],
 ) <fig:burnup>
 
 Kurven er trappeformet, fordi en user story først tæller med, når den er helt færdig, og flere stories ofte blev færdige samtidig ved slutningen af et sprint.
@@ -191,7 +191,7 @@ Det betød, at en ændring i en kontrakt og de ændringer i serverne og dashboar
 
 Vi arbejdede med en fast arbejdsgang, hvor hver user story blev udviklet på sin egen gren ud fra hovedgrenen og flettet tilbage gennem en pull request, der nævnte den story, den hørte til.
 I praksis foregik gennemgangen dog oftest mundtligt, når vi sad sammen, og kun få pull requests blev godkendt formelt på GitHub, før forfatteren selv flettede dem ind.
-Ved hver ændring byggede og testede GitHub automatisk de dele af systemet, ændringen berørte, og gennem projektet har vi flettet omkring 100 pull requests ind fordelt på omkring 500 commits XXX.
+Ved hver ændring byggede og testede GitHub automatisk de dele af systemet, ændringen berørte, og gennem projektet har vi flettet omkring 100 pull requests ind bestående af omkring 500 commits.
 
 Arbejdsgangen har haft betydning for både kvaliteten og samarbejdet.
 Den automatiske bygning og test betød, at fejl blev opdaget, før de nåede hovedgrenen, og gennemgangen af hinandens pull requests var en af de vigtigste måder, vi delte viden på tværs af systemets dele (@individuelle-bidrag).

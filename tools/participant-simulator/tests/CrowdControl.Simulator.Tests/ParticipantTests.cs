@@ -12,6 +12,14 @@ public class ParticipantTests
     private static readonly IReadOnlyList<IReadOnlyList<GeoPointDto>> Stages =
         Festival.Stages.Select(stage => stage.Area).ToList();
 
+    // The festival as the Api returns it, without capacities: participants roam as they always did
+    private static readonly EventDto FestivalWithoutCapacities = new EventDto(Guid.NewGuid(), "Simuleret festival",
+        DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddHours(2), 10, Festival.Area,
+        Festival.Stages.Select(stage => new ZoneDto(Guid.NewGuid(), stage.Name, stage.Area)).ToList());
+
+    private static List<Participant> Crowd(int count, Random random) =>
+        CrowdPlan.For(FestivalWithoutCapacities, count).CreateParticipants(random, TimeSpan.Zero);
+
     [Fact]
     public void Geo_RandomPointInside_IsInsideThePolygon()
     {
@@ -63,16 +71,14 @@ public class ParticipantTests
         Random random = new Random(2);
         Guid eventId = Guid.NewGuid();
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        List<Participant> participants = Enumerable.Range(0, 50)
-            .Select(_ => new Participant(Festival.Area, Stages, random))
-            .ToList();
+        List<Participant> participants = Crowd(50, random);
 
         // 360 sends of 10 s each
         for (int send = 0; send < 360; send++)
         {
             foreach (Participant participant in participants)
             {
-                participant.Move(TimeSpan.FromSeconds(10));
+                participant.Move(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10 * send));
                 PositionRequestDto report = participant.Report(eventId, now);
                 Assert.True(Geo.Contains(Festival.Area, report.Latitude, report.Longitude));
                 Assert.InRange(report.Accuracy, 5, 25);
@@ -86,12 +92,10 @@ public class ParticipantTests
     public void Participant_ACrowd_GathersAtTheStages()
     {
         Random random = new Random(3);
-        List<Participant> participants = Enumerable.Range(0, 500)
-            .Select(_ => new Participant(Festival.Area, Stages, random))
-            .ToList();
+        List<Participant> participants = Crowd(500, random);
         for (int send = 0; send < 60; send++)
         {
-            participants.ForEach(participant => participant.Move(TimeSpan.FromSeconds(10)));
+            participants.ForEach(participant => participant.Move(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10 * send)));
         }
 
         int atAStage = participants.Count(participant =>
@@ -106,9 +110,7 @@ public class ParticipantTests
     {
         Random random = new Random(4);
 
-        List<Guid> sessionIds = Enumerable.Range(0, 100)
-            .Select(_ => new Participant(Festival.Area, Stages, random).SessionId)
-            .ToList();
+        List<Guid> sessionIds = Crowd(100, random).Select(participant => participant.SessionId).ToList();
 
         Assert.Equal(100, sessionIds.Distinct().Count());
     }

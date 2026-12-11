@@ -17,7 +17,7 @@ traceability table at the end.
 
 1. Docker Desktop is running. Start `Infrastructure (docker compose)`. Preferably use the local
    main-db, so the simulated festivals do not end up in the team's Neon database: the Api logs
-   `main-db: localhost:5434/maindb` at startup (README, "Hosted main-db (Neon)").
+   `main-db: localhost:5434/maindb` at startup (`docs/development.md`, "Hosted main-db (Neon)").
 2. Start `Ingestion – lokal` (IntelliJ), `Api – lokal` and `Dashboard – lokal` (Rider).
 3. Run the simulator from the repository root, and keep it running:
 
