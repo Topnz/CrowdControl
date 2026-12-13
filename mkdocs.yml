@@ -1,0 +1,79 @@
+# Documentation site for CrowdControl, published on GitHub Pages by
+# .github/workflows/docs.yml. Built from a prepared copy of docs/, the README,
+# the rendered diagrams and contracts/ (tools/docs-site/prepare.py).
+#
+# Locally:
+#   pip install -r tools/docs-site/requirements.txt
+#   python tools/docs-site/prepare.py --skip-diagrams --skip-code   # quick
+#   (full: --plantuml <jar> --drawio <command> [--docfx <command>])
+#   mkdocs serve
+site_name: CrowdControl
+site_description: Documentation of CrowdControl, SEP3 group 1, VIA University College
+site_url: https://topnz.github.io/CrowdControl/
+repo_url: https://github.com/Topnz/CrowdControl
+repo_name: Topnz/CrowdControl
+edit_uri: edit/main/docs/
+
+docs_dir: tools/docs-site/out/docs
+site_dir: tools/docs-site/out/site
+
+theme:
+  name: material
+  language: en
+  font: false # Inter is self-hosted, copied from the dashboard (stylesheets/theme.css)
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Dark theme
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Light theme
+
+hooks:
+  - tools/docs-site/hooks.py
+
+plugins:
+  - search
+  - swagger-ui-tag
+
+extra_css:
+  - stylesheets/theme.css
+  - stylesheets/api.css
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+# Diagram sources are shown as SVGs; the sources stay on GitHub.
+exclude_docs: |
+  *.puml
+  *.iuml
+  *.drawio
+  *.asta

@@ -1,0 +1,117 @@
+name: docs
+
+# Builds the documentation site (mkdocs.yml): docs/, diagrams, contracts and
+# the code reference (one page per Java and C# type, tools/docs-site/codepages.py),
+# and publishes it on GitHub Pages.
+# - Pull requests: only builds, so a broken diagram or page shows up there.
+# - main: builds and publishes to https://topnz.github.io/CrowdControl/
+# Needs Settings -> Pages -> Source: "GitHub Actions" (once).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'contracts/**'
+      - 'README.md'
+      - 'mkdocs.yml'
+      - 'tools/docs-site/**'
+      - 'ingestion-server/**/src/main/**'
+      - 'processing-server/src/**'
+      - 'dashboard/src/**'
+      - 'mobile-app/**'
+      - '.github/workflows/docs.yml'
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'contracts/**'
+      - 'README.md'
+      - 'mkdocs.yml'
+      - 'tools/docs-site/**'
+      - 'ingestion-server/**/src/main/**'
+      - 'processing-server/src/**'
+      - 'dashboard/src/**'
+      - 'mobile-app/**'
+      - '.github/workflows/docs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PLANTUML_VERSION: '1.2026.10'
+  DRAWIO_VERSION: '32.8.0'
+  DOCFX_VERSION: '2.82.0'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: tools/docs-site/requirements.txt
+
+      - name: Install Graphviz, draw.io and PlantUML
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq graphviz xvfb fonts-dejavu
+          curl -fsSL -o "$RUNNER_TEMP/drawio.deb" \
+            "https://github.com/jgraph/drawio-desktop/releases/download/v${DRAWIO_VERSION}/drawio-amd64-${DRAWIO_VERSION}.deb"
+          sudo apt-get install -y -qq "$RUNNER_TEMP/drawio.deb"
+          curl -fsSL -o "$RUNNER_TEMP/plantuml.jar" \
+            "https://repo1.maven.org/maven2/net/sourceforge/plantuml/plantuml-mit/${PLANTUML_VERSION}/plantuml-mit-${PLANTUML_VERSION}.jar"
+
+      - name: Install MkDocs and DocFX
+        run: |
+          pip install -r tools/docs-site/requirements.txt
+          dotnet tool install -g docfx --version "$DOCFX_VERSION"
+
+      - name: Restore the C# solutions (DocFX reads them)
+        run: |
+          dotnet restore processing-server/CrowdControl.Processing.sln
+          dotnet restore dashboard/CrowdControl.Dashboard.sln
+
+      - name: Prepare pages, render diagrams and the code pages
+        run: |
+          python tools/docs-site/prepare.py \
+            --plantuml "$RUNNER_TEMP/plantuml.jar" \
+            --drawio "xvfb-run -a drawio --no-sandbox --disable-gpu"
+
+      - name: Build site
+        run: mkdocs build
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: tools/docs-site/out/site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
