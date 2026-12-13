@@ -89,7 +89,7 @@ jobs:
           dotnet restore processing-server/CrowdControl.Processing.sln
           dotnet restore dashboard/CrowdControl.Dashboard.sln
 
-      - name: Prepare pages, render diagrams, Javadoc and DocFX
+      - name: Prepare pages, render diagrams and the code pages
         run: |
           python tools/docs-site/prepare.py \
             --plantuml "$RUNNER_TEMP/plantuml.jar" \
