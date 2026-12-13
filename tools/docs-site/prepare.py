@@ -5,18 +5,24 @@ Nothing in the repo is changed; everything is written to out/ (git ignored):
   2. the README as the front page (index.md),
   3. every .puml and .drawio file rendered to SVG next to its source,
      plus a page per folder that shows its diagrams,
-  4. contracts/ with a page per OpenAPI, AsyncAPI and schema folder.
+  4. contracts/ with a page per OpenAPI, AsyncAPI and schema folder,
+  5. the code reference: Javadoc for ingestion-server and DocFX (from the
+     /// XML comments) for processing-server and the dashboard.
 
 Then `mkdocs build` (or `mkdocs serve`) from the repo root builds the site.
 
 Usage:
   python tools/docs-site/prepare.py --plantuml <plantuml.jar> --drawio "<draw.io command>"
-  python tools/docs-site/prepare.py --skip-diagrams     # quick, no SVGs
+      [--docfx <docfx command>]
+  python tools/docs-site/prepare.py --skip-diagrams --skip-code   # quick
+Javadoc needs a JDK 21 (Maven comes with ingestion-server's wrapper), DocFX
+the .NET 10 SDK and `dotnet tool install -g docfx`.
 """
 import argparse
 import concurrent.futures
 import os
 import pathlib
+import re
 import shlex
 import shutil
 import subprocess
@@ -58,6 +64,37 @@ def copy_docs():
     shutil.copytree(ROOT / "docs", OUT, ignore=shutil.ignore_patterns("*.bak"))
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     (OUT / "index.md").write_text(rewrite_links(readme, "", str(ROOT), str(OUT)), encoding="utf-8")
+    for page in OUT.rglob("*.md"):
+        text = page.read_text(encoding="utf-8")
+        if WORD_BULLET.search(text):
+            page.write_text(word_list_to_markdown(text, page.stem), encoding="utf-8")
+
+
+# Text pasted from Word: "•<tab>" items, "o<tab>" sub-items, plain lines as headings.
+WORD_BULLET = re.compile(r"^[•o]\t", re.M)
+WORD_LABEL = re.compile(r"^([A-ZÆØÅ][\wæøå ]{1,30}):\s")
+STORY_ID = re.compile(r"^(ID-\d+\.)\s")
+
+
+def word_list_to_markdown(text, stem):
+    """Turns a list pasted from Word (user-stories.md) into Markdown:
+    plain lines become headings (UC… one level below), • and o become a list
+    and a sub-list, and a leading "Label:" or "ID-14." is set in bold."""
+
+    def emphasise(item):
+        item = WORD_LABEL.sub(r"**\1:** ", item)
+        return STORY_ID.sub(r"**\1** ", item)
+
+    out = [f"# {stem.replace('-', ' ').capitalize()}", ""]
+    for line in text.splitlines():
+        if line.startswith("•\t"):
+            out.append("- " + emphasise(line[2:]))
+        elif line.startswith("o\t"):
+            out.append("    - " + emphasise(line[2:]))
+        elif line.strip():
+            level = "###" if line.startswith("UC") else "##"
+            out += ["", f"{level} {line.strip()}", ""]
+    return "\n".join(out) + "\n"
 
 
 def render_plantuml(jar, source):
@@ -173,11 +210,51 @@ def contract_pages():
     (out / "index.md").write_text("\n".join(index), encoding="utf-8")
 
 
+def run(command, cwd):
+    print("  $", " ".join(command), flush=True)
+    result = subprocess.run(command, cwd=cwd)
+    if result.returncode != 0:
+        raise SystemExit(f"Failed ({result.returncode}): {' '.join(command)}")
+
+
+def code_pages(docfx):
+    out = OUT / "code"
+    out.mkdir()
+
+    # Javadoc: one site for every module of ingestion-server.
+    ingestion = ROOT / "ingestion-server"
+    mvnw = str(ingestion / ("mvnw.cmd" if os.name == "nt" else "mvnw"))
+    run([mvnw, "-q", "-B", "-DskipTests", "-Ddoclint=none", "package", "javadoc:aggregate"], ingestion)
+    shutil.copytree(ingestion / "target" / "reports" / "apidocs", out / "java")
+
+    # DocFX: reads the C# projects' source and their /// comments.
+    config = HERE / "docfx"
+    api = HERE / "out" / "docfx-api"
+    if api.exists():
+        shutil.rmtree(api)
+    api.mkdir(parents=True)
+    for name in ("index.md", "toc.yml"):
+        shutil.copy(config / name, api / name)
+    run([p.strip('"') for p in shlex.split(docfx, posix=os.name != "nt")] + [str(config / "docfx.json")], config)
+    shutil.copytree(HERE / "out" / "docfx", out / "csharp")
+
+    (out / "index.md").write_text("\n".join([
+        "# Code", "",
+        "Generated from the comments in the code every time the site is built.", "",
+        "- [Ingestion-server (Java)](java/index.html): Javadoc for every module "
+        "(`domain`, `application`, the adapters and `bootstrap`).",
+        "- [Processing-server and dashboard (C#)](csharp/index.html): DocFX from the "
+        "`///` XML comments.", "",
+    ]), encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--plantuml", type=pathlib.Path, help="path to plantuml.jar")
     parser.add_argument("--drawio", help='draw.io command, e.g. "drawio" or "xvfb-run -a drawio --no-sandbox"')
     parser.add_argument("--skip-diagrams", action="store_true", help="do not render diagrams")
+    parser.add_argument("--docfx", default="docfx", help='DocFX command (default "docfx")')
+    parser.add_argument("--skip-code", action="store_true", help="no Javadoc or DocFX")
     args = parser.parse_args()
     if not args.skip_diagrams and not (args.plantuml and args.drawio):
         parser.error("give --plantuml and --drawio, or --skip-diagrams")
@@ -190,6 +267,8 @@ def main():
             return 1
     diagram_pages()
     contract_pages()
+    if not args.skip_code:
+        code_pages(args.docfx)
     print(f"Prepared {OUT.relative_to(ROOT)}")
     return 0
 

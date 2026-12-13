@@ -1,6 +1,8 @@
 name: docs
 
-# Builds the documentation site (mkdocs.yml) and publishes it on GitHub Pages.
+# Builds the documentation site (mkdocs.yml): docs/, diagrams, contracts and
+# the code reference (Javadoc for ingestion-server, DocFX for the C# code),
+# and publishes it on GitHub Pages.
 # - Pull requests: only builds, so a broken diagram or page shows up there.
 # - main: builds and publishes to https://topnz.github.io/CrowdControl/
 # Needs Settings -> Pages -> Source: "GitHub Actions" (once).
@@ -14,6 +16,9 @@ on:
       - 'README.md'
       - 'mkdocs.yml'
       - 'tools/docs-site/**'
+      - 'ingestion-server/**/src/main/**'
+      - 'processing-server/src/**'
+      - 'dashboard/src/**'
       - '.github/workflows/docs.yml'
   pull_request:
     paths:
@@ -22,6 +27,9 @@ on:
       - 'README.md'
       - 'mkdocs.yml'
       - 'tools/docs-site/**'
+      - 'ingestion-server/**/src/main/**'
+      - 'processing-server/src/**'
+      - 'dashboard/src/**'
       - '.github/workflows/docs.yml'
   workflow_dispatch:
 
@@ -35,6 +43,7 @@ concurrency:
 env:
   PLANTUML_VERSION: '1.2026.10'
   DRAWIO_VERSION: '32.8.0'
+  DOCFX_VERSION: '2.82.0'
 
 jobs:
   build:
@@ -46,6 +55,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: maven
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
 
       - uses: actions/setup-python@v5
         with:
@@ -63,10 +77,17 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/plantuml.jar" \
             "https://repo1.maven.org/maven2/net/sourceforge/plantuml/plantuml-mit/${PLANTUML_VERSION}/plantuml-mit-${PLANTUML_VERSION}.jar"
 
-      - name: Install MkDocs
-        run: pip install -r tools/docs-site/requirements.txt
+      - name: Install MkDocs and DocFX
+        run: |
+          pip install -r tools/docs-site/requirements.txt
+          dotnet tool install -g docfx --version "$DOCFX_VERSION"
 
-      - name: Prepare pages and render diagrams
+      - name: Restore the C# solutions (DocFX reads them)
+        run: |
+          dotnet restore processing-server/CrowdControl.Processing.sln
+          dotnet restore dashboard/CrowdControl.Dashboard.sln
+
+      - name: Prepare pages, render diagrams, Javadoc and DocFX
         run: |
           python tools/docs-site/prepare.py \
             --plantuml "$RUNNER_TEMP/plantuml.jar" \

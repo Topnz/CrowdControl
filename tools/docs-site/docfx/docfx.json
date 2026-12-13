@@ -1,0 +1,42 @@
+{
+  "$schema": "https://raw.githubusercontent.com/dotnet/docfx/main/schemas/docfx.schema.json",
+  "metadata": [
+    {
+      "src": [
+        {
+          "src": "../../../processing-server/src",
+          "files": ["**/*.csproj"]
+        }
+      ],
+      "dest": "../out/docfx-api/processing",
+      "includePrivateMembers": false,
+      "namespaceLayout": "nested",
+      "properties": { "TargetFramework": "net10.0" }
+    },
+    {
+      "src": [
+        {
+          "src": "../../../dashboard/src",
+          "files": ["**/*.csproj"]
+        }
+      ],
+      "dest": "../out/docfx-api/dashboard",
+      "includePrivateMembers": false,
+      "namespaceLayout": "nested",
+      "properties": { "TargetFramework": "net10.0" }
+    }
+  ],
+  "build": {
+    "content": [
+      { "src": "../out/docfx-api", "files": ["**/*.yml", "index.md"] }
+    ],
+    "output": "../out/docfx",
+    "template": ["default", "modern"],
+    "globalMetadata": {
+      "_appName": "CrowdControl C#",
+      "_appTitle": "CrowdControl C#",
+      "_enableSearch": true,
+      "_disableContribution": true
+    }
+  }
+}

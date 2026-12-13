@@ -4,7 +4,8 @@
 #
 # Locally:
 #   pip install -r tools/docs-site/requirements.txt
-#   python tools/docs-site/prepare.py --skip-diagrams   # or --plantuml/--drawio
+#   python tools/docs-site/prepare.py --skip-diagrams --skip-code   # quick
+#   (full: --plantuml <jar> --drawio <command> [--docfx <command>])
 #   mkdocs serve
 site_name: CrowdControl
 site_description: Documentation of CrowdControl, SEP3 group 1, VIA University College
