@@ -66,6 +66,11 @@ def copy_docs():
         shutil.rmtree(OUT)
     shutil.copytree(ROOT / "docs", OUT, ignore=shutil.ignore_patterns("*.bak"))
     shutil.copytree(HERE / "stylesheets", OUT / "stylesheets")
+    # The dashboard's logo mark and Inter font (with its licence), so the site looks like it
+    wwwroot = ROOT / "dashboard" / "src" / "CrowdControl.Dashboard" / "wwwroot"
+    (OUT / "assets").mkdir(exist_ok=True)
+    shutil.copy(wwwroot / "favicon.svg", OUT / "assets" / "logo.svg")
+    shutil.copytree(wwwroot / "fonts" / "inter", OUT / "fonts" / "inter")
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     (OUT / "index.md").write_text(rewrite_links(readme, "", str(ROOT), str(OUT)), encoding="utf-8")
     for page in OUT.rglob("*.md"):

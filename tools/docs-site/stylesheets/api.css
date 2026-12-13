@@ -14,9 +14,15 @@
 }
 
 .api-kind {
-  color: var(--md-primary-bg-color);
-  background: var(--md-primary-fg-color);
+  color: #ffffff;
+  background: var(--cc-navy);
 }
+
+[data-md-color-scheme="slate"] .api-kind-class,
+[data-md-color-scheme="slate"] .api-kind-script,
+[data-md-color-scheme="slate"] .api-kind-namespace,
+[data-md-color-scheme="slate"] .api-kind-package,
+[data-md-color-scheme="slate"] .api-kind-folder { background: #3a4f78; }
 
 .api-kind-interface { background: #6a5acd; }
 .api-kind-record,
@@ -34,7 +40,8 @@
 
 .md-typeset .api-overview {
   padding: 0.6em 1em;
-  border-left: 0.2rem solid var(--md-primary-fg-color);
+  border-left: 0.2rem solid var(--cc-orange);
+  border-radius: 0 0.375rem 0.375rem 0;
   background: var(--md-code-bg-color);
   font-size: 0.85em;
 }

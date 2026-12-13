@@ -20,6 +20,9 @@ site_dir: tools/docs-site/out/site
 theme:
   name: material
   language: en
+  font: false # Inter is self-hosted, copied from the dashboard (stylesheets/theme.css)
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
   features:
     - navigation.tabs
     - navigation.sections
@@ -31,13 +34,15 @@ theme:
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: blue grey
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-night
         name: Dark theme
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: blue grey
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-sunny
         name: Light theme
@@ -50,6 +55,7 @@ plugins:
   - swagger-ui-tag
 
 extra_css:
+  - stylesheets/theme.css
   - stylesheets/api.css
 
 markdown_extensions:
