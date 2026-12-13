@@ -7,8 +7,8 @@ Nothing in the repo is changed; everything is written to out/ (git ignored):
      plus a page per folder that shows its diagrams,
   4. contracts/ with a page per OpenAPI, AsyncAPI and schema folder,
   5. the code reference, one page per type in the same style for Java and
-     C# (codepages.py): the Java doclet and DocFX write the model, from the
-     Javadoc and /// XML comments.
+     C# and JavaScript (codepages.py): the Java doclet, DocFX and jsmodel.py
+     write the model, from the Javadoc, /// XML and JSDoc comments.
 
 Then `mkdocs build` (or `mkdocs serve`) from the repo root builds the site.
 
@@ -33,6 +33,7 @@ import yaml
 
 from codepages import CodeBase, write_code_pages
 from hooks import BRANCH, REPO, rewrite_links
+from jsmodel import write_model
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -246,10 +247,14 @@ def code_pages(docfx):
     config = HERE / "docfx" / "docfx.json"
     run([p.strip('"') for p in shlex.split(docfx, posix=os.name != "nt")] + ["metadata", str(config)], config.parent)
 
+    # JavaScript: the mobile app's JSDoc comments.
+    write_model(ROOT / "mobile-app" / "app.js", ROOT, models / "mobile", "mobile-app")
+
     write_code_pages(OUT / "code", [
         CodeBase("Ingestion-server", "java", models / "ingestion", "dk.crowdcontrol.ingestion", "ingestion-server"),
         CodeBase("Processing-server", "csharp", models / "processing", "CrowdControl", "processing-server"),
         CodeBase("Dashboard", "csharp", models / "dashboard", "CrowdControl.Dashboard", "dashboard"),
+        CodeBase("Mobile app", "javascript", models / "mobile", "mobile-app", "mobile-app"),
     ])
 
 

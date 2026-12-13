@@ -19,6 +19,7 @@ on:
       - 'ingestion-server/**/src/main/**'
       - 'processing-server/src/**'
       - 'dashboard/src/**'
+      - 'mobile-app/**'
       - '.github/workflows/docs.yml'
   pull_request:
     paths:
@@ -30,6 +31,7 @@ on:
       - 'ingestion-server/**/src/main/**'
       - 'processing-server/src/**'
       - 'dashboard/src/**'
+      - 'mobile-app/**'
       - '.github/workflows/docs.yml'
   workflow_dispatch:
 

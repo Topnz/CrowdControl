@@ -20,10 +20,10 @@ from hooks import BRANCH, REPO
 SOURCE = f"https://github.com/{REPO}/blob/{BRANCH}/"
 LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
-TYPE_KINDS = ("Class", "Struct", "Interface", "Enum", "Delegate", "Annotation")
+TYPE_KINDS = ("Class", "Struct", "Interface", "Enum", "Delegate", "Annotation", "Script")
 TYPE_GROUPS = [("Classes", "class"), ("Records", "record"), ("Structs", "struct"),
                ("Interfaces", "interface"), ("Enums", "enum"), ("Delegates", "delegate"),
-               ("Annotations", "annotation")]
+               ("Annotations", "annotation"), ("Scripts", "script")]
 MEMBER_GROUPS = [("Constructors", "Constructor"), ("Properties", "Property"), ("Fields", "Field"),
                  ("Events", "Event"), ("Methods", "Method"), ("Operators", "Operator")]
 NOT_BASE_TYPES = {"System.Object", "System.ValueType", "System.Enum", "java.lang.Object",
@@ -36,7 +36,7 @@ class CodeBase:
 
     def __init__(self, title, language, model_dir, root_namespace, folder):
         self.title = title
-        self.language = language  # "csharp" or "java"
+        self.language = language  # "csharp", "java" or "javascript" (also the code blocks' language)
         self.model_dir = pathlib.Path(model_dir)
         self.root = root_namespace
         self.folder = folder  # relative to the code/ folder of the site
@@ -49,7 +49,7 @@ class CodeBase:
 
     @property
     def namespace_word(self):
-        return "package" if self.language == "java" else "namespace"
+        return {"java": "package", "javascript": "folder"}.get(self.language, "namespace")
 
     @property
     def unit_word(self):
@@ -71,7 +71,7 @@ def write_code_pages(code_dir, code_bases):
     lines = ["# Code", "",
              "| Code base | Language | Types |", "| --- | --- | --- |"]
     for base in code_bases:
-        language = "Java" if base.language == "java" else "C#"
+        language = {"java": "Java", "javascript": "JavaScript"}.get(base.language, "C#")
         lines.append(f"| [{base.title}]({base.folder}/index.md) | {language} | {len(base.types)} |")
     write(code_dir / "index.md", "\n".join(lines) + "\n")
 
@@ -195,6 +195,8 @@ def type_page(base, item, page):
               for heading, kind_name in MEMBER_GROUPS]
     if item["type"] == "Enum":
         groups = [("Values" if h == "Fields" else h, ms) for h, ms in groups]
+    if base.language == "javascript":
+        groups = [({"Methods": "Functions", "Fields": "Variables"}.get(h, h), ms) for h, ms in groups]
     groups = [(h, ms) for h, ms in groups if ms]
     if groups:
         out += ['<div class="api-overview" markdown>', ""]
