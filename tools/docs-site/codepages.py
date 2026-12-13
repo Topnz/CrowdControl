@@ -262,10 +262,7 @@ def namespace_page(base, namespace, page):
     item = base.namespaces.get(namespace)
     types_here = [t for t in base.types if t["namespace"] == namespace and "." not in t["name"]]
     nested = [t for t in base.types if t["namespace"] == namespace and "." in t["name"]]
-    if is_root:
-        out += [f"The {base.namespace_word}s of {base.title}, generated from the comments in the code. "
-                f"Start with a {base.namespace_word}, or search for a class at the top.", ""]
-    else:
+    if not is_root:
         meta = [f'<span class="api-kind api-kind-{base.namespace_word}">{base.namespace_word}</span>']
         units = sorted({t["assemblies"][0] for t in types_here + nested if t.get("assemblies")})
         if units:
