@@ -35,7 +35,38 @@
 
 == Peter <peter>
 
-#lorem(10)
+Under semesterprojektet har jeg til forskel fra det tidligere semester ikke haft rollen som Product Owner. 
+Det har været en anden følelse end sidste semester, men stadig en følelse hvor vi som gruppe alle har haft indflydelse på retningen af projektet med user stories og at godkende hinandens arbejde. 
+Jeg har stadig kunne bruge min erfaring fra sidste semester til at hjælpe med at tilføje opgaver til de enkelte user stories når det handler om implementation af koden.
+
+Selve gruppearbejdet har jeg ligesom de tidligere semestre fortsat haft en rigtig positiv oplevelse. 
+Vi fortsatte i dette semesterprojekt med SCRUM og Unified Process arbejdsformen, som fungerede meget godt i sidste semester, hvilket det fortsat gjorde i dette semesterprojekt. 
+Alle i gruppen kendte til arbejdsformen, hvilket gjorde at vi kunne køre på uden usikkerheder i hvordan vi arbejder. 
+SCRUM fra sidste semester blev også fulgt mere konsekvent, hvor i dette semester har vi kunne plukke til og fra hvor det passede for at fjerne unødvendige processer som ellers ville have sænket produktiviteten.
+Det syntes jeg har fungeret virkelig godt for mig, og har gjort at jeg kunne fokusere en stor del af min energi på projektet i stedet for arbejdsformen.
+
+I min sidste personlige refleksion skrev jeg at en stor del af mit arbejde sidste semester havde et stort fokus på design og implementation.
+Det har jeg også haft dette semester, men alligevel sad vi alle fælles om bl.a. analyse delen.
+Vi gik 2 og 2 sammen og fik derved sparring på det vi lavede, samt at de andre i gruppen skulle tjekke arbejdet igennem efterfølgende.
+Det følte jeg fungerede meget godt, og gjorde at vi var fælles om det og at det ikke bare var en enkelt person der skulle gøre det.
+Den måde at arbejde på vil jeg helt klart tage med i min næste semestergruppe.
+
+Jeg er meget stolt af at vi besluttede inden vi gik i gang med det helt store implementations arbejde at sætte en god struktur med mapper for vores projekt.
+Den blev bygget ud fra C2 diagrammet, som har gjort at det har været overskueligt at se de forskellige elementer for vores projekt.
+Det har været super dejligt også at have en fornemmelse for hvor langt man er i projektet. Det vil jeg også helt klart tage med til næste semesterprojekt.
+
+Dertil vil jeg sige at mit læringsudbytte fra dette semesterprojekt har været utroligt stort.
+En af grundene har været det meget store omfang projektet har haft, som har gjort at vi har skulle bruge en del nye teknologier.
+Mange af teknologierne kom fra undervisningen, men nogle få var nogen vi selv tilføjede på grund af projektets omfang.
+Det er en helt anden ting at skulle anvende teknologierne i det store omfang vores projekt havde, end at skulle lære dem i undervisningen.
+Det har jeg fået en stor læring ud af, samt processen i at bruge teknologierne har jeg nydt meget.
+Den eneste ting jeg vil være opmærksom på til de kommende semestre er at omfanget også kan have en negativ indflydelse på gruppearbejdet.
+Et stort omfang ville betyde at alle i gruppen skal lægge ekstra timer i projektarbejdet, hvilket ikke er sikkert at alle har.
+Derfor vil jeg til de næste projekter være sikker på at alle er med på det ekstra arbejde der skal lægges i projektet, hvis gruppen vælger et stort omfang til semesterprojektet.
+
+Med alt taget i betragtning er jeg super glad for min gruppe og det produkt vi har endt med dette semester. 
+Det har været hårdt, men også meget lærerigt og spændende at skulle lægge ekstra timer og arbejde i semesterprojektet.
+Jeg har fået mange gode erfaringer, som jeg vil tage med til de næste semestre.
 
 == Oscar <oscar>
 
