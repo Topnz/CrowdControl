@@ -69,8 +69,6 @@ def write_code_pages(code_dir, code_bases):
             page = namespace_page_path(base, namespace)
             write(code_dir / base.folder / page, namespace_page(base, namespace, page))
     lines = ["# Code", "",
-             "The code's own documentation: generated from the comments in the code "
-             "(Javadoc for Java, `///` XML comments for C#) every time the site is built.", "",
              "| Code base | Language | Types |", "| --- | --- | --- |"]
     for base in code_bases:
         language = "Java" if base.language == "java" else "C#"
