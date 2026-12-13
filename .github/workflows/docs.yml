@@ -1,7 +1,7 @@
 name: docs
 
 # Builds the documentation site (mkdocs.yml): docs/, diagrams, contracts and
-# the code reference (Javadoc for ingestion-server, DocFX for the C# code),
+# the code reference (one page per Java and C# type, tools/docs-site/codepages.py),
 # and publishes it on GitHub Pages.
 # - Pull requests: only builds, so a broken diagram or page shows up there.
 # - main: builds and publishes to https://topnz.github.io/CrowdControl/

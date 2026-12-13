@@ -6,8 +6,9 @@ Nothing in the repo is changed; everything is written to out/ (git ignored):
   3. every .puml and .drawio file rendered to SVG next to its source,
      plus a page per folder that shows its diagrams,
   4. contracts/ with a page per OpenAPI, AsyncAPI and schema folder,
-  5. the code reference: Javadoc for ingestion-server and DocFX (from the
-     /// XML comments) for processing-server and the dashboard.
+  5. the code reference, one page per type in the same style for Java and
+     C# (codepages.py): the Java doclet and DocFX write the model, from the
+     Javadoc and /// XML comments.
 
 Then `mkdocs build` (or `mkdocs serve`) from the repo root builds the site.
 
@@ -15,8 +16,8 @@ Usage:
   python tools/docs-site/prepare.py --plantuml <plantuml.jar> --drawio "<draw.io command>"
       [--docfx <docfx command>]
   python tools/docs-site/prepare.py --skip-diagrams --skip-code   # quick
-Javadoc needs a JDK 21 (Maven comes with ingestion-server's wrapper), DocFX
-the .NET 10 SDK and `dotnet tool install -g docfx`.
+The code reference needs a JDK 21 (javac, javadoc; Maven comes with
+ingestion-server's wrapper), the .NET 10 SDK and `dotnet tool install -g docfx`.
 """
 import argparse
 import concurrent.futures
@@ -30,6 +31,7 @@ import sys
 
 import yaml
 
+from codepages import CodeBase, write_code_pages
 from hooks import BRANCH, REPO, rewrite_links
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -62,6 +64,7 @@ def copy_docs():
     if OUT.exists():
         shutil.rmtree(OUT)
     shutil.copytree(ROOT / "docs", OUT, ignore=shutil.ignore_patterns("*.bak"))
+    shutil.copytree(HERE / "stylesheets", OUT / "stylesheets")
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     (OUT / "index.md").write_text(rewrite_links(readme, "", str(ROOT), str(OUT)), encoding="utf-8")
     for page in OUT.rglob("*.md"):
@@ -218,34 +221,36 @@ def run(command, cwd):
 
 
 def code_pages(docfx):
-    out = OUT / "code"
-    out.mkdir()
+    models = HERE / "out" / "models"
+    if models.exists():
+        shutil.rmtree(models)
+    models.mkdir(parents=True)
 
-    # Javadoc: one site for every module of ingestion-server.
+    # Java: the doclet writes the same model as DocFX, from the Javadoc comments.
     ingestion = ROOT / "ingestion-server"
     mvnw = str(ingestion / ("mvnw.cmd" if os.name == "nt" else "mvnw"))
-    run([mvnw, "-q", "-B", "-DskipTests", "-Ddoclint=none", "package", "javadoc:aggregate"], ingestion)
-    shutil.copytree(ingestion / "target" / "reports" / "apidocs", out / "java")
+    run([mvnw, "-q", "-B", "-DskipTests", "-Dmdep.outputFile=target/docs-classpath.txt",
+         "package", "dependency:build-classpath"], ingestion)
+    classpath = set()
+    for file in ingestion.glob("*/target/docs-classpath.txt"):
+        classpath.update(p for p in file.read_text(encoding="utf-8").strip().split(os.pathsep) if p)
+    doclet = HERE / "out" / "doclet"
+    run(["javac", "-d", str(doclet), str(HERE / "java-doclet" / "DocfxModelDoclet.java")], HERE)
+    run(["javadoc", "-quiet", "-doclet", "dk.crowdcontrol.docs.DocfxModelDoclet", "-docletpath", str(doclet),
+         "-d", str(models / "ingestion"), "--repo-root", str(ROOT),
+         "--source-path", os.pathsep.join(str(p) for p in sorted(ingestion.glob("*/src/main/java"))),
+         "-classpath", os.pathsep.join(sorted(classpath)),
+         "-subpackages", "dk.crowdcontrol.ingestion"], ROOT)
 
-    # DocFX: reads the C# projects' source and their /// comments.
-    config = HERE / "docfx"
-    api = HERE / "out" / "docfx-api"
-    if api.exists():
-        shutil.rmtree(api)
-    api.mkdir(parents=True)
-    for name in ("index.md", "toc.yml"):
-        shutil.copy(config / name, api / name)
-    run([p.strip('"') for p in shlex.split(docfx, posix=os.name != "nt")] + [str(config / "docfx.json")], config)
-    shutil.copytree(HERE / "out" / "docfx", out / "csharp")
+    # C#: DocFX reads the projects' source and their /// comments.
+    config = HERE / "docfx" / "docfx.json"
+    run([p.strip('"') for p in shlex.split(docfx, posix=os.name != "nt")] + ["metadata", str(config)], config.parent)
 
-    (out / "index.md").write_text("\n".join([
-        "# Code", "",
-        "Generated from the comments in the code every time the site is built.", "",
-        "- [Ingestion-server (Java)](java/index.html): Javadoc for every module "
-        "(`domain`, `application`, the adapters and `bootstrap`).",
-        "- [Processing-server and dashboard (C#)](csharp/index.html): DocFX from the "
-        "`///` XML comments.", "",
-    ]), encoding="utf-8")
+    write_code_pages(OUT / "code", [
+        CodeBase("Ingestion-server", "java", models / "ingestion", "dk.crowdcontrol.ingestion", "ingestion-server"),
+        CodeBase("Processing-server", "csharp", models / "processing", "CrowdControl", "processing-server"),
+        CodeBase("Dashboard", "csharp", models / "dashboard", "CrowdControl.Dashboard", "dashboard"),
+    ])
 
 
 def main():
@@ -254,7 +259,7 @@ def main():
     parser.add_argument("--drawio", help='draw.io command, e.g. "drawio" or "xvfb-run -a drawio --no-sandbox"')
     parser.add_argument("--skip-diagrams", action="store_true", help="do not render diagrams")
     parser.add_argument("--docfx", default="docfx", help='DocFX command (default "docfx")')
-    parser.add_argument("--skip-code", action="store_true", help="no Javadoc or DocFX")
+    parser.add_argument("--skip-code", action="store_true", help="no code reference")
     args = parser.parse_args()
     if not args.skip_diagrams and not (args.plantuml and args.drawio):
         parser.error("give --plantuml and --drawio, or --skip-diagrams")
