@@ -1,0 +1,49 @@
+@startuml sd-opret-event-processing
+!include ../../../styles/astah-style.iuml
+title SD: Opret event – processing-server (ID-13)
+
+participant "Dashboard\n(HttpEventsApi)" as Http
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "EventsController" as Ctrl
+    participant "EventService" as Svc
+    participant ":Event" as Ev
+    participant "EfEventRepository\n(IEventRepository)" as Repo
+    participant "RabbitMqEventChangePublisher\n(IEventChangePublisher)" as Pub
+    participant "LiveEventMonitor\n(ILiveEventMonitor)" as Mon
+end box
+participant "RabbitMQ" as MQ
+
+Http -> Ctrl : POST /events (CreateEventRequestDto)
+alt DTO'en er gyldig
+    Ctrl -> Svc : CreateAsync(name, startTime, endTime, sendInterval, area)
+    alt endTime er i fremtiden
+        Svc -> Ev : new Event(name, startTime, endTime, sendInterval, new Boundary(area))
+        alt Events regler er overholdt: navn, slut efter start,\nsendeinterval > 0, mindst 3 punkter, kanterne krydser ikke
+            Svc -> Repo : SaveAsync(event)
+            Repo -> Repo : event.AssignId(Guid.CreateVersion7())\nINSERT events, event_perimeters
+            alt navn og starttid er ledige
+                Svc -> Pub : PublishCreatedAsync(event)
+                Pub ->> MQ : basic.publish("event-changes", "event.created")
+                ref over Pub, MQ : sd-event-aendringer (ingestion-serveren får eventet, ID-23)
+                Svc -> Mon : EventChanged(event)
+                note right of Mon : det live overblik kender\neventet straks (ID-26)
+                Svc --> Ctrl : event
+                Ctrl --> Http : 201 Created, Location: /events/{eventId}\nEventDto
+            else samme navn og starttid findes (unikt indeks ix_events_name_start_time)
+                Repo -->x Svc : ArgumentException("name")
+            end
+        else en af Events regler er brudt
+            Ev -->x Svc : ArgumentException("endTime" / "area" / ...)
+        end
+    else endTime <= DateTime.UtcNow
+        Svc -> Svc : ArgumentException("endTime")
+    end
+    opt ArgumentException
+        Svc -->x Ctrl : ArgumentException(ParamName)
+        Ctrl --> Http : 400 ValidationProblemDetails(errors)
+    end
+else DTO'en er ugyldig ([Required], [Range] m.fl.)
+    Ctrl --> Http : 400 ValidationProblemDetails(errors)\n(før controlleren kaldes)
+end
+
+@enduml

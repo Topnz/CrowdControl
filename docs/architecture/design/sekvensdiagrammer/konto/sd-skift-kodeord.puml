@@ -26,9 +26,7 @@ note over A, Page
 end note
 
 A -> Page : udfylder "Current password", "New password"\nog "Repeat new password", klikker "Change password"
-alt et felt er udfyldt forkert
-    Page --> A : "Enter your current password" / "At least 10 characters" /\n"The passwords do not match" (intet sendes)
-else felterne er i orden
+alt felterne er i orden
     Page -> Auth : ChangePasswordAsync(currentPassword, newPassword)
     Auth -> Store : GetAsync()
     Store --> Auth : SignInSession
@@ -40,44 +38,43 @@ else felterne er i orden
         Handler -> Bearer : POST /auth/change-password\nAuthorization: Bearer <token>
         alt tokenet er gyldigt
             Bearer -> Ctrl : ChangePassword(ChangePasswordRequestDto)\nbrugernavn = User.Identity.Name (tokenets sub)
-            note right of Ctrl
-              [Required] og [MinLength(10)] på DTO'en
-              giver 400 før controlleren, hvis en
-              regel er brudt (siden har tjekket dem).
-            end note
-            Ctrl -> Svc : ChangePasswordAsync(username,\ncurrentPassword, newPassword)
-            Svc -> Repo : GetByUsernameAsync(username)
-            Repo --> Svc : organizer
-            Svc -> Hasher : Verify(organizer.PasswordHash, currentPassword)
-            alt det nuværende kodeord passer
-                Hasher --> Svc : true
-                Svc -> Org : ChangePassword(newPassword, passwordHasher.Hash)
-                Org -> Hasher : Hash(newPassword)
-                Hasher --> Org : hash
-                Org -> Org : PasswordHash = hash\nMustChangePassword = false
-                Svc -> Repo : UpdateAsync(organizer)
-                Repo -> Repo : SaveChangesAsync()\n(organizers-rækken opdateres)
-                Svc -> Issuer : Issue(organizer)
-                Issuer --> Svc : IssuedToken(token, expiresAt)\nJWT: sub, must_change_password = false, exp
-                Svc --> Ctrl : SignedIn(token, expiresAt, false)
-                Ctrl --> Handler : 200 LoginResponse
-                Handler --> AuthApi : 200 LoginResponse
-                AuthApi --> Auth : LoginResponseDto
-                Auth -> Store : SaveAsync(SignInSession.From(username, response))
-                Store -> Store : sessionStorage["cc-session"]\n(nyt token)
-                Auth --> Page : true
-                Page --> A : "Your password has been changed"\n(felterne tømmes)
-            else det nuværende kodeord passer ikke
-                Hasher --> Svc : false
-                Svc --> Ctrl : null
-                Ctrl --> Handler : 400 ValidationProblem\n{ currentPassword }
-                note right of Handler
-                  400 og ikke 401: et 401 på et kald
-                  med token logger arrangøren ud.
-                end note
-                Handler --> AuthApi : 400
-                AuthApi -->x Page : ApiValidationException\n(nøgler normaliseret)
-                Page --> A : "The current password is wrong"
+            alt DTO'en er gyldig
+                Ctrl -> Svc : ChangePasswordAsync(username,\ncurrentPassword, newPassword)
+                Svc -> Repo : GetByUsernameAsync(username)
+                Repo --> Svc : organizer
+                Svc -> Hasher : Verify(organizer.PasswordHash, currentPassword)
+                alt det nuværende kodeord passer
+                    Hasher --> Svc : true
+                    Svc -> Org : ChangePassword(newPassword, passwordHasher.Hash)
+                    Org -> Hasher : Hash(newPassword)
+                    Hasher --> Org : hash
+                    Org -> Org : PasswordHash = hash\nMustChangePassword = false
+                    Svc -> Repo : UpdateAsync(organizer)
+                    Repo -> Repo : SaveChangesAsync()\n(organizers-rækken opdateres)
+                    Svc -> Issuer : Issue(organizer)
+                    Issuer --> Svc : IssuedToken(token, expiresAt)\nJWT: sub, must_change_password = false, exp
+                    Svc --> Ctrl : SignedIn(token, expiresAt, false)
+                    Ctrl --> Handler : 200 LoginResponse
+                    Handler --> AuthApi : 200 LoginResponse
+                    AuthApi --> Auth : LoginResponseDto
+                    Auth -> Store : SaveAsync(SignInSession.From(username, response))
+                    Store -> Store : sessionStorage["cc-session"]\n(nyt token)
+                    Auth --> Page : true
+                    Page --> A : "Your password has been changed"\n(felterne tømmes)
+                else det nuværende kodeord passer ikke
+                    Hasher --> Svc : false
+                    Svc --> Ctrl : null
+                    Ctrl --> Handler : 400 ValidationProblem\n{ currentPassword }
+                    note right of Handler
+                      400 og ikke 401: et 401 på et kald
+                      med token logger arrangøren ud.
+                    end note
+                    Handler --> AuthApi : 400
+                    AuthApi -->x Page : ApiValidationException\n(nøgler normaliseret)
+                    Page --> A : "The current password is wrong"
+                end
+            else DTO'en er ugyldig ([Required], [MinLength(10)]; siden har tjekket dem)
+                Ctrl --> Handler : 400 ValidationProblem\n(før controlleren kaldes)
             end
         else tokenet er udløbet eller ugyldigt
             Bearer --> Handler : 401
@@ -91,6 +88,8 @@ else felterne er i orden
         AuthApi -->x Page : HttpRequestException
         Page --> A : "Could not change the password. Please try again later."
     end
+else et felt er udfyldt forkert
+    Page --> A : "Enter your current password" / "At least 10 characters" /\n"The passwords do not match" (intet sendes)
 end
 
 note over Page, Store

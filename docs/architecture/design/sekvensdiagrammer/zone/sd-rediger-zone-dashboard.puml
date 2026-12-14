@@ -14,7 +14,7 @@ participant "Processing-server\n(EventsController)" as Ctrl
 note over A, Http
   Zoner redigeres kun på Edit event (/edit-event/{eventId}); "Edit" ved en zone
   på Active Event åbner den side. Eventet, kortet og tabellen "Zones" vises
-  som i sd-opret-zone ("Vis eventet" i sd-opret-zone-dashboard).
+  som i "Vis eventet" i sd-opret-zone-dashboard.
 end note
 
 == "Edit": navn, kapacitet og evt. område ==
@@ -41,11 +41,7 @@ opt "Redraw": zonens område tegnes om
     end
 end
 A -> Page : klikker "Confirm"
-alt intet navn
-    Page --> A : "Enter the zone's name."
-else kapaciteten er mindre end 1
-    Page --> A : "Capacity must be at least 1, or empty for none."
-else zonen tegnes om
+alt navn og kapacitet er i orden, og zonen tegnes om
     Page -> Map : FinishPolygonDrawingAsync()
     Map -> JS : finishPolygonDrawing()
     alt mindst 3 hjørner
@@ -55,8 +51,12 @@ else zonen tegnes om
     else færre end 3 hjørner
         Page --> A : "Draw the zone with at least 3 points."
     end
-else zonen tegnes ikke om
+else navn og kapacitet er i orden, og zonen tegnes ikke om
     Page -> Page : SaveZoneEditAsync(zone, navn, zone.Area, kapacitet)
+else intet navn
+    Page --> A : "Enter the zone's name."
+else kapaciteten er mindre end 1
+    Page --> A : "Capacity must be at least 1, or empty for none."
 end
 
 == Gem zonen ==
@@ -97,14 +97,14 @@ else Api'en kan ikke nås
     Page --> A : "The zone could not be saved. Is the Api running?"
 end
 opt zonen blev tegnet om
-    alt zonen blev ikke gemt, men findes stadig
-        Page -> Map : ChangePolygonDrawing(hjørner)
-        Map -> JS : changePolygonDrawing(hjørner)
-        JS --> A : tegningen er åben igen og kan rettes
-    else zonen blev gemt, eller den er slettet i mellemtiden
+    alt zonen blev gemt, eller den er slettet i mellemtiden
         Page -> Map : CancelPolygonDrawingAsync()
         Map -> JS : cancelPolygonDrawing()
         JS -> JS : fjerner tegningen og dens hjørner\n(zonen selv tegnes af showEvent)
+    else zonen blev ikke gemt, men findes stadig
+        Page -> Map : ChangePolygonDrawing(hjørner)
+        Map -> JS : changePolygonDrawing(hjørner)
+        JS --> A : tegningen er åben igen og kan rettes
     end
 end
 alt zonen blev gemt

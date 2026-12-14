@@ -31,9 +31,7 @@ Layout --> A : siden "Sign in"
 
 == Log ind ==
 A -> Page : udfylder "Username" og "Password",\nklikker "Sign in"
-alt et felt er tomt
-    Page --> A : "Enter your username" / "Enter your password"
-else begge felter er udfyldt
+alt begge felter er udfyldt
     Page -> Auth : Login(username, password)
     Auth -> AuthApi : SignInAsync(LoginRequestDto)
     alt Api'en svarer
@@ -80,6 +78,8 @@ else begge felter er udfyldt
         Page --> A : "Could not sign in. Is the Api running?"
     end
     Page -> Page : kodeordsfeltet tømmes
+else et felt er tomt
+    Page --> A : "Enter your username" / "Enter your password"
 end
 
 == Senere kald sender tokenet ==

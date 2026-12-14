@@ -1,0 +1,77 @@
+@startuml sd-rediger-event-dashboard
+!include ../../../styles/astah-style.iuml
+title SD: Redigér event – dashboard (ID-33)
+
+actor "Arrangør" as A
+box "Dashboard (Blazor WebAssembly)" #FFFFFF
+    participant "EventEditor.razor\n(Edit event)" as Page
+    participant "MapService\n(map.js)" as Map
+    participant "HttpEventsApi\n(IEventsApi)" as Http
+end box
+participant "Processing-server\n(EventsController)" as Ctrl
+
+== Åbn siden ==
+A -> Page : klikker "Edit event" (/edit-event/{eventId})
+Page -> Http : GetEventAsync(eventId)
+Http -> Ctrl : GET /events/{eventId}
+alt eventet findes
+    Ctrl --> Http : 200 EventDto
+    Http --> Page : event
+    Page -> Map : InitializeAsync(startHeatmapFeed: false)
+    Page -> Map : ShowEventAsync(event)
+    Page --> A : felterne udfyldt (i browserens tid),\nområdet og zonerne på kortet
+else eventet findes ikke
+    Ctrl --> Http : 404 ProblemDetails ("Event not found")
+    Http -->x Page : EventNotFoundException
+    Page --> A : NavigateTo("events/not-found")
+else Api'en kan ikke nås
+    Http -->x Page : HttpRequestException
+    Page --> A : "The event could not be fetched. Is the Api running?"
+end
+
+== Ret felterne og evt. området ==
+A -> Page : retter felterne
+opt "Draw event area": området ændres
+    A -> Page : klikker "Draw event area"
+    Page -> Map : ChangePolygonDrawing(area)
+    Map --> A : områdets hjørner kan flyttes
+    loop for hvert hjørne der flyttes eller tilføjes
+        A -> Map : klikker et hjørne og dets nye plads,\neller et nyt sted på kortet
+    end
+end
+A -> Page : klikker "Save changes"
+
+== Gem ==
+opt området tegnes om
+    Page -> Map : FinishPolygonDrawingAsync()\n(TakeDrawnAreaAsync)
+    Map --> Page : area (hjørnerne)
+end
+alt felterne er i orden
+    Page -> Http : EditEventAsync(eventId, EditEventRequestDto)
+    Http -> Ctrl : PUT /events/{eventId}
+    ref over Http, Ctrl : sd-rediger-event-processing
+    alt 200 OK
+        Ctrl --> Http : EventDto
+        Http --> Page : event
+        Page -> Page : NavigateTo("events/{eventId}")
+        Page --> A : eventets side (Active Event)
+    else 400
+        Ctrl --> Http : ValidationProblemDetails(errors)
+        Http -->x Page : ApiValidationException (nøgler normaliseret)
+        Page --> A : "The name is missing, or another event has the same name and start time" /\n"End must be after start and in the future" / "The area needs at least 3 points,\nits edges must not cross, and every zone must lie inside it"
+        note right of Page : hjørnerne beholdes, så de kan rettes
+    else 404
+        Ctrl --> Http : ProblemDetails ("Event not found")
+        Http -->x Page : EventNotFoundException
+        Page --> A : NavigateTo("events/not-found")
+    else Api'en kan ikke nås
+        Http -->x Page : HttpRequestException
+        Page --> A : "The event could not be saved. Is the Api running?"
+    end
+else et felt mangler, eller slut er ikke efter start
+    Page --> A : "Enter the event's name" / "Enter a date and a time for both start and end" /\n"End must be after start"
+end
+
+note over Page, Http : Med ?feed=fake bruges FakeEventsApi, som gemmer i hukommelsen.
+
+@enduml

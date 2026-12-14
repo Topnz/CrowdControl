@@ -48,9 +48,7 @@ note right of ZS
   Samme regel farver zonerne på Active Event.
 end note
 ZW --> Badges : ZoneWarnings(NearlyFull, OverCapacity)
-alt tallene er de samme som sidst for eventet (fundet ved navn)
-    Badges --> Svc : false
-else tallene er ændret
+alt tallene er ændret
     Badges --> Svc : true
     Svc -> Nav : Changed
     loop for hvert igangværende event i sidebaren
@@ -59,6 +57,8 @@ else tallene er ændret
         Badges --> Nav : ZoneWarnings (0 og 0 før første snapshot)
     end
     Nav --> A : gul cirkel med NearlyFull og rød med OverCapacity\n(ingen cirkel ved 0), fx "2 zones at 90 % of capacity or more"
+else tallene er de samme som sidst for eventet (fundet ved navn)
+    Badges --> Svc : false
 end
 
 opt Active Event er åben for eventet

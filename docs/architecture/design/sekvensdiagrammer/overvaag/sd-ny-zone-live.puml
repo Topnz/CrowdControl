@@ -28,9 +28,7 @@ ref over Feed, Monitor : sd-live-snapshot: den nye zone tæller de deltagere,\nd
 == Active Event viser zonen ==
 Feed -> Page : SnapshotReceived(snapshot)
 Page -> ZS : IsFor(event, snapshot)
-alt snapshot for et andet event
-    Page -> Page : ignoreres
-else snapshot for sidens event
+alt snapshot for sidens event
     Page -> ZS : ZonesDiffer(event, snapshot)
     opt zonen er oprettet et andet sted (fx i en anden fane)
         Page -> Http : GetEventAsync(eventId)\n(én gang pr. sæt zonenavne)
@@ -40,6 +38,8 @@ else snapshot for sidens event
     Page -> ZS : For(event, snapshot)
     ZS --> Page : zoner med antal (fundet ved navn)
     Page --> A : den nye zone vises med antal deltagere,\nuden at siden genindlæses
+else snapshot for et andet event
+    Page -> Page : ignoreres
 end
 
 @enduml

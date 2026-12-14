@@ -21,15 +21,15 @@ App -> Spring : SpringApplication.run(...)
 Spring -> Spring : component scan af dk.crowdcontrol.ingestion.*
 Spring -> RL : new()
 note right of RL : Grænsen kommer fra eventet.
-alt profil "offline"
-    Spring -> Repo : new InMemoryActiveEventRepository()
-    Spring -> Pub : new LoggingPositionPublisher()
-    Spring -> Src : new EmptyActiveEventSource()
-else "lokal" / "lan"
+alt "lokal" / "lan"
     Spring -> Repo : new JdbcActiveEventRepository(jdbcClient)
     note right of Repo : event-db, Flyway-migrationer
     Spring -> Pub : new RabbitPositionPublisher(amqpTemplate, "positions")
     Spring -> Src : new ProcessingActiveEventSource(restClientBuilder, baseUrl)
+else profil "offline"
+    Spring -> Repo : new InMemoryActiveEventRepository()
+    Spring -> Pub : new LoggingPositionPublisher()
+    Spring -> Src : new EmptyActiveEventSource()
 end
 Spring -> UCC : receivePositionUseCase(RL, Repo, Pub)
 UCC -> Svc : new ReceivePositionService(RL, Repo, Pub)

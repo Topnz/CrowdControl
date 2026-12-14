@@ -16,7 +16,7 @@ end box
 == Ved ingestion-serverens opstart ==
 ref over Lis, JRepo : sd-synkroniser-aktive-events (henter aktive events fra\nprocessing-serveren og sletter dem, der ikke længere findes)
 
-== Når arrangøren ændrer et event (detaljer i sd-opret-rediger-event-processing,\nsd-opret-zone-processing, sd-rediger-zone-processing, sd-slet-zone og sd-slet-event) ==
+== Når arrangøren ændrer et event (detaljer i sd-opret-event-processing,\nsd-rediger-event-processing, sd-opret-zone-processing, sd-rediger-zone-processing, sd-slet-zone og sd-slet-event) ==
 alt opret
     Svc -> Pub : PublishCreatedAsync(event)
     Pub ->> MQ : basic.publish("event-changes", "event.created", Event-JSON, persistent)

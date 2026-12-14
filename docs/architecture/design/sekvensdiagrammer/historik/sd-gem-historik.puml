@@ -25,30 +25,30 @@ loop hvert sekund (PeriodicTimer)
     Mon --> Svc : LiveCounts(event, participantCount,\nzones: ZoneLiveCount(zoneId, participantCount))\nfor hvert igangværende event
     loop for hvert igangværende event
         Svc -> Slots : IsWarmingUp(event, nu)
-        alt mindre end ét vindue siden Api'et startede
-            Slots --> Svc : true
-            note right of Svc : springes over, så en genstart\nikke giver et falsk fald til 0
-        else
+        alt mindst ét vindue siden Api'et startede
             Slots --> Svc : false
             Svc -> Slots : SlotAt(event, nu)
             Slots --> Svc : slot = startTime + k × sendInterval
             Svc -> Slots : LastStored(eventId)
-            alt slot er allerede gemt (last >= slot)
-                Slots --> Svc : last
+            alt et nyt slot
+                Slots --> Svc : last < slot
+                Svc -> Svc : HistoryEntry + ZoneHistoryEntry for hver zone
             else første gang siden Api'et startede
                 Slots --> Svc : null
                 Svc -> Repo : ExistsAsync(eventId, slot)
-                alt gemt før en genstart
-                    Repo --> Svc : true
-                    Svc -> Slots : MarkStored(eventId, slot)
-                else
+                alt ikke gemt endnu
                     Repo --> Svc : false
                     Svc -> Svc : HistoryEntry(eventId, slot, antal)\n+ ZoneHistoryEntry(zoneId, slot, antal) for hver zone, også 0
+                else gemt før en genstart
+                    Repo --> Svc : true
+                    Svc -> Slots : MarkStored(eventId, slot)
                 end
-            else et nyt slot
-                Slots --> Svc : last < slot
-                Svc -> Svc : HistoryEntry + ZoneHistoryEntry for hver zone
+            else slot er allerede gemt (last >= slot)
+                Slots --> Svc : last
             end
+        else mindre end ét vindue siden Api'et startede
+            Slots --> Svc : true
+            note right of Svc : springes over, så en genstart\nikke giver et falsk fald til 0
         end
     end
     opt der er nye tal
@@ -64,7 +64,6 @@ end
 
 note over Svc, Repo
   Kun tal gemmes, aldrig positioner eller sessionId (§1.4).
-  Kommende og afsluttede events gemmes ikke.
   Er sendeintervallet ændret, gemmes det næste slot efter det sidst gemte.
 end note
 

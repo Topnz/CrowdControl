@@ -30,11 +30,11 @@ end note
 loop for hver position i køen
     MQ ->> Consumer : PositionReceived.v1
     Consumer -> Receive : HandleAsync(position)
-    alt accuracy > 50 m
-        Receive -> Receive : springes over (ID-40)
-    else
+    alt accuracy <= 50 m
         Receive -> Monitor : Add(eventId, sessionId, punkt, modtaget)
         Monitor -> Monitor : erstatter deltagerens seneste position
+    else accuracy > 50 m
+        Receive -> Receive : springes over (ID-40)
     end
 end
 

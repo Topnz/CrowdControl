@@ -32,25 +32,10 @@ alt Api'en svarer
     Api -> Ctrl : DELETE /events/{eventId}/zones/{zoneId}
     Ctrl -> Svc : DeleteZoneAsync(eventId, zoneId)
     Svc -> Repo : GetEventAsync(eventId)
-    alt eventet findes ikke
-        Repo --> Svc : null
-        Svc -->x Ctrl : EventNotFoundException
-        Ctrl --> Api : 404 ProblemDetails ("Event not found")
-        Api -->x Btn : EventNotFoundException
-        Btn --> A : NavigateTo("events/not-found")\nsiden "Event not found"
-    else eventet findes
+    alt eventet findes
         Repo --> Svc : event (med alle zoner)
         Svc -> Ev : RemoveZone(zoneId)
-        alt eventet har ingen zone med det ID (fx slettet i en anden fane)
-            Ev --> Svc : false
-            Svc -->x Ctrl : ZoneNotFoundException
-            Ctrl --> Api : 404 ProblemDetails ("Zone not found")
-            Api -->x Btn : ZoneNotFoundException
-            note right of Btn
-              Tæller som slettet:
-              samme resultat som 204.
-            end note
-        else zonen fandtes
+        alt zonen fandtes
             Ev --> Svc : true
             Svc -> Repo : UpdateAsync(event)
             Repo -> Repo : CopyFrom: zonens række fjernes\n(DELETE FROM zones; ON DELETE CASCADE:\nzonens hjørner og historik)
@@ -69,10 +54,21 @@ alt Api'en svarer
             Svc --> Ctrl
             Ctrl --> Api : 204 No Content
             Api --> Btn
+        else eventet har ingen zone med det ID (fx slettet i en anden fane)
+            Ev --> Svc : false
+            Svc -->x Ctrl : ZoneNotFoundException
+            Ctrl --> Api : 404 ProblemDetails ("Zone not found")
+            Api -->x Btn : ZoneNotFoundException
         end
         Btn -> Page : OnDeleted(zoneId)
         Page -> Page : fjerner zonen og tegner kortet igen\n(intet nyt GET /events/{eventId})
         Page --> A : zonen er fjernet fra kortet og listen
+    else eventet findes ikke
+        Repo --> Svc : null
+        Svc -->x Ctrl : EventNotFoundException
+        Ctrl --> Api : 404 ProblemDetails ("Event not found")
+        Api -->x Btn : EventNotFoundException
+        Btn --> A : NavigateTo("events/not-found")\nsiden "Event not found"
     end
 else Api'en kan ikke nås
     Api -->x Btn : HttpRequestException

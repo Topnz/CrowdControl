@@ -16,25 +16,14 @@ end box
 participant "RabbitMQ" as MQ
 
 Http -> Ctrl : PUT /events/{eventId}/zones/{zoneId} (EditZoneRequestDto)
-alt DTO'en er ugyldig (tomt navn, færre end 3 punkter, koordinat uden for gyldigt interval,\nkapacitet under 1)
-    Ctrl --> Http : 400 ValidationProblem (nøgle "Name" / "Area" / "Capacity")
-else DTO'en er gyldig
+alt DTO'en er gyldig
     Ctrl -> Svc : EditZoneAsync(eventId, zoneId, name, area.ToDomain(), capacity)
     Svc -> Repo : GetEventAsync(eventId)
-    alt eventet findes ikke
-        Repo --> Svc : null
-        Svc -->x Ctrl : EventNotFoundException
-        Ctrl --> Http : 404 ProblemDetails ("Event not found")
-    else eventet findes
+    alt eventet findes
         Repo --> Svc : event (med alle zoner)
-        alt eventet har ingen zone med det ID (fx slettet i en anden fane)
-            Svc -->x Ctrl : ZoneNotFoundException
-            Ctrl --> Http : 404 ProblemDetails ("Zone not found")
-        else zonen findes
+        alt zonen findes
             Svc -> B : new Boundary(geoPoints)
-            alt kanterne krydser hinanden
-                B -->x Svc : ArgumentException("area")
-            else
+            alt kanterne krydser ikke hinanden
                 Svc -> Z : new Zone(zoneId, name, boundary, capacity)
                 note right of Z
                   Samme ID, så zonens
@@ -42,11 +31,7 @@ else DTO'en er gyldig
                 end note
                 Svc -> Ev : EditZone(zone)
                 Ev -> B : Perimeter.Contains(zone.Boundary)
-                alt zonen ligger ikke inden for området
-                    Ev -->x Svc : ArgumentException("area")
-                else en anden zone har navnet (uden forskel på store og små bogstaver)
-                    Ev -->x Svc : ArgumentException("name")
-                else
+                alt zonen ligger inden for området, og navnet er ledigt
                     Ev -> Ev : erstatter zonen med samme ID
                     Ev --> Svc : true
                     Svc -> Repo : UpdateAsync(event)
@@ -61,14 +46,29 @@ else DTO'en er gyldig
                     end note
                     Svc --> Ctrl : zone
                     Ctrl --> Http : 200 ZoneDto
+                else zonen ligger ikke inden for området
+                    Ev -->x Svc : ArgumentException("area")
+                else en anden zone har navnet (uden forskel på store og små bogstaver)
+                    Ev -->x Svc : ArgumentException("name")
                 end
+            else kanterne krydser hinanden
+                B -->x Svc : ArgumentException("area")
             end
             opt ArgumentException
                 Svc -->x Ctrl : ArgumentException(ParamName)
                 Ctrl --> Http : 400 ValidationProblem (nøgle = ParamName)
             end
+        else eventet har ingen zone med det ID (fx slettet i en anden fane)
+            Svc -->x Ctrl : ZoneNotFoundException
+            Ctrl --> Http : 404 ProblemDetails ("Zone not found")
         end
+    else eventet findes ikke
+        Repo --> Svc : null
+        Svc -->x Ctrl : EventNotFoundException
+        Ctrl --> Http : 404 ProblemDetails ("Event not found")
     end
+else DTO'en er ugyldig (tomt navn, færre end 3 punkter, koordinat uden for gyldigt interval,\nkapacitet under 1)
+    Ctrl --> Http : 400 ValidationProblem (nøgle "Name" / "Area" / "Capacity")
 end
 
 @enduml

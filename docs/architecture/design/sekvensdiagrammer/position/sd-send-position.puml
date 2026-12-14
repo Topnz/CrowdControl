@@ -16,49 +16,49 @@ ref over D, Spring : sd-hent-sendeinterval (samtykke, GET /events/{eventId}, ses
 loop hvert sendeinterval, til deltageren stopper, eller eventet slutter
     D -> D : eventHasEnded()? Ja: stopSharing(...)
     D -> D : navigator.geolocation.getCurrentPosition()
-    alt ingen adgang til positionen
-        D -> D : stopSharing("Du har ikke givet adgang til din position.")
-    else intet GPS-fix eller timeout
-        D -> D : "Deler ikke", "Kunne ikke finde din position. Prøver igen."
-    else positionen er fundet
+    alt positionen er fundet
         D -> Spring : POST /positions (JSON)
-        alt validering fejler (@Valid)
-            Spring --> D : 400 (Springs standardfejl)
-            D -> D : "Deler position", "Der skete en fejl. Prøv at genindlæse siden."
-        else gyldig
+        alt gyldig
             Spring -> Ctrl : receivePosition(request)
             Ctrl -> Svc : receivePosition(request.toDomain(), eventId)
             Svc -> Repo : findById(eventId)
             Repo --> Svc : Optional<Event>
-            alt ukendt event
-                Svc -->x Ctrl : OutsideActiveEventException
-                Spring --> D : 422 (ProblemDetail)
-                D -> D : "Deler position", "Du er uden for eventets område,\neller eventet er ikke aktivt."
-            else kendt event
+            alt kendt event
                 Svc -> RL : allow(sessionId, event.minTimeBetweenPositions())
                 note right of RL : 80 % af sendeintervallet (ID-28).\nTæller også, hvis positionen\nsiden afvises med 422.
                 RL --> Svc : true / false
-                alt false
-                    Svc -->x Ctrl : RateLimitExceededException
-                    Spring --> D : 429 (ProblemDetail)
-                    D -> D : "Deler position"; statuslinjen ændres ikke
-                else true
+                alt true
                     Svc -> Svc : FilteredPosition.from(event, position)
-                    alt uden for område eller tidsrum
-                        Svc -->x Ctrl : OutsideActiveEventException
-                        Spring --> D : 422 (ProblemDetail)
-                        D -> D : "Deler position", "Du er uden for eventets område,\neller eventet er ikke aktivt."
-                    else OK
+                    alt OK
                         Svc -> Pub : publish(filteredPosition)
                         Ctrl --> D : 202 Accepted
                         D -> D : "Deler position" (ID-22)
+                    else uden for område eller tidsrum
+                        Svc -->x Ctrl : OutsideActiveEventException
+                        Spring --> D : 422 (ProblemDetail)
+                        D -> D : "Deler position", "Du er uden for eventets område,\neller eventet er ikke aktivt."
                     end
+                else false
+                    Svc -->x Ctrl : RateLimitExceededException
+                    Spring --> D : 429 (ProblemDetail)
+                    D -> D : "Deler position"; statuslinjen ændres ikke
                 end
+            else ukendt event
+                Svc -->x Ctrl : OutsideActiveEventException
+                Spring --> D : 422 (ProblemDetail)
+                D -> D : "Deler position", "Du er uden for eventets område,\neller eventet er ikke aktivt."
             end
+        else validering fejler (@Valid)
+            Spring --> D : 400 (Springs standardfejl)
+            D -> D : "Deler position", "Der skete en fejl. Prøv at genindlæse siden."
         end
         opt netværksfejl
             D -> D : "Deler ikke", "Kunne ikke sende din position. Prøver igen."
         end
+    else ingen adgang til positionen
+        D -> D : stopSharing("Du har ikke givet adgang til din position.")
+    else intet GPS-fix eller timeout
+        D -> D : "Deler ikke", "Kunne ikke finde din position. Prøver igen."
     end
 end
 note over Spring, Ctrl : Exceptions bliver til ProblemDetail i RestExceptionHandler.
@@ -67,7 +67,7 @@ opt "Stop deling" (ID-18)
     D -> D : stopSharing("Du har stoppet delingen.")
 end
 opt eventet slutter (ID-21)
-    note over D : scheduleEndTimer() ved endTime (højst et døgn pr. timer)\neller tjekket før hver afsendelse.
+    note over D : scheduleEndTimer() ved endTime\n(højst et døgn pr. timer).
     D -> D : stopSharing("Eventet er slut. Delingen er stoppet.")
 end
 note over D : stopSharing: clearInterval, clearTimeout,\nsessionId = null, endTime = null, "Deler ikke".

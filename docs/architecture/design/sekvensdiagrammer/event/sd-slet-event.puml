@@ -37,10 +37,6 @@ alt Api'en svarer
         Svc -> Pub : PublishDeletedAsync(eventId)
         Pub ->> MQ : basic.publish("event-changes", "event.deleted")\nEventDeleted(eventId)
         ref over Pub, MQ : sd-event-aendringer
-        note right of Pub
-          Er RabbitMQ nede, logges fejlen,
-          og der kastes ikke (eventet er slettet).
-        end note
         Svc -> Live : EventDeleted(eventId)
         note right of Live
           Eventets live-snapshots
@@ -54,10 +50,6 @@ alt Api'en svarer
         Svc -->x Ctrl : EventNotFoundException
         Ctrl --> Api : 404 ProblemDetails ("Event not found")
         Api -->x Btn : EventNotFoundException
-        note right of Btn
-          Tæller som slettet:
-          samme resultat som 204.
-        end note
     end
     Btn -> Btn : NavigateTo("/") (Home)
     Btn ->> List : LocationChanged (fra NavigationManager)
@@ -72,10 +64,8 @@ else Api'en kan ikke nås
 end
 
 note over Pub, MQ
-  Ingestion-serveren sletter eventet fra event-db, og derefter afvises
-  POST /positions til eventet med 422 (sd-event-aendringer).
-  Gik EventDeleted tabt, fordi RabbitMQ var nede, slettes eventet ved
-  ingestion-serverens næste opstart (sd-synkroniser-aktive-events).
+  Når ingestion-serveren har slettet eventet, afvises
+  positioner til det med 422 (sd-send-position).
 end note
 
 @enduml

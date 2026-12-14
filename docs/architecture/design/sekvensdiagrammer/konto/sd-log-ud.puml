@@ -25,11 +25,7 @@ end note
 A -> Nav : klikker "Sign Out"
 Nav -> Dialog : Open = true
 Dialog --> A : "Sign Out?" / "Are you sure, that you wish to sign out?"
-alt arrangøren klikker "Cancel"
-    A -> Dialog : "Cancel"
-    Dialog -> Nav : OnCancel
-    Nav --> A : den samme side (stadig logget ind)
-else arrangøren klikker "Sign Out"
+alt arrangøren klikker "Sign Out"
     A -> Dialog : "Sign Out"
     Dialog -> Nav : OnConfirm: SignOutAsync()
     Nav --> A : "Signing out…"
@@ -42,12 +38,15 @@ else arrangøren klikker "Sign Out"
     Svc -> Feed : StopAsync()
     Feed -> Hub : forbindelsen lukkes
     note right of Svc
-      Intet live når frem til siden efter log ud.
       Api'et kaldes ikke: tokenet er en JWT,
       som Api'et ikke gemmer.
     end note
     Nav -> Nav : NavigateTo("sign-in")
     Nav --> A : siden "Sign in" (uden returnUrl)
+else arrangøren klikker "Cancel"
+    A -> Dialog : "Cancel"
+    Dialog -> Nav : OnCancel
+    Nav --> A : den samme side (stadig logget ind)
 end
 
 == Senere: en side åbnes uden at logge ind ==

@@ -44,9 +44,7 @@ loop for hvert snapshot
     Proc ->> Feed : HeatmapUpdated(HeatmapSnapshot.v1)\n(SignalR, til alle dashboards)
     Feed -> Page : SnapshotReceived(snapshot)
     Page -> ZS : IsFor(event, snapshot)
-    alt et andet events snapshot, eller eventet er ikke i gang
-        Page -> Page : ignoreres
-    else sidens eget event
+    alt sidens eget event
         Page -> ZS : For(event, snapshot)
         ZS --> Page : for hver af eventets zoner: antal, kapacitet og niveau\n(fundet ved navn; andre zoner i snapshottet ignoreres)
         Page -> Area : Participants(snapshot)
@@ -64,6 +62,8 @@ loop for hvert snapshot
         Page -> Map : UpdateAreaLabelAsync("Event area N")
         Map -> JS : updateAreaLabel("Event area N")
         Page --> A : zonernes labels, fx "Stjernescenen" over "2000/6000",\nog "Event area N" over områdets nordligste hjørne
+    else et andet events snapshot, eller eventet er ikke i gang
+        Page -> Page : ignoreres
     end
 end
 
