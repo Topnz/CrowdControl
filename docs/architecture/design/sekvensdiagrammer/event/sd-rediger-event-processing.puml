@@ -44,7 +44,7 @@ alt DTO'en er gyldig
             Svc -->x Ctrl : EventNotFoundException
             Ctrl --> Http : 404 ProblemDetails ("Event not found")
         end
-    else endTime <= DateTime.UtcNow
+    else endTime ≤ DateTime.UtcNow
         Svc -> Svc : ArgumentException("endTime")
     end
     opt ArgumentException

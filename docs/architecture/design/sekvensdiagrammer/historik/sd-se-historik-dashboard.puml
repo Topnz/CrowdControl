@@ -33,15 +33,19 @@ else eventet findes ikke
     EvApi -->x Page : EventNotFoundException
     Page --> A : NavigateTo("/events/not-found")\nsiden "Event not found"
 end
-Page -> Cal : Days(event, nu, browserens tidszone)
+Page -> Cal : Days(event, now, browserens tidszone)
 Cal --> Page : dagene fra start til slut (dayIndex = 0, første dag)
 Page -> Map : InitializeAsync(startHeatmapFeed: false)
 Page -> Map : ApplyLabelsVisibilityAsync()
 Page -> Map : ShowEventAsync(event, clickableZones: true)
 Map --> A : navn, tidsrum, området og zonerne på kortet
 
-== Vælg dag (også første gang) ==
-Page -> Cal : Hours(event, dag, nu, tidszone)
+== Vælg dag (når siden åbnes: første dag; ellers når arrangøren vælger "Day") ==
+opt arrangøren vælger en anden dag
+    A -> Page : vælger en dag i "Day"
+end
+Page -> Page : DayChangedAsync()
+Page -> Cal : Hours(event, dag, now, tidszone)
 Cal --> Page : de timer, hvor eventet kørte
 Page -> HApi : GetPeaksAsync(eventId, dag.FromUtc, dag.ToUtc)
 HApi -> Proc : GET /events/{eventId}/history/peaks?from=…&to=…
@@ -51,15 +55,27 @@ HApi --> Page : peaks
 Page -> Cal : HourOf(hours, peaks.Event.Timestamp)
 Cal --> Page : timen med dagens højeste antal (ellers den første)
 
-== Vælg time (også efter en dag) ==
+== Vælg time (efter "Vælg dag": timen med dagens højeste antal; ellers når arrangøren vælger "Hour") ==
+opt arrangøren vælger en anden time
+    A -> Page : vælger en time i "Hour"
+    Page -> Page : HourChangedAsync()
+end
 Page -> HApi : GetHistoryAsync(eventId, time.FromUtc, time.ToUtc)
 HApi -> Proc : GET /events/{eventId}/history?from=…&to=…
 ref over HApi, Proc : sd-se-historik-processing ("Tallene i en time")
 Proc --> HApi : 200 EventHistoryDto
 HApi --> Page : tidspunkterne i timen
-Page -> Page : timeIndex = dagens højeste tidspunkt,\nhvis det er i timen, ellers det første
+alt timen er valgt efter "Vælg dag"
+    Page -> Page : timeIndex = dagens højeste tidspunkt,\nhvis det er i timen, ellers det første
+else arrangøren har valgt timen i "Hour"
+    Page -> Page : timeIndex = timens første tidspunkt
+end
 
-== Vis tidspunktet (også når "Time" skiftes) ==
+== Vis tidspunktet (efter "Vælg time"; ellers når arrangøren vælger "Time") ==
+opt arrangøren vælger et andet tidspunkt
+    A -> Page : vælger et tidspunkt i "Time"
+end
+Page -> Page : ShowMoment()
 Page -> Sum : For(event, valgt tidspunkt, peaks)
 Sum --> Page : en række pr. zone og "Whole event":\nNow, Peak, Peak at, PeakLevel (niveau ved Peak)
 Page -> Map : UpdateZoneLabelsAsync(zonernes antal og niveau)

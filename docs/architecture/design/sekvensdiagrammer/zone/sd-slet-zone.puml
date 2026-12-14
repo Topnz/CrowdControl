@@ -76,7 +76,7 @@ else Api'en kan ikke nås
 end
 
 note over Svc, MQ
-  Historikken: RecordHistoryService gemmer LiveEventMonitors tal
+  Historikken: RecordHistoryService gemmer LiveEventMonitors participantCount
   (CountRunningEvents), og EventChanged har fjernet zonen dér,
   så zonen får ingen nye historikrækker.
 end note

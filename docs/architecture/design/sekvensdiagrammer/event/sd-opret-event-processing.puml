@@ -35,7 +35,7 @@ alt DTO'en er gyldig
         else en af Events regler er brudt
             Ev -->x Svc : ArgumentException("endTime" / "area" / ...)
         end
-    else endTime <= DateTime.UtcNow
+    else endTime ≤ DateTime.UtcNow
         Svc -> Svc : ArgumentException("endTime")
     end
     opt ArgumentException

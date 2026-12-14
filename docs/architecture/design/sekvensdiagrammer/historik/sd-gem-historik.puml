@@ -9,25 +9,25 @@ box "Processing-server (ASP.NET Core)" #FFFFFF
     participant "LiveEventMonitor" as Mon
     participant "EfHistoryRepository\n(IHistoryRepository)" as Repo
 end box
-database "Main Database" as Db
 
 note over Rec, Mon
-  LiveEventMonitor er den samme som det live overblik (ID-26):
-  hver deltager tælles én gang ved sin seneste position,
-  højst 2 × sendeintervallet gammel (mindst 30 s).
+  RecordHistoryService læser participantCount fra den samme LiveEventMonitor,
+  som det live overblik bruger (sd-live-snapshot), så historikken gemmer
+  den participantCount, arrangøren så live: hver deltager tælles én gang ved sin seneste
+  position, højst 2 × sendeintervallet gammel (mindst 30 s).
 end note
 
 loop hvert sekund (PeriodicTimer)
     Rec -> Rec : nyt scope (ny DbContext)
     Rec -> Svc : RecordAsync(DateTime.UtcNow)
-    Svc -> Slots : NoteTick(nu)
-    Svc -> Mon : CountRunningEvents(nu)
+    Svc -> Slots : NoteTick(now)
+    Svc -> Mon : CountRunningEvents(now)
     Mon --> Svc : LiveCounts(event, participantCount,\nzones: ZoneLiveCount(zoneId, participantCount))\nfor hvert igangværende event
     loop for hvert igangværende event
-        Svc -> Slots : IsWarmingUp(event, nu)
+        Svc -> Slots : IsWarmingUp(event, now)
         alt mindst ét vindue siden Api'et startede
             Slots --> Svc : false
-            Svc -> Slots : SlotAt(event, nu)
+            Svc -> Slots : SlotAt(event, now)
             Slots --> Svc : slot = startTime + k × sendInterval
             Svc -> Slots : LastStored(eventId)
             alt et nyt slot
@@ -43,7 +43,7 @@ loop hvert sekund (PeriodicTimer)
                     Repo --> Svc : true
                     Svc -> Slots : MarkStored(eventId, slot)
                 end
-            else slot er allerede gemt (last >= slot)
+            else slot er allerede gemt (last ≥ slot)
                 Slots --> Svc : last
             end
         else mindre end ét vindue siden Api'et startede
@@ -51,9 +51,9 @@ loop hvert sekund (PeriodicTimer)
             note right of Svc : springes over, så en genstart\nikke giver et falsk fald til 0
         end
     end
-    opt der er nye tal
+    opt der er ny participantCount at gemme
         Svc -> Repo : SaveAsync(eventEntries, zoneEntries)
-        Repo -> Db : INSERT history_entries, zone_history_entries\n(én SaveChangesAsync)
+        Repo -> Repo : INSERT history_entries, zone_history_entries\n(én SaveChangesAsync)
         Svc -> Slots : MarkStored(eventId, slot) for hvert gemt event
     end
     Svc --> Rec : antal gemte events
@@ -63,7 +63,8 @@ loop hvert sekund (PeriodicTimer)
 end
 
 note over Svc, Repo
-  Kun tal gemmes, aldrig positioner eller sessionId (§1.4).
+  Kun participantCount gemmes (HistoryEntry og ZoneHistoryEntry),
+  aldrig positioner eller sessionId (§1.4).
   Er sendeintervallet ændret, gemmes det næste slot efter det sidst gemte.
 end note
 

@@ -18,8 +18,8 @@ end box
 participant "RabbitMQ" as MQ
 
 note over A, Btn
-  Knappen findes på Active Event, Edit Event og History:
-  alle events kan slettes, også afsluttede (§9.9).
+  Knappen findes på Active Event, Edit Event og History.
+  Alle events kan slettes.
 end note
 
 == Slet event ==

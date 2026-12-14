@@ -15,8 +15,8 @@ end box
 participant "Dashboard\n(SignalRHeatmapFeed)" as Feed
 
 == Ved opstart ==
-Broadcaster -> Overview : LoadActiveEventsAsync(nu)
-Overview -> Repo : GetActiveAsync(nu)
+Broadcaster -> Overview : LoadActiveEventsAsync(now)
+Overview -> Repo : GetActiveAsync(now)
 Repo --> Overview : events, der ikke er afsluttet
 loop for hvert event
     Overview -> Monitor : EventChanged(event)
@@ -30,7 +30,7 @@ end note
 loop for hver position i køen
     MQ ->> Consumer : PositionReceived.v1
     Consumer -> Receive : HandleAsync(position)
-    alt accuracy <= 50 m
+    alt accuracy ≤ 50 m
         Receive -> Monitor : Add(eventId, sessionId, punkt, modtaget)
         Monitor -> Monitor : erstatter deltagerens seneste position
     else accuracy > 50 m
@@ -39,7 +39,7 @@ loop for hver position i køen
 end
 
 == Hvert 3. sekund ==
-Broadcaster -> Overview : TakeSnapshotsAsync(nu)\n(ny DI-scope pr. tick)
+Broadcaster -> Overview : TakeSnapshotsAsync(now)\n(ny DI-scope pr. tick)
 loop for hvert event med positioner, som monitoren ikke kender (fx efter genstart)
     Overview -> Repo : GetEventAsync(eventId)
     alt eventet findes
@@ -48,7 +48,7 @@ loop for hvert event med positioner, som monitoren ikke kender (fx efter genstar
         Overview -> Monitor : Ignore(eventId)
     end
 end
-Overview -> Monitor : TakeSnapshots(nu)
+Overview -> Monitor : TakeSnapshots(now)
 loop for hvert igangværende event
     Monitor -> Monitor : glemmer deltagere, hvis seneste position er\nældre end 2 × sendeinterval (mindst 30 s)
     Monitor -> Grid : new GridAggregator(event)
