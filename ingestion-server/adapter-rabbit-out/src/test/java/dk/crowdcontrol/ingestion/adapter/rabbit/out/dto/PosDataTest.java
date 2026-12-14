@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Checks that the message becomes the JSON C# expects (PositionReceived.v1.json):
@@ -41,5 +42,18 @@ class PosDataTest
         + "\"latitude\":55.86,\"longitude\":9.85,\"accuracy\":8.5,"
         + "\"timestamp\":\"2026-10-24T18:22:18Z\"}", json);
     assertEquals("application/json", message.getMessageProperties().getContentType());
+  }
+
+  // A position inside the event but outside every zone still sends zoneIds, as an empty list (required by the contract)
+  @Test
+  void positionOutsideEveryZone_sendsAnEmptyZoneList()
+  {
+    Position position = new Position(new SessionId(UUID.randomUUID()), new GeoPoint(55.86, 9.85), 8.5,
+        Instant.parse("2026-10-24T18:22:18Z"));
+    PosData posData = PosData.from(new FilteredPosition(position, UUID.randomUUID(), List.of()));
+
+    Message message = new JacksonJsonMessageConverter().toMessage(posData, new MessageProperties());
+
+    assertTrue(new String(message.getBody(), StandardCharsets.UTF_8).contains("\"zoneIds\":[]"));
   }
 }
