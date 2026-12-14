@@ -67,6 +67,15 @@ public static class HistoryCalendar
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone)
             .ToString("HH:mm:ss", CultureInfo.InvariantCulture);
 
+    /// <summary>
+    /// What follows the time span in the History page's subtitle: nothing for an ended event,
+    /// " · not started yet" before the start and " · still running, history so far" while it runs.
+    /// </summary>
+    public static string Status(EventDto e, DateTime nowUtc) =>
+        nowUtc < e.StartTime ? " · not started yet"
+        : nowUtc < e.EndTime ? " · still running, history so far"
+        : "";
+
     // Moments are stored until the event ends, or until now while it runs
     private static DateTime LastMoment(EventDto e, DateTime nowUtc) => e.EndTime < nowUtc ? e.EndTime : nowUtc;
 
