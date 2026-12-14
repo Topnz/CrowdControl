@@ -65,15 +65,17 @@ event: the last run's phones count until 2 × the interval after their last posi
 
 ## Machines
 
-| | Laptop | Desktop | Peter |
+| | Laptop | Peter |
 |---|---|---|---|
-| CPU | AMD Ryzen 5 7430U, 6 cores / 12 threads, 2.3 GHz base (laptop U series, 15–28 W) | Intel Core i9-12900KF, 8 P-cores + 8 E-cores / 24 threads (125–241 W) | AMD Ryzen 9 7950X3D, 16 cores / 32 threads (desktop, 120 W TDP) |
-| RAM | 32 GB (31.4 GB visible, 11.7 GB free before the runs) | 64 GB DDR5-5600 | 32 GB (31.1 GB visible) |
-| OS | Windows 11 Home | | Windows 11 Home |
-| Power | Balanced plan, on mains | | |
-| Other programs | IntelliJ, Edge, Spotify, Grammarly open | | |
-| Docker | Docker Desktop (WSL 2) | | Docker Desktop |
-| Tested | 2026-12-10 | not yet | 2026-12-13 |
+| CPU | AMD Ryzen 5 7430U, 6 cores / 12 threads, 2.3 GHz base (laptop U series, 15–28 W) | AMD Ryzen 9 7950X3D, 16 cores / 32 threads (desktop, 120 W TDP) |
+| RAM | 32 GB (31.4 GB visible, 11.7 GB free before the runs) | 32 GB (31.1 GB visible) |
+| OS | Windows 11 Home | Windows 11 Home |
+| Power | Balanced plan, on mains | |
+| Other programs | IntelliJ, Edge, Spotify, Grammarly open | |
+| Docker | Docker Desktop (WSL 2) | Docker Desktop |
+| Tested | 2026-12-10 | 2026-12-13 |
+
+The desktop planned at first (Intel Core i9-12900KF) was not tested; Peter's desktop was run instead.
 
 ## Results
 
@@ -84,11 +86,6 @@ event: the last run's phones count until 2 × the interval after their last posi
 | R3 | Laptop | 40 | 2,201 | fell 2,200 → 1,430 | ~70 s | not noted | not noted | Held longer and higher than R2; falling throughput points to heat throttling or a full CPU |
 | R4 | Laptop | 40 | | ~1,050 | held | not noted | not noted | Runs fine (the user's run, 2026-12-10); the level for the exam demo |
 | R5 | Laptop | 40 | | | | | | Not run yet |
-| R1 | Desktop | 10 | | | | | | |
-| R2 | Desktop | 10 | | | | | | |
-| R3 | Desktop | 40 | | | | | | |
-| R4 | Desktop | 40 | | | | | | |
-| R5 | Desktop | 40 | | | | | | |
 | R1 | Peter | 10 | 155 | ~153 | held (3 min) | 8 % at the end (not GHz) | 0 | 9,283 phones; `no answer` 0, every answer the expected one; same as the laptop |
 | R2 | Peter | 10 | 2,278 | ~2,090 (1,897–2,278) | held (4 min) | not noted | not noted | 21,368 phones; `no answer` 0 throughout; 155 valid positions got 429 within the first 20 s, none after (start-up burst) |
 | R3 | Peter | 40 | 2,276 | ~2,085 (1,893–2,276) | held (4 min 28 s) | not noted | not noted | 21,368 phones; `no answer` 0 throughout; 10 valid positions got 429 within the first 20 s, none after (R2: 155); same throughput as R2, so 10 connections were already enough |
@@ -110,8 +107,3 @@ ingestion still answers everything, but RabbitMQ's queue swings up to ~22,000 an
 the dashboard's counts lag: that is about the limit. At about 4,400 per second (90,000 phones) the
 queue grows faster each 10 s. The machine runs out of CPU (the simulator runs on it too); ingestion
 never failed to answer.
-
-**Expected on the desktop (estimate, 2026-12-10, to be checked):** about 10,000–15,000 positions
-per second, 2–3 times the laptop: its cores are about 3 times as fast together, while RabbitMQ's
-queue and processing-server's consumer each use one core. Ingestion's event lookup (four SQL
-queries per position, `decisions.md` §9.22) may stop it earlier.
