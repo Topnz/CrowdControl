@@ -1,0 +1,22 @@
+@startuml sd-slet-afsluttede-events
+!include ../../../styles/astah-style.iuml
+title SD: Ingestion-server sletter afsluttede events fra event-db (§9.5)
+
+box "Ingestion-server (Spring Boot)" #FFFFFF
+    participant "EndedEventCleaner\n(@Scheduled)" as ICleaner
+    participant "DeleteEndedEventsService" as ISvc
+    participant "JdbcActiveEventRepository\n(ActiveEventRepository)" as IRepo
+end box
+
+loop initialDelay = 0, derefter hver crowdcontrol.cleanup.interval (1h)
+    ICleaner -> ISvc : deleteEndedEvents()
+    ISvc -> IRepo : deleteEndedBefore(clock.instant())
+    IRepo -> IRepo : DELETE FROM events WHERE end_time < now\n(område og zoner slettes med kaskade)
+    IRepo --> ISvc : antal
+    ISvc --> ICleaner : antal
+    opt event-db svarer ikke (DataAccessException)
+        ICleaner -> ICleaner : log.warn; prøves igen ved næste kørsel
+    end
+end
+
+@enduml

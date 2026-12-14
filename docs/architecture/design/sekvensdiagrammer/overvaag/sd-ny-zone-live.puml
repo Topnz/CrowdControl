@@ -1,0 +1,42 @@
+@startuml sd-ny-zone-live
+!include ../../../styles/astah-style.iuml
+title SD: Ny zone vises straks med antal deltagere (ID-26)
+
+actor "Arrangør" as A
+box "Dashboard (Blazor WebAssembly)" #FFFFFF
+    participant "EventEditor.razor" as Editor
+    participant "ActiveEvent.razor" as Page
+    participant "ZoneStatus" as ZS
+    participant "HttpEventsApi\n(IEventsApi)" as Http
+    participant "SignalRHeatmapFeed\n(IHeatmapFeed)" as Feed
+end box
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "EventService" as Svc
+    participant "LiveEventMonitor\n(ILiveEventMonitor)" as Monitor
+end box
+
+== Opret zone (ID-25) ==
+A -> Editor : tegner zonen, skriver navn og klikker "Add zone"
+ref over Editor, Svc : sd-opret-zone-dashboard og sd-opret-zone-processing
+Svc -> Monitor : EventChanged(event)
+Monitor -> Monitor : gemmer eventet med den nye zone
+Editor --> A : "Zone "navn" is saved."
+
+== Active Event viser zonen ==
+Feed -> Page : SnapshotReceived(snapshot)
+Page -> ZS : IsFor(event, snapshot)
+alt snapshot for sidens event
+    Page -> ZS : ZonesDiffer(event, snapshot)
+    opt zonen er oprettet et andet sted
+        Page -> Http : GetEventAsync(eventId)\n(én gang pr. sæt zonenavne)
+        Http --> Page : EventDto med den nye zone
+        Page -> Page : tegner zonerne på kortet igen
+    end
+    Page -> ZS : For(event, snapshot)
+    ZS --> Page : zoner med antal (fundet ved navn)
+    Page --> A : den nye zone vises med antal deltagere,\nuden at siden genindlæses
+else snapshot for et andet event
+    Page -> Page : ignoreres
+end
+
+@enduml

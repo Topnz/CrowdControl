@@ -1,14 +1,18 @@
 @startuml sd-synkroniser-aktive-events
-!include ../../styles/astah-style.iuml
+!include ../../../styles/astah-style.iuml
 title SD: Ingestion-server henter aktive events ved opstart
 
-participant "Spring" as Spring
-participant "DemoEventSeeder" as Seed
-participant "ActiveEventSync" as Runner
-participant "SyncActiveEventsService" as Sync
-participant "ActiveEventRepository" as Repo
-participant "ActiveEventSource" as Src
-participant "Processing-server" as Proc
+box "Ingestion-server (Spring Boot)" #FFFFFF
+    participant "Spring" as Spring
+    participant "DemoEventSeeder" as Seed
+    participant "ActiveEventSync" as Runner
+    participant "SyncActiveEventsService" as Sync
+    participant "ActiveEventRepository" as Repo
+    participant "ActiveEventSource" as Src
+end box
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "EventsController" as Proc
+end box
 
 note over Spring, Runner : Begge er ApplicationRunners; rækkefølgen er ikke fast.
 opt crowdcontrol.demo-event.enabled = true

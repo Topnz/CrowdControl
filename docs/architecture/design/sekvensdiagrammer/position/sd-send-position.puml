@@ -1,0 +1,75 @@
+@startuml sd-send-position
+!include ../../../styles/astah-style.iuml
+title SD: Deltageren deler sin position (ID-16, ID-18, ID-21, ID-22, ID-28)
+
+actor "Deltager (app.js)" as D
+box "Ingestion-server (Spring Boot)" #FFFFFF
+    participant "Spring" as Spring
+    participant "PositionController" as Ctrl
+    participant "ReceivePositionService" as Svc
+    participant "ActiveEventRepository" as Repo
+    participant "InMemoryRateLimiter" as RL
+    participant "PositionPublisher" as Pub
+end box
+
+ref over D, Spring : sd-hent-sendeinterval (samtykke, GET /events/{eventId}, sessionId)
+
+== Send position ==
+loop hvert sendeinterval, til deltageren stopper, eller eventet slutter
+    D -> D : eventHasEnded()? Ja: stopSharing(...)
+    D -> D : navigator.geolocation.getCurrentPosition()
+    alt positionen er fundet
+        D -> Spring : POST /positions (JSON)
+        alt gyldig
+            Spring -> Ctrl : receivePosition(request)
+            Ctrl -> Svc : receivePosition(request.toDomain(), eventId)
+            Svc -> Repo : findById(eventId)
+            Repo --> Svc : Optional<Event>
+            alt kendt event
+                Svc -> RL : allow(sessionId, event.minTimeBetweenPositions())
+                note right of RL : 80 % af sendeintervallet (ID-28).\nTæller også, hvis positionen\nsiden afvises med 422.
+                RL --> Svc : true / false
+                alt true
+                    Svc -> Svc : FilteredPosition.from(event, position)
+                    alt OK
+                        Svc -> Pub : publish(filteredPosition)
+                        Ctrl --> D : 202 Accepted
+                        D -> D : "Deler position" (ID-22)
+                    else uden for område eller tidsrum
+                        Svc -->x Ctrl : OutsideActiveEventException
+                        Spring --> D : 422 (ProblemDetail)
+                        D -> D : "Deler position", "Du er uden for eventets område,\neller eventet er ikke aktivt."
+                    end
+                else false
+                    Svc -->x Ctrl : RateLimitExceededException
+                    Spring --> D : 429 (ProblemDetail)
+                    D -> D : "Deler position"; statuslinjen ændres ikke
+                end
+            else ukendt event
+                Svc -->x Ctrl : OutsideActiveEventException
+                Spring --> D : 422 (ProblemDetail)
+                D -> D : "Deler position", "Du er uden for eventets område,\neller eventet er ikke aktivt."
+            end
+        else validering fejler (@Valid)
+            Spring --> D : 400 (Springs standardfejl)
+            D -> D : "Deler position", "Der skete en fejl. Prøv at genindlæse siden."
+        end
+        opt netværksfejl
+            D -> D : "Deler ikke", "Kunne ikke sende din position. Prøver igen."
+        end
+    else ingen adgang til positionen
+        D -> D : stopSharing("Du har ikke givet adgang til din position.")
+    else intet GPS-fix eller timeout
+        D -> D : "Deler ikke", "Kunne ikke finde din position. Prøver igen."
+    end
+end
+opt "Stop deling" (ID-18)
+    D -> D : stopSharing("Du har stoppet delingen.")
+end
+opt eventet slutter (ID-21)
+    note over D : scheduleEndTimer() ved endTime\n(højst et døgn pr. timer).
+    D -> D : stopSharing("Eventet er slut. Delingen er stoppet.")
+end
+note over D : stopSharing: clearInterval, clearTimeout,\nsessionId = null, endTime = null, "Deler ikke".
+
+@enduml

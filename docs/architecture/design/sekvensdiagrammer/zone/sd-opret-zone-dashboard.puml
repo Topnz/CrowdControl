@@ -1,0 +1,87 @@
+@startuml sd-opret-zone-dashboard
+!include ../../../styles/astah-style.iuml
+title SD: Opret zone – dashboard (ID-25, ID-27)
+
+actor "Arrangør" as A
+box "Dashboard (Blazor WebAssembly)" #FFFFFF
+    participant "EventEditor.razor\n(Edit event)" as Page
+    participant "ZoneStatus" as ZS
+    participant "MapService" as Map
+    participant "map.js\n(Leaflet)" as JS
+    participant "HttpEventsApi\n(IEventsApi)" as Http
+end box
+participant "Processing-server\n(EventsController)" as Ctrl
+
+note over A, Page
+  Zoner oprettes kun på Edit event, da eventet skal være gemt først.
+  Active Events "Add zone" åbner /edit-event/{eventId}?zone=new,
+  som starter tegningen af en zone med det samme.
+  Eventet, kortet og tabellen "Zones" vises som i sd-vis-event.
+end note
+
+== Tegn zone ==
+A -> Page : klikker "Draw zone" (over kortet)\neller "Draw on map" (i tabellens første række)
+Page -> Map : StartPolygonDrawingAsync()
+Map -> JS : startPolygonDrawing()
+loop for hvert hjørne
+    A -> JS : klikker på kortet
+    JS -> JS : gemmer hjørnet og tegner polygonen
+end
+opt arrangøren skriver en kapacitet (ID-27)
+    A -> Page : kapacitet
+    Page -> ZS : NotifyAt(kapacitet)
+    ZS --> Page : 90 % af kapaciteten
+    Page --> A : "Notify at 90 %", fx "450 participants"
+end
+A -> Page : skriver navnet og klikker "Add zone"
+alt en zone tegnes, navnet er udfyldt, og kapaciteten er tom eller mindst 1
+    Page -> Map : FinishPolygonDrawingAsync()
+    Map -> JS : finishPolygonDrawing()
+    alt mindst 3 hjørner
+        JS -> Map : OnPolygonCompleted(hjørner)
+        Map -> Page : PolygonCompleted(hjørner)
+    else færre end 3 hjørner
+        Page --> A : "Draw the zone with at least 3 points."\n(tegningen fortsætter)
+    end
+else der tegnes ingen zone
+    Page --> A : "Press Draw zone and draw the zone on the map first."
+else intet navn
+    Page --> A : "Enter the zone's name" (tegningen bevares)
+else kapaciteten er mindre end 1
+    Page --> A : "Capacity must be at least 1, or empty for none"
+end
+
+== Gem zone ==
+Page -> Http : CreateZoneAsync(eventId, CreateZoneRequestDto(name, area, capacity))
+Http -> Ctrl : POST /events/{eventId}/zones
+ref over Http, Ctrl : sd-opret-zone-processing
+alt 201 Created
+    Ctrl --> Http : ZoneDto
+    Http --> Page : ZoneDto
+    Page -> Page : zones.Insert(0, zone)
+    Page -> Map : CancelPolygonDrawingAsync()
+    Page -> Map : ShowEventAsync(event)
+    Map -> JS : showEvent(area, zones)
+    Page --> A : zonen øverst i tabellen og på kortet,\n"Zone "navn" is saved."
+else 400
+    Ctrl --> Http : ValidationProblem
+    Http -> Http : nøgler normaliseres ("Name" → "name")
+    Http -->x Page : ApiValidationException(errors)
+    alt nøgle "name"
+        Page --> A : ved navnefeltet: "The name is missing,\nor the event already has a zone with that name"
+    else nøgle "capacity"
+        Page --> A : ved kapacitetsfeltet: "Capacity must be at least 1, or empty for none"
+    else nøgle "area"
+        Page --> A : "The zone must lie inside the event's saved area,\nand its edges must not cross. Draw it again."
+        Page -> Map : StartPolygonDrawingAsync()
+    end
+else 404
+    Ctrl --> Http : ProblemDetails ("Event not found")
+    Http -->x Page : EventNotFoundException
+    Page --> A : navigerer til /events/not-found
+else Api'en kan ikke nås
+    Http -->x Page : HttpRequestException
+    Page --> A : "The zone could not be saved. Is the Api running?"\n(tegningen bevares)
+end
+
+@enduml

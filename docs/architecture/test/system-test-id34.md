@@ -15,7 +15,7 @@ together with one `PUT /events/{eventId}/zones/{zoneId}`. Active Event's **Edit*
 | Story | ID-34 "Som Arrangør, ønsker jeg at kunne redigere zoner i mit event …" (epic ID-8, UC4) |
 | Acceptance criteria | AC1: the organizer can change a zone's name, area and capacity. AC2: the overview uses the new values right after the change. |
 | Decisions tested | §9.3 in `CLAUDE.md`: 1 (`PUT` on the zone's path), 2 (inside the event's area), 4 (unique names ignoring case; a zone keeps its own name), 10 (edges must not cross); `decisions.md` §9.16 |
-| Diagrams | `analyse/ssd/ssd-rediger-zone.puml`, `design/sekvensdiagrammer/sd-rediger-zone.puml` (ID-210, ID-209) |
+| Diagrams | `analyse/ssd/ssd-rediger-zone.puml`, `design/sekvensdiagrammer/zone/sd-rediger-zone-dashboard.puml`, `design/sekvensdiagrammer/zone/sd-rediger-zone-processing.puml` (ID-210, ID-209) |
 | Out of scope | Creating zones (ID-25), deleting zones (ID-36), the capacity colours themselves (ID-27) |
 
 ## 1. Setup

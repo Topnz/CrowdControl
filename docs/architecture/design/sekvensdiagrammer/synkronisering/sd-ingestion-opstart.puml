@@ -1,35 +1,37 @@
 @startuml sd-ingestion-opstart
-!include ../../styles/astah-style.iuml
+!include ../../../styles/astah-style.iuml
 title SD: Ingestion-server starter (beans pr. profil)
 
 actor "Udvikler" as Dev
-participant "IngestionServerApplication" as App
-participant "Spring" as Spring
-participant "InMemoryRateLimiter" as RL
-participant "ActiveEventRepository\n(Jdbc / InMemory)" as Repo
-participant "PositionPublisher\n(Rabbit / Logging)" as Pub
-participant "ActiveEventSource\n(Processing / Empty)" as Src
-participant "UseCaseConfig" as UCC
-participant "ReceivePositionService" as Svc
-participant "GetEventInfoService" as Info
-participant "SyncActiveEventsService" as Sync
-participant "EventInfoController" as InfoCtrl
-participant "PositionController" as Ctrl
+box "Ingestion-server (Spring Boot)" #FFFFFF
+    participant "IngestionServerApplication" as App
+    participant "Spring" as Spring
+    participant "InMemoryRateLimiter" as RL
+    participant "ActiveEventRepository\n(Jdbc / InMemory)" as Repo
+    participant "PositionPublisher\n(Rabbit / Logging)" as Pub
+    participant "ActiveEventSource\n(Processing / Empty)" as Src
+    participant "UseCaseConfig" as UCC
+    participant "ReceivePositionService" as Svc
+    participant "GetEventInfoService" as Info
+    participant "SyncActiveEventsService" as Sync
+    participant "EventInfoController" as InfoCtrl
+    participant "PositionController" as Ctrl
+end box
 
 Dev -> App : main(args)
 App -> Spring : SpringApplication.run(...)
 Spring -> Spring : component scan af dk.crowdcontrol.ingestion.*
 Spring -> RL : new()
 note right of RL : Grænsen kommer fra eventet.
-alt profil "offline"
-    Spring -> Repo : new InMemoryActiveEventRepository()
-    Spring -> Pub : new LoggingPositionPublisher()
-    Spring -> Src : new EmptyActiveEventSource()
-else "lokal" / "lan"
+alt "lokal" / "lan"
     Spring -> Repo : new JdbcActiveEventRepository(jdbcClient)
     note right of Repo : event-db, Flyway-migrationer
     Spring -> Pub : new RabbitPositionPublisher(amqpTemplate, "positions")
     Spring -> Src : new ProcessingActiveEventSource(restClientBuilder, baseUrl)
+else profil "offline"
+    Spring -> Repo : new InMemoryActiveEventRepository()
+    Spring -> Pub : new LoggingPositionPublisher()
+    Spring -> Src : new EmptyActiveEventSource()
 end
 Spring -> UCC : receivePositionUseCase(RL, Repo, Pub)
 UCC -> Svc : new ReceivePositionService(RL, Repo, Pub)

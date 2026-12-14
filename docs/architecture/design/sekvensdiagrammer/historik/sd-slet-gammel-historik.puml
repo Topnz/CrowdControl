@@ -1,0 +1,41 @@
+@startuml sd-slet-gammel-historik
+!include ../../../styles/astah-style.iuml
+title SD: Slet data automatisk efter 24 måneder (ID-39)
+
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "ExpiredHistoryCleaner\n(BackgroundService)" as Cleaner
+    participant "DeleteExpiredHistoryService" as Svc
+    participant "EfHistoryRepository\n(IHistoryRepository)" as HRepo
+    participant "EfEventRepository\n(IEventRepository)" as ERepo
+end box
+
+loop ved opstart, derefter hvert døgn (PeriodicTimer)
+    Cleaner -> Cleaner : nyt scope (ny DbContext)
+    Cleaner -> Svc : DeleteExpiredAsync(DateTime.UtcNow)
+    Svc -> Svc : cutoff = CutoffFor(now) = now - 24 måneder\n(RetentionMonths = 24)
+    Svc -> HRepo : DeleteOlderThanAsync(cutoff)
+    HRepo -> HRepo : DELETE FROM zone_history_entries WHERE timestamp < cutoff;\nDELETE FROM history_entries WHERE timestamp < cutoff\n(ExecuteDeleteAsync)
+    HRepo --> Svc : antal historikrækker
+    Svc -> ERepo : DeleteEndedBeforeAsync(cutoff)
+    ERepo -> ERepo : DELETE FROM events WHERE end_time < cutoff\n(ON DELETE CASCADE: område, zoner, zonernes hjørner og historik)
+    ERepo --> Svc : antal events
+    Svc --> Cleaner : ExpiredDataDeleted(events, historyEntries)
+    Cleaner -> Cleaner : LogInformation(antal slettede)
+    opt databasen svarer ikke
+        Cleaner -> Cleaner : LogError; prøves igen næste døgn
+    end
+end
+note right of Svc
+  Historikken slettes først, så antallet ikke
+  afhænger af kaskaden. Der sendes ingen besked
+  til ingestion-serveren: et event, der sluttede for
+  24 måneder siden, er allerede slettet dér
+  (sd-slet-afsluttede-events).
+end note
+
+note over Cleaner, ERepo
+  Arrangøren skal ikke gøre noget (ID-39). Opbevaringstiden
+  står som fast tekst på samtykkesiden og under Settings.
+end note
+
+@enduml

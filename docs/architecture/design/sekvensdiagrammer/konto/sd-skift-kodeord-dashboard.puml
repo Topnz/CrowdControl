@@ -1,0 +1,65 @@
+@startuml sd-skift-kodeord-dashboard
+!include ../../../styles/astah-style.iuml
+title SD: Skift kodeord – dashboard (ID-30)
+
+actor "Arrangør" as A
+box "Dashboard (Blazor WebAssembly)" #FFFFFF
+    participant "Settings.razor" as Page
+    participant "AuthService" as Auth
+    participant "HttpAuthApi\n(IAuthApi)" as AuthApi
+    participant "AuthorizationMessageHandler" as Handler
+    participant "SessionStore\n(ITokenSource)" as Store
+end box
+participant "Processing-server" as Proc
+
+note over A, Page
+  Forudsætning: arrangøren er logget ind (ID-19);
+  MainLayout viser kun Settings for en, der er logget ind.
+end note
+
+A -> Page : udfylder "Current password", "New password"\nog "Repeat new password", klikker "Change password"
+alt felterne er i orden
+    Page -> Auth : ChangePasswordAsync(currentPassword, newPassword)
+    Auth -> Store : GetAsync()
+    Store --> Auth : SignInSession
+    Auth -> AuthApi : ChangePasswordAsync(ChangePasswordRequestDto)
+    AuthApi -> Handler : POST /auth/change-password
+    Handler -> Store : GetTokenAsync()
+    Store --> Handler : token
+    Handler -> Proc : POST /auth/change-password\nAuthorization: Bearer <token>
+    ref over Handler, Proc : sd-skift-kodeord-processing
+    alt 200 OK
+        Proc --> Handler : LoginResponse (nyt token)
+        Handler --> AuthApi : 200 LoginResponse
+        AuthApi --> Auth : LoginResponseDto
+        Auth -> Store : SaveAsync(SignInSession.From(username, response))
+        Store -> Store : sessionStorage["cc-session"]\n(nyt token)
+        Auth --> Page : true
+        Page --> A : "Your password has been changed"\n(felterne tømmes)
+    else 400 (det nuværende kodeord passer ikke)
+        Proc --> Handler : ValidationProblem { currentPassword }
+        Handler --> AuthApi : 400
+        AuthApi -->x Page : ApiValidationException\n(nøgler normaliseret)
+        Page --> A : "The current password is wrong"
+    else 401 (tokenet er udløbet eller ugyldigt)
+        Proc --> Handler : 401
+        Handler -> Store : ClearAsync()\n(via SessionExpirationNotifier;\nstopper også feedet, sd-log-ud)
+        Handler --> A : siden "Sign in" med returnUrl
+        Handler --> AuthApi : 401
+        AuthApi --> Auth : null
+        Auth --> Page : false (intet ændret)
+    else Api'en kan ikke nås
+        AuthApi -->x Page : HttpRequestException
+        Page --> A : "Could not change the password. Please try again later."
+    end
+else et felt er udfyldt forkert
+    Page --> A : "Enter your current password" / "At least 10 characters" /\n"The passwords do not match" (intet sendes)
+end
+
+note over Page, Store
+  Med ?feed=fake bruges FakeAuthApi i stedet for HttpAuthApi:
+  den tjekker de samme regler og husker det nye kodeord,
+  indtil siden genindlæses.
+end note
+
+@enduml

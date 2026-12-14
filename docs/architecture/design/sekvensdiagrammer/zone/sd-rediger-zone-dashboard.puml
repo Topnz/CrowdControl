@@ -1,0 +1,116 @@
+@startuml sd-rediger-zone-dashboard
+!include ../../../styles/astah-style.iuml
+title SD: Redigér zone – dashboard (ID-34)
+
+actor "Arrangør" as A
+box "Dashboard (Blazor WebAssembly)" #FFFFFF
+    participant "EventEditor.razor\n(Edit event)" as Page
+    participant "MapService" as Map
+    participant "map.js\n(Leaflet)" as JS
+    participant "HttpEventsApi\n(IEventsApi)" as Http
+end box
+participant "Processing-server\n(EventsController)" as Ctrl
+
+note over A, Http
+  Zoner redigeres kun på Edit event (/edit-event/{eventId}); "Edit" ved en zone
+  på Active Event åbner den side. Eventet, kortet og tabellen "Zones" vises
+  som i sd-vis-event.
+end note
+
+== "Edit": navn, kapacitet og evt. område ==
+A -> Page : klikker "Edit" ved zonen
+opt en anden zone tegnes om
+    Page -> Map : CancelPolygonDrawingAsync()
+end
+Page --> A : navn og kapacitet bliver felter i rækken,\nknapperne er nu "Redraw", "Confirm" og "Delete"
+A -> Page : retter evt. navn og kapacitet
+opt "Redraw": zonens område tegnes om
+    A -> Page : klikker "Redraw"
+    Page -> Map : ChangePolygonDrawing(zone.Area)
+    Map -> JS : changePolygonDrawing(hjørner)
+    JS --> A : zonens hjørner kan flyttes, "Redraw" vises trykket ned;\nnavn og kapacitet er stadig felter
+    loop for hvert hjørne der flyttes eller tilføjes
+        A -> JS : klikker et hjørne og dets nye plads,\neller et nyt sted på kortet
+        JS -> JS : tegner polygonen igen
+    end
+    opt arrangøren klikker "Redraw" igen (annullér tegningen)
+        A -> Page : klikker "Redraw"
+        Page -> Map : CancelPolygonDrawingAsync()
+        Map -> JS : cancelPolygonDrawing()
+        Page --> A : det gemte område står; rettelser i navn og kapacitet beholdes
+    end
+end
+A -> Page : klikker "Confirm"
+alt navn og kapacitet er i orden, og zonen tegnes om
+    Page -> Map : FinishPolygonDrawingAsync()
+    Map -> JS : finishPolygonDrawing()
+    alt mindst 3 hjørner
+        JS -> Map : OnPolygonCompleted(hjørner)
+        Map -> Page : PolygonCompleted(hjørner)
+        Page -> Page : SaveZoneEditAsync(zone, navn, hjørner, kapacitet)
+    else færre end 3 hjørner
+        Page --> A : "Draw the zone with at least 3 points."
+    end
+else navn og kapacitet er i orden, og zonen tegnes ikke om
+    Page -> Page : SaveZoneEditAsync(zone, navn, zone.Area, kapacitet)
+else intet navn
+    Page --> A : "Enter the zone's name."
+else kapaciteten er mindre end 1
+    Page --> A : "Capacity must be at least 1, or empty for none."
+end
+
+== Gem zonen ==
+Page -> Http : EditZoneAsync(eventId, zoneId, EditZoneRequestDto(name, area, capacity))
+Http -> Ctrl : PUT /events/{eventId}/zones/{zoneId}
+ref over Http, Ctrl : sd-rediger-zone-processing
+alt 200 OK
+    Ctrl --> Http : ZoneDto
+    Http --> Page : ZoneDto
+    Page -> Page : erstatter zonen i tabellen
+    Page -> Map : ShowEventAsync(event)
+    Map -> JS : showEvent(area, zones)
+    Page --> A : zonen med de nye værdier i tabellen og på kortet,\n"Zone "navn" is saved."
+else 400
+    Ctrl --> Http : ValidationProblem
+    Http -> Http : nøgler normaliseres ("Name" → "name")
+    Http -->x Page : ApiValidationException(errors)
+    alt nøgle "name"
+        Page --> A : "The name is missing, or the event already has a zone with that name."
+    else nøgle "capacity"
+        Page --> A : "Capacity must be at least 1, or empty for none."
+    else nøgle "area"
+        Page --> A : "The zone must lie inside the event's saved area,\nand its edges must not cross."
+    end
+else 404 "Zone not found"
+    Ctrl --> Http : ProblemDetails ("Zone not found")
+    Http -->x Page : ZoneNotFoundException
+    Page -> Page : fjerner zonen fra tabellen
+    Page -> Map : ShowEventAsync(event)
+    Map -> JS : showEvent(area, zones)
+    Page --> A : zonen er væk fra tabellen og kortet,\n"Zone "navn" no longer exists."
+else 404 "Event not found"
+    Ctrl --> Http : ProblemDetails ("Event not found")
+    Http -->x Page : EventNotFoundException
+    Page --> A : navigerer til /events/not-found
+else Api'en kan ikke nås
+    Http -->x Page : HttpRequestException
+    Page --> A : "The zone could not be saved. Is the Api running?"
+end
+opt zonen blev tegnet om
+    alt zonen blev gemt, eller den er slettet i mellemtiden
+        Page -> Map : CancelPolygonDrawingAsync()
+        Map -> JS : cancelPolygonDrawing()
+        JS -> JS : fjerner tegningen og dens hjørner\n(zonen selv tegnes af showEvent)
+    else zonen blev ikke gemt, men findes stadig
+        Page -> Map : ChangePolygonDrawing(hjørner)
+        Map -> JS : changePolygonDrawing(hjørner)
+        JS --> A : tegningen er åben igen og kan rettes
+    end
+end
+alt zonen blev gemt
+    Page --> A : rækken er ikke længere felter, knapperne er "Edit" og "Delete"
+else zonen blev ikke gemt, men findes stadig
+    Page --> A : felterne (og tegningen) er stadig åbne og kan rettes
+end
+
+@enduml

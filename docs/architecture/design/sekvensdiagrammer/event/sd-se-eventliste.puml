@@ -1,5 +1,5 @@
 @startuml sd-se-eventliste
-!include ../../styles/astah-style.iuml
+!include ../../../styles/astah-style.iuml
 title SD: Se liste over kommende og aktive events (ID-24)
 
 actor "Arrangør" as A
