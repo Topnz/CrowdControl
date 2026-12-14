@@ -99,13 +99,33 @@ Forløbet beskrives på de fire C4-niveauer i @c4-modellen og som sekvensdiagram
   table(
     columns: (auto, 1fr, 1fr),
     table.header([Begreb], [I CrowdControl], [Vurdering]),
-    [Distribueret, heterogent system], [Syv dele på forskellige maskiner, flere programmeringssprog og tre netværksprotokoller], [Passer fuldt ud. Heterogeniteten håndteres med kontrakterne i `contracts/` og med middleware.],
-    [Client-server], [Mobil-app og dashboard er klienter; serverne er også klienter af databaserne og af hinanden], [Passer, men processing-serveren sender også uopfordret til dashboardet.],
-    [Remote invocation], [Request-reply over HTTP fra mobil-appen og dashboardet], [Passer, hvor en klient venter på et svar.],
-    [Indirekte kommunikation], [Message queue `positions` og producer-consumer på `event-changes`], [Passer mellem serverne og giver afkobling i rum og tid.],
-    [Mobil kode], [Dashboardet som WebAssembly og mobil-appen som HTML og JavaScript], [Passer. Begge hentes fra en server og kører i browseren.],
-    [Lagdeling og 3-tier], [Platform, middleware og applikation; præsentation, logik og data], [Passer i grove træk, men dashboardet er ikke en tynd klient.],
-    [Proxy], [`HttpEventsApi` bag `IEventsApi` i dashboardet], [Passer og føres videre som ports & adapters inde i containerne.],
+    [Distribueret, heterogent system],
+    [Syv dele på forskellige maskiner, flere programmeringssprog og tre netværksprotokoller],
+    [Passer fuldt ud. Heterogeniteten håndteres med kontrakterne i `contracts/` og med middleware.],
+
+    [Client-server],
+    [Mobil-app og dashboard er klienter; serverne er også klienter af databaserne og af hinanden],
+    [Passer, men processing-serveren sender også uopfordret til dashboardet.],
+
+    [Remote invocation],
+    [Request-reply over HTTP fra mobil-appen og dashboardet],
+    [Passer, hvor en klient venter på et svar.],
+
+    [Indirekte kommunikation],
+    [Message queue `positions` og producer-consumer på `event-changes`],
+    [Passer mellem serverne og giver afkobling i rum og tid.],
+
+    [Mobil kode],
+    [Dashboardet som WebAssembly og mobil-appen som HTML og JavaScript],
+    [Passer. Begge hentes fra en server og kører i browseren.],
+
+    [Lagdeling og 3-tier],
+    [Platform, middleware og applikation; præsentation, logik og data],
+    [Passer i grove træk, men dashboardet er ikke en tynd klient.],
+
+    [Proxy],
+    [`HttpEventsApi` bag `IEventsApi` i dashboardet],
+    [Passer og føres videre som ports & adapters inde i containerne.],
   ),
   caption: [Begreber fra arkitekturmodellen anvendt på CrowdControl.],
 ) <tab:arkitektur-begreber>
@@ -215,107 +235,411 @@ Følgende er bemærkelsesværdigt ved udsnittet:
 
 == Kommunikation <kommunikation>
 
-XXX Note: Kort intro: containerne taler sammen på tre måder, valgt efter behov: REST til forespørgsler, AMQP til beskeder, der må vente, og SignalR til live-opdateringer.
-Opret event bruger de to første (REST fra dashboardet og AMQP til ingestion-serveren); SignalR hører til live-overblikket.
+Containerne i @c2 kommunikerer på tre måder, og hver måde er valgt efter, hvad kommunikationen skal kunne.
+REST over HTTP bruges, når en container skal have svar med det samme, AMQP gennem RabbitMQ, når en besked godt må vente på modtageren, og SignalR, når processing-serveren skal sende nye tal til dashboardet, uden at dashboardet spørger.
+Opret event bruger de to første: dashboardet sender eventet til processing-serveren med REST, og processing-serveren sender ændringen videre til ingestion-serveren med AMQP.
+SignalR hører til live-overblikket og beskrives derfor med Send Position.
+Afsnittet beskriver først, hvordan kommunikationen er fastlagt i kontrakter, derefter de tre protokoller og til sidst kommunikationsdiagrammerne.
 
 === Remote Invocation- & Contract-Based Communication <remote-invocation>
 
-XXX Note: Remote invocation: en container kalder en anden og venter på svar, fx dashboardets `POST /events` og ingestion-serverens `GET /events/active` ved opstart.
-Contract-based: kommunikationen er beskrevet i `contracts/` før koden (contract-first), så Java- og C\#-siden kan bygges hver for sig mod fakes.
-Diskutér prisen: DTO'erne findes på begge sider uden fælles kode og holdes ens af kontrakttests.
+Ved remote invocation kalder en proces en operation i en anden proces og venter på svaret, og den enkleste form er en request-reply-protokol, hvor HTTP er et eksempel @coulouris2012.
+CrowdControl bruger request-reply, når dashboardet opretter et event med `POST /events`, når mobil-appen sender en position med `POST /positions`, og når ingestion-serveren henter de aktive events med `GET /events/active` ved opstart.
+Prisen er, at afsender og modtager skal køre på samme tid, så remote invocation bruges kun, hvor afsenderen har brug for svaret.
+Ved opret event skal dashboardet vide, om eventet blev gemt eller afvist, så arrangøren kan rette fejlen med det samme.
+
+Kommunikationen er desuden kontraktbaseret.
+Coulouris et al. (2012) beskriver, hvordan et interface fastlægger, hvad en klient kan kalde, og hvordan et interface definition language gør det muligt for programmer skrevet i forskellige sprog at kalde hinanden.
+I CrowdControl har kontrakterne i `contracts/` den rolle mellem Java, C\# og JavaScript.
+De blev skrevet før koden (contract-first), så hver side kunne bygges for sig mod en fake af den anden, og de er det eneste, containerne deler (NFR-S3).
+Data sendes som JSON, som fungerer som systemets fælles eksterne datarepræsentation: hver side omsætter sine egne objekter til og fra JSON, så ingen af dem behøver at kende den andens sprog @coulouris2012.
+Prisen er, at de samme DTO'er findes i flere sprog uden fælles kode, og at det derfor kræver test at holde dem ens.
 
 ==== Kommunikationskontrakter <kontrakter>
 
-XXX Note: `contracts/` har OpenAPI til REST (`ingestion-api.yaml`, `processing-api.yaml`), AsyncAPI til beskeder (`messaging.yaml`, `dashboard.yaml`) og JSON Schema til selve beskederne.
-Vis `CreateEventRequest` og `EventCreated` som eksempel; kontrakttests på begge sider tjekker, at DTO'erne passer til skemaerne.
-Ændringer i kommunikationen mellem containerne starter altid i `contracts/`.
+@tab:kontrakter viser kontrakterne.
+OpenAPI beskriver de to REST-API'er, AsyncAPI beskriver de beskedbaserede kanaler, og JSON Schema beskriver indholdet af hver request og besked @openapi2021 @asyncapi2023.
+OpenAPI- og AsyncAPI-filerne henviser til de samme skemafiler, så fx `Event` fra `shared/common.v1.json` kun er beskrevet ét sted, selvom det både er svaret på `POST /events` og indholdet af `EventCreated`.
+
+#figure(
+  table(
+    columns: (auto, auto, 1fr),
+    table.header([Fil i `contracts/`], [Format], [Beskriver]),
+    [`openapi/ingestion-api.yaml`],
+    [OpenAPI 3.1],
+    [Mobil-appen til ingestion-serveren: `GET /events/{eventId}` og `POST /positions`.],
+
+    [`openapi/processing-api.yaml`],
+    [OpenAPI 3.1],
+    [Dashboardet og ingestion-serveren til processing-serveren: login, events, zoner, historik og `GET /events/active`.],
+
+    [`asyncapi/messaging.yaml`],
+    [AsyncAPI 3.0],
+    [RabbitMQ mellem serverne: køen `positions` og exchangen `event-changes`.],
+
+    [`asyncapi/dashboard.yaml`], [AsyncAPI 3.0], [SignalR fra processing-serveren til dashboardet: `HeatmapUpdated`.],
+    [`schemas/`],
+    [JSON Schema],
+    [Indholdet af requests og beskeder, fx `CreateEventRequest.v1.json` og `EventCreated.v1.json`, med fælles typer i `shared/common.v1.json`.],
+  ),
+  caption: [Kommunikationskontrakterne i `contracts/`.],
+) <tab:kontrakter>
+
+Skemaerne er versionerede, og en ændring, der ikke er bagudkompatibel, kræver en ny version (NFR-IF1).
+Et eksempel er feltet `zoneIds` i `PositionReceived.v1`: processing-serveren finder selv zonerne og bruger ikke feltet, men det er påkrævet i skemaet, så det kan først fjernes i en `PositionReceived.v2`, som skal aftales med Java-siden.
+Processing-serveren og dashboardet har kontrakttests, der tjekker deres DTO'er mod skemaerne, så en test fejler, hvis et felt omdøbes eller skifter type, uden at kontrakten er rettet.
+Java-siden tester med JSON skrevet efter kontrakterne.
+Kontrakterne gjorde det muligt at udvikle Java- og C\#-delen parallelt, men de skal rettes sammen med koden, da kun deltager-simulatorens test læser en af OpenAPI-filerne, mens resten af testene tjekker skemaerne.
 
 === Kommunikationsprotokoller <protokoller>
 
-XXX Note: Kort intro til de tre protokoller, og hvorfor hver er valgt; detaljerne står i underafsnittene.
+Systemet bruger tre protokoller mellem containerne, og hver dækker et behov, de andre ikke dækker godt.
+HTTP med REST giver request-reply, AMQP giver indirekte kommunikation gennem RabbitMQ, og SignalR giver push fra processing-serveren til dashboardet.
+De tre protokoller er en del af systemets heterogenitet fra @arkitektur, og de er beskrevet i hver deres kontrakt i @tab:kontrakter.
 
 ==== RabbitMQ/AMQP <rabbitmq>
 
-XXX Note: Ved opret event publicerer processing-serveren `EventCreated` på topic-exchangen `event-changes` med routing key `event.created`; ingestion-serverens kø `ingestion.event-changes` lytter på `event.*`.
-Positioner går den anden vej gennem køen `positions`.
-Køen afkobler serverne: er ingestion-serveren nede, venter ændringen i den holdbare kø, og ved opstart henter den alle aktive events.
-Det er det, der opfylder ID-23 (ændringer når ingestion-serveren inden for 30 sekunder uden genstart).
+Ved indirekte kommunikation går beskederne gennem et mellemled, så afsender og modtager ikke behøver at kende hinanden (space uncoupling) eller køre på samme tid (time uncoupling) @coulouris2012.
+Coulouris et al. (2012) beskriver to former, som CrowdControl bruger begge: en message queue, hvor hver besked hentes af én modtager, og publish-subscribe, hvor en besked sendes til alle, der abonnerer på emnet.
+RabbitMQ implementerer AMQP, hvor en afsender publicerer til en exchange, der ud fra en routing key lægger beskeden i de køer, der er bundet til den @rabbitmq-amqp.
+
+Positionerne bruger en message queue.
+Ingestion-serveren publicerer hver godkendt position som `PositionReceived` til den holdbare kø `positions`, og processing-serveren henter dem derfra.
+Er processing-serveren nede, venter positionerne i køen, og ingestion-serveren kan blive ved med at tage imod dem (NFR-R1).
+
+Event-ændringerne bruger publish-subscribe.
+Ved opret event publicerer processing-serveren `EventCreated` på topic-exchangen `event-changes` med routing key `event.created`, efter at eventet er gemt i main-db.
+Ingestion-serverens kø `ingestion.event-changes` er bundet med `event.*` og modtager derfor også `event.updated` og `event.deleted`.
+Processing-serveren ved ikke, hvem der lytter, så en ny modtager kan binde sin egen kø til exchangen, uden at processing-serveren ændres, hvilket gør systemet åbent for udvidelser.
+Beskeden indeholder hele eventet med zoner, så ingestion-serveren blot erstatter sin kopi.
+RabbitMQ leverer en besked igen, indtil modtageren har kvitteret med `basic.ack`, så en besked kan nå frem mere end én gang.
+Det gør ingen skade, fordi det giver samme resultat at gemme det samme event igen, og operationen dermed er idempotent i Coulouris et al.'s (2012) forstand.
+
+Fejl håndteres på begge sider.
+Er RabbitMQ nede, logger processing-serveren fejlen, og svaret til dashboardet ændres ikke, fordi eventet allerede er gemt.
+Ingestion-serveren får ændringen ved næste opstart, når den henter alle aktive events (NFR-R2).
+Fejler det at gemme en ændring i event-db, prøver ingestion-serveren igen op til fem gange med voksende pause, mens en besked, der aldrig kan læses, kasseres.
 
 ==== SignalR <signalr>
 
-XXX Note: Afviger fra den røde tråd: SignalR bruges ikke ved opret event, men til live-overblikket.
-Processing-serveren sender et snapshot (`HeatmapUpdated`) pr. aktivt event over en WebSocket, så dashboardet opdaterer antal uden at genindlæse siden (ID-17, ID-26).
-Forbindelsen kræver login (token via `accessTokenFactory`) og er beskrevet i `contracts/asyncapi/dashboard.yaml`.
+SignalR bruges ikke ved opret event, men i live-overblikket, hvor dashboardet viser antal deltagere pr. zone uden at genindlæse siden (ID-17, ID-26).
+Med request-reply skulle dashboardet spørge processing-serveren igen og igen, så i stedet holder dashboardet en forbindelse åben, som processing-serveren sender over.
+SignalR er ASP.NET Cores bibliotek til den slags push og forhandler selv transporten: WebSocket, hvis browseren og netværket tillader det, ellers Server-Sent Events eller long polling @microsoft-signalr.
+
+Hvert tredje sekund sender processing-serveren et `HeatmapUpdated` pr. kørende event til alle dashboards, der er forbundet til hubben `/hubs/heatmap`, og dashboardet beholder dem, der gælder det event, siden viser.
+Kommunikationen ligner publish-subscribe, men uden mellemled: et dashboard, der ikke er forbundet, får ikke de snapshots, det gik glip af.
+Det er bevidst, fordi kun de nyeste tal har betydning, og et ældre snapshot alligevel ville være forældet.
+Forbindelsen kræver login, og fordi en browser ikke kan sætte headere på en WebSocket, sendes tokenet som parameter i forbindelsens URL.
+Afbrydes forbindelsen, genopretter dashboardet den selv (NFR-R3).
+Beskeden er beskrevet i `asyncapi/dashboard.yaml` og `schemas/signalr/HeatmapSnapshot.v1.json`.
 
 ==== APIs <apis>
 
-XXX Note: Systemet har to REST-API'er: ingestion-serverens (positioner og eventinfo til mobil-appen) og processing-serverens (login, events, zoner og historik til dashboardet).
+Systemet har to REST-API'er.
+Ingestion-serverens API bruges af mobil-appen til at hente sendeinterval og sluttid for et event og til at sende positioner.
+Processing-serverens API bruges af dashboardet til login, events, zoner og historik og af ingestion-serveren til at hente de aktive events ved opstart.
+Alle kald til processing-serveren undtagen login og `GET /events/active` kræver et gyldigt token.
 
 ===== REST/RESTful <rest>
 
-XXX Note: Brug opret event: `POST /events` med `CreateEventRequest` giver 201 Created med `Location: /events/{eventId}`, 400 med `ValidationProblemDetails` ved ugyldige data og 401 uden login.
-Ressourcer er substantiver (`/events/{eventId}/zones`), og HTTP-metoden bærer handlingen (GET, POST, PUT, DELETE).
-Diskutér, hvor RESTful API'et er: stateless med token, ressourcer og statuskoder, men uden hypermedia.
+REST er en arkitekturstil for web-ressourcer, hvor hver ressource har en URL, og klienten bruger et lille, fast sæt af operationer (GET, POST, PUT og DELETE) til at hente og ændre dem @coulouris2012.
+CrowdControls API'er følger stilen: ressourcerne er substantiver som `/events/{eventId}/zones/{zoneId}`, og HTTP-metoden bærer handlingen, så en zone oprettes med `POST`, rettes med `PUT` og slettes med `DELETE` på samme sti.
+
+Opret event er `POST /events` med en `CreateEventRequest` som JSON.
+Er eventet gyldigt, svarer processing-serveren 201 Created med det gemte event og headeren `Location: /events/{eventId}`, der peger på den nye ressource.
+Er data ugyldige, svarer den 400 Bad Request med `ValidationProblemDetails`, hvor fejlene står under feltets navn, så dashboardet kan vise beskeden ved det rigtige felt.
+Uden gyldigt token svarer den 401 Unauthorized.
+Statuskoderne bærer resultatet i hele systemet: `POST /positions` svarer 202 Accepted, fordi positionen er taget imod, men først tælles senere, og en afvist position giver 404, 422 eller 429 alt efter årsagen.
+
+API'erne er stateless: hvert kald har sit token med, og serveren gemmer ingen session, så hvert kald kan behandles for sig.
+API'erne er dog ikke fuldt RESTful, da svarene ikke indeholder links til de næste mulige handlinger ud over `Location`.
+Klienterne kender i stedet stierne fra kontrakten, hvilket er nok, når dashboardet og serveren udvikles af samme gruppe.
 
 ===== OpenAPI <openapi>
 
-XXX Note: `processing-api.yaml` beskriver `POST /events` med request, svar og fejl; vis et kort udsnit.
-Fortæl, hvad specifikationen bruges til: kontrakten mellem dashboard og server, grundlag for kontrakttests og dokumentation.
+OpenAPI er en sproguafhængig måde at beskrive et HTTP-API på, med stier, metoder, requests, svar og fejl @openapi2021.
+@fig:openapi-opret-event viser, hvordan `processing-api.yaml` beskriver `POST /events`.
+Request og svar henviser til skemaerne i `schemas/`, så OpenAPI-filen beskriver API'ets form, mens skemaerne beskriver data.
+
+#figure(
+  ```yaml
+  post:
+    requestBody:
+      content:
+        application/json:
+          schema:
+            $ref: '../schemas/rest/CreateEventRequest.v1.json'
+    responses:
+      '201':
+        headers:
+          Location:  # the link to the new event
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/shared/common.v1.json#/$defs/Event'
+      '400':
+        description: "Name empty, endTime not in the future, ..."
+  ```,
+  caption: [Forkortet udsnit af `processing-api.yaml`: `POST /events`.],
+) <fig:openapi-opret-event>
+
+Specifikationen bruges til tre ting.
+Den er kontrakten mellem dashboardet og processing-serveren, så dashboardet kunne bygges mod en fake, før endpointet fandtes.
+Den er grundlaget for kontrakttestene, der tjekker DTO'erne mod de skemaer, den henviser til.
+Og den er dokumentationen af API'et, så et nyt gruppemedlem kan se alle endpoints ét sted.
 
 === Kommunikationsdiagrammer <kommunikationsdiagrammer>
 
-XXX Note: Vis protokoldiagrammet `protocol-event-changes.puml` for opret event: `POST /events` giver 201, derefter `basic.publish` på `event-changes`, `basic.deliver` til ingestion-serveren og `basic.ack`.
-Fejludfaldet (400) og ingestion-serverens `GET /events/active` ved opstart står i samme diagram.
-Til Send Position passer `protocol-send-position.puml`; resten af protokollerne i bilag.
+Kommunikationsdiagrammerne er sekvensdiagrammer, hvor linjerne er containerne, og hver besked viser protokol, metode eller operation og indhold.
+Fyldte pile er synkrone HTTP-kald, åbne pile er asynkrone AMQP-beskeder, og stiplede pile er svar.
+@fig:protokol-opret-event viser opret event.
+
+#figure(
+  image("../billeder/protokol-opret-event.png", width: 100%),
+  caption: [Kommunikationsdiagram for opret event.],
+) <fig:protokol-opret-event>
+
+Følgende er bemærkelsesværdigt ved @fig:protokol-opret-event:
+
+- Trin 1–2 er request-reply mellem dashboardet og processing-serveren med de svar, der er beskrevet i @rest.
+- Trin 2.1–2.3 er den indirekte del: `basic.publish` til exchangen, `basic.deliver` til ingestion-serverens kø og `basic.ack`, når ændringen er gemt i event-db.
+- Ved ugyldige data publiceres intet, så ingestion-serveren kender kun events, der er gemt i main-db.
+- Noten viser fejlhåndteringen fra @rabbitmq: er RabbitMQ nede, henter ingestion-serveren eventet ved næste opstart med `GET /events/active`, som har sit eget diagram i Bilag L.
+
+Send Position i @fig:protokol-send-position starter med, at ingestion-serveren sender selve mobil-appen til telefonen som mobil kode.
+Når deltageren giver samtykke, henter appen eventets sendeinterval og sluttid og sender derefter en position pr. sendeinterval.
+Ingestion-serveren publicerer positionen til køen `positions` og svarer 202 Accepted, så telefonen ikke venter på, at processing-serveren har talt den med.
+Fejlsvarene og resten af diagrammerne findes i Bilag L.
+
+#figure(
+  image("../billeder/protokol-send-position.png", width: 100%),
+  caption: [Kommunikationsdiagram for Send Position.],
+) <fig:protokol-send-position>
 
 == Persistens <persistens>
 
-XXX Note: Sammenlign Java og C\#: hver service ejer sin egen PostgreSQL-database og sine egne migrationer, og begge gemmer et område som nummererede hjørner (`corner_no`) med `ON DELETE CASCADE`.
-Ingestion-serveren bruger JDBC og Flyway mod event-db, processing-serveren Entity Framework Core mod main-db.
-Opret event skriver i begge: først main-db, derefter event-db, når ingestion-serveren modtager `EventCreated`.
-event-db er kun en kopi af de aktive events og kører lokalt i Docker; main-db har events, zoner og historik og er hostet på Neon.
+Systemet har to databaser, én til hver server, fordi hver server ejer sine egne data, og Java- og C\#-delen aldrig deler database (NFR-D1).
+Afsnittet sammenligner først, hvordan de to servere gemmer data, derefter EER- og GR-diagrammerne for main-db og til sidst, hvorfor main-db ligger i skyen.
+
+Begge databaser er PostgreSQL, men de har forskellige roller.
+Main-db er systemets hukommelse med arrangørkontoen, events, zoner og historik.
+Event-db er kun en kopi af de aktive events, som ingestion-serveren bruger til at kontrollere hver position uden at spørge processing-serveren.
+Event-db er dermed en replika af en del af main-db, og som ved andre replikaer er de to kun ens efter et øjeblik @coulouris2012: ved opret event gemmes eventet først i main-db og kommer først i event-db, når ingestion-serveren har modtaget `EventCreated`.
+Det korte øjeblik er acceptabelt, fordi kravet giver et nyt event 30 sekunder til at modtage positioner (NFR-P3).
+@tab:persistens sammenligner de to servere.
+
+#figure(
+  table(
+    columns: (auto, 1fr, 1fr),
+    table.header([], [Ingestion-server (Java)], [Processing-server (C\#)]),
+    [Database],
+    [event-db: kopi af de aktive events med områder og zoner],
+    [main-db: arrangørkonto, alle events, zoner og historik],
+
+    [Adgang], [JDBC med Springs `JdbcClient` og håndskrevet SQL], [Entity Framework Core med Npgsql],
+    [Migrationer],
+    [Flyway med SQL-filen `V1__create_active_events.sql`],
+    [EF Core-migrationer genereret fra C\#-konfigurationen (`InitialGrSchema`)],
+
+    [Domæne og tabeller],
+    [`JdbcActiveEventRepository` omsætter rækker til domæneobjekter],
+    [Persistence records (`EventRecords`) omsættes til og fra domænet af `EventRecordMapping`],
+
+    [Sletning],
+    [Afsluttede events slettes hver time],
+    [Historik ældre end 24 måneder og events, der sluttede for over 24 måneder siden, slettes dagligt (ID-39)],
+
+    [Kører], [Lokalt i Docker], [I skyen på Neon eller lokalt i Docker],
+  ),
+  caption: [Persistens i de to servere.],
+) <tab:persistens>
+
+De to servere bruger forskellige værktøjer, men samme principper.
+Begge gemmer et område som nummererede hjørner i deres egen tabel (`event_perimeters` og `zone_boundaries` med `corner_no`), og begge sletter med `ON DELETE CASCADE`, så et slettet event tager sine hjørner og zoner med.
+Begge ejer deres migrationer, så skemaet ligger i git sammen med koden, der bruger det.
+Databasen ligger bag en port i begge servere, `ActiveEventRepository` i Java og `IEventRepository` i C\#, og har en in-memory-implementering ved siden af, så serverne kan køre uden database (NFR-S2).
+I C\# er tabellerne desuden holdt adskilt fra domænet: `Event` og `Zone` kender ikke Entity Framework, og mappingen til tabellerne ligger i Infrastructure-laget, så afhængighedsreglen fra @arkitektur holder (NFR-S1).
+
+Ingen af databaserne gemmer positioner.
+Main-db gemmer kun antal deltagere pr. event og zone over tid, og deltagernes pseudonyme session-ID'er gemmes aldrig i en database, men findes kun i serverens hukommelse, mens der tælles.
+Det holder mængden af persondata nede (NFR-L1), og historikken slettes automatisk efter 24 måneder (NFR-L2).
 
 === EER- og GR-diagrammer <eer-gr>
 
-XXX Note: EER: Organizer, Event (naturlig nøgle navn og starttid som {PPK}), Zone (svag entitet), HistoryEntry og ZoneHistoryEntry; historikken er antal deltagere, aldrig positioner eller grid-celler.
-GR: tabellerne i main-db med surrogatnøgler (fx `event_id`) og fremmednøgler; et område er nummererede hjørner (`event_perimeters`, `zone_boundaries`).
-Forklar, hvorfor navn og starttid er unik (samme navn kan gå igen år efter år), og at opret event derfor afviser to events med samme navn og starttid.
-Diagrammer: `docs/architecture/design/Databasediagrammer/`.
+EER-diagrammet i @fig:eer tager udgangspunkt i domænemodellen fra @fig:domaenemodel.
+Begreberne Organizer, Event og Zone er de samme, mens Participant og Position ikke gemmes og derfor ikke er med.
+Historikken er kommet til som de to svage entiteter EventHistoryEntry og ZoneHistoryEntry, der hver har et tidspunkt og et antal deltagere.
+
+#figure(
+  image("../billeder/eer-diagram.png", width: 75%),
+  caption: [EER-diagram for main-db.],
+) <fig:eer>
+
+Følgende er bemærkelsesværdigt ved EER-diagrammet:
+
+- Event har den naturlige nøgle navn og starttid, markeret med `{PPK}` på begge attributter. Det samme navn kan gå igen hvert år, fx en festival, men to events med samme navn kan ikke starte på samme tidspunkt.
+- Zone er en svag entitet af Event, og navnet er dens delnøgle, så to zoner i samme event ikke kan have samme navn.
+- Området er en flerværdiattribut (`perimeter [3..*] {ordered}`) med længde- og breddegrad, fordi et område er en polygon med mindst tre hjørner i en bestemt rækkefølge.
+- Kapaciteten er valgfri (`[0..1]`), og `/status` er afledt af start- og sluttid, så den gemmes ikke.
+- Organizer har ingen relation til de andre entiteter, fordi hver installation kun har én arrangør.
+
+GR-diagrammet i @fig:gr viser tabellerne i main-db, som de er oprettet af migrationen.
+
+#figure(
+  image("../billeder/gr-diagram.png", width: 100%),
+  caption: [GR-diagram for main-db.],
+) <fig:gr>
+
+Følgende er bemærkelsesværdigt ved GR-diagrammet:
+
+- Event og Zone har fået surrogatnøglen `id`, og de naturlige nøgler er bevaret som unikke indekser: navn og starttid for Event og event og navn for Zone. ID'et bruges i URL'er, i beskederne på RabbitMQ og i event-db, så et event kan omdøbes (ID-33) uden at ændre nøglen eller fremmednøglerne, og en omdøbt zone beholder sin historik (ID-34).
+- Flerværdiattributten for området er blevet til tabellerne EventPerimeter og ZoneBoundary med nøglen ejerens `id` og `corner_no`, der også bevarer hjørnernes rækkefølge.
+- De svage historikentiteter har en sammensat nøgle af ejerens `id` og `timestamp`, så et tidspunkt kun gemmes én gang pr. event og zone.
+
+Opret event bruger det unikke indeks på navn og starttid.
+Findes der allerede et event med samme navn og starttid, afviser databasen rækken, og `EfEventRepository` omsætter fejlen til 400 Bad Request med beskeden "An event with this name and start time already exists", så arrangøren får samme slags svar som ved andre ugyldige data.
 
 === Cloud-baseret datapersistens <cloud>
 
-XXX Note: main-db er hostet på Neon (PostgreSQL i skyen), så hele gruppen arbejder mod de samme data; event-db kører lokalt i Docker, fordi den kun er en kopi.
-Forbindelsesstrengen ligger i user secrets, aldrig i repoet, fordi den indeholder kodeordet.
-Diskutér fordele (fælles demodata, ingen opsætning) og ulemper (afhængighed af netværk og en ekstern udbyder); der gemmes kun antal, ikke persondata.
+Cloud computing er tjenester til lagring og beregning, der leveres over internettet, så brugeren ikke selv skal drive maskinerne @coulouris2012.
+Main-db ligger hos Neon, der tilbyder PostgreSQL som en serverless tjeneste i skyen @neon.
+Da det er almindelig PostgreSQL, er koden den samme som mod en lokal database, og kun forbindelsesstrengen er forskellig.
+Forbindelsesstrengen indeholder kodeordet og ligger derfor i hvert gruppemedlems user secrets og aldrig i git.
+
+Fordelen er, at hele gruppen arbejder mod de samme data: et event, som ét gruppemedlem opretter, kan de andre se, uden at nogen skal sætte en database op.
+Det gør det også muligt at lægge demodata til eksamen ét sted.
+Ulempen er, at main-db afhænger af netværket og af en ekstern udbyder, og at hvert kald til databasen går over internettet.
+Fælles data betyder også, at testdata skal slettes igen, fordi resten af gruppen ser dem.
+Da main-db kun indeholder antal deltagere og arrangørens kodeord som hash, ligger der kun få persondata i skyen.
+
+Event-db ligger ikke i skyen.
+Den er kun en kopi, som ingestion-serveren kan genskabe fra processing-serveren ved opstart, og den slås op for hver position, der modtages.
+Hvert opslag over internettet ville gøre modtagelsen af positioner langsommere, så en lokal database passer bedre til den rolle.
 
 == Sekvensdiagrammer <sekvensdiagrammer>
 
-XXX Note: Kort intro: sekvensdiagrammerne viser, hvordan klasserne samarbejder inde i systemet, modsat SSD'et, hvor systemet var én sort boks.
-To eksempler: opret event (den røde tråd) og Send Position (systemets live-del); resten i bilag.
+I SSD'et i @fig:ssd-opret-event var systemet én sort boks, der svarede på systemoperationer.
+Sekvensdiagrammerne åbner boksen og viser, hvilke objekter i hvilke containere der samarbejder, når en systemoperation udføres.
+Afsnittet viser to eksempler: opret event, der er projektets gennemgående eksempel, og Send Position, der er systemets kerne.
+Begge diagrammer er store, så kapitlet viser et udsnit af hvert; de fulde diagrammer og resten af sekvensdiagrammerne findes i Bilag N.
 
 === Opret event <sd-opret-event>
 
-XXX Note: `sd-opret-rediger-event.puml` med fokus på opret: EventEditor.razor, HttpEventsApi, EventsController, EventService, Event, EfEventRepository, RabbitMqEventChangePublisher, RabbitMQ og ingestion-serveren.
-Bemærk, hvor valideringen sker: felterne i dashboardet, DTO-attributterne, domænet (slut efter start, mindst 3 punkter, kanter krydser ikke) og EventService (sluttid i fremtiden).
-Eventet får sit ID (`Guid.CreateVersion7()`) først, når det gemmes.
-Sammenlign med SSD'et: gemEvent(...) svarer her til hele kæden fra siden til databasen og køen.
+@fig:sd-opret-event viser, hvad der sker, når arrangøren klikker "Create event".
+Linjerne er samlet i bokse efter container, så det ses, hvor et kald krydser netværket.
+Fuldt optrukne pile er kald, stiplede pile er svar, en åben pil er en asynkron besked, og et kryds markerer en exception, der afbryder forløbet.
+Rammerne `alt` og `loop` viser alternative forløb og gentagelser.
+
+Systemoperationen gemEvent(navn, start, slut, sendeinterval, område) fra SSD'et svarer til hele kæden fra `EventEditor.razor` gennem `HttpEventsApi`, `EventsController` og `EventService` til databasen og RabbitMQ.
+Den bliver til `EventService.CreateAsync` med de samme parametre, så sporet fra analysen kan følges helt ind i koden.
+
+#figure(
+  image("../billeder/sd-opret-event-udsnit.png", width: 100%),
+  placement: auto,
+  caption: [Udsnit af sekvensdiagrammet for opret og redigér event: kun opret.],
+) <fig:sd-opret-event>
+
+Følgende er bemærkelsesværdigt ved udsnittet i @fig:sd-opret-event:
+
+- Data valideres fire steder. Dashboardet tjekker felterne, før noget sendes, så arrangøren får svar med det samme. Attributterne på DTO'en giver 400, før controlleren kaldes. `EventService` tjekker, at sluttiden er i fremtiden, fordi reglen kræver det aktuelle tidspunkt, som domænet ikke kender. Og `Event` validerer sig selv, så slut efter start, mindst tre punkter og kanter, der ikke krydser, gælder, uanset hvem der opretter eventet.
+- Eventet får først sit ID, når `EfEventRepository` gemmer det, med `Guid.CreateVersion7()`. Det er derfor kun gemte events, der publiceres og vises.
+- Brudte regler sendes tilbage som en `ArgumentException` med feltets navn, som controlleren gør til 400 med `ValidationProblemDetails`, og dashboardet viser fejlteksten ved det rigtige felt. Det gælder også et event med samme navn og starttid, som databasens unikke indeks afviser.
+- Når eventet er gemt, publicerer `EventService` det på RabbitMQ og giver `LiveEventMonitor` besked, så det live overblik bruger det nye event med det samme, før svaret 201 Created sendes.
+- Udsnittet udelader kortet (`MapService`), grenen for redigér event og ingestion-serverens modtagelse af beskeden, som er vist i kommunikationsdiagrammet i @fig:protokol-opret-event.
 
 === Send Position <sd-send-position>
 
-XXX Note: `sd-send-position.puml` viser deltagerens vej fra samtykke til svar: mobil-appen henter eventet og sender `POST /positions`, og ingestion-serveren tjekker event, rate limit, område og tidsrum, før positionen publiceres til køen `positions`.
-Optællingen og live-opdateringen i processing-serveren står i `sd-overvaag-zoner.puml`; opstarten i `sd-ingestion-opstart.puml` og `sd-synkroniser-aktive-events.puml`.
-Vælges, fordi det viser systemets kerne, som opret event ikke dækker; bind de to sammen: positioner tages kun imod for et event, der er oprettet og nået frem til ingestion-serveren.
+Send Position er valgt, fordi det viser den del af systemet, som opret event ikke dækker: deltagernes positioner.
+@fig:sd-send-position viser ingestion-serverens behandling af en position, mens samtykket, hentningen af sendeintervallet og stop af delingen findes i det fulde diagram i Bilag N.
+
+#figure(
+  image("../billeder/sd-send-position-udsnit.png", width: 92%),
+  placement: auto,
+  caption: [Udsnit af sekvensdiagrammet for Send Position: afsendelsen af en position.],
+) <fig:sd-send-position>
+
+Følgende er bemærkelsesværdigt ved udsnittet i @fig:sd-send-position:
+
+- De to use-cases hænger sammen: `ReceivePositionService` slår eventet op i `ActiveEventRepository`, der læser event-db. En position bliver derfor kun taget imod for et event, der er oprettet og nået frem til ingestion-serveren med `EventCreated`.
+- Kontrollerne sker i en fast rækkefølge: først om eventet findes (422), så rate limit (429) og til sidst område og tidsrum (422). Rate limit tjekkes før området, så også positioner, der bliver afvist, tæller med, og en telefon ikke kan sende ubegrænset mange ugyldige positioner (ID-28).
+- Grænsen er 80 % af sendeintervallet, så de sidste 20 % giver plads til forsinkelser i netværket, og en position, der kommer lidt for tidligt, ikke bliver afvist.
+- Servicen kender ikke HTTP. Den kaster exceptions, som `RestExceptionHandler` omsætter til statuskoder med `ProblemDetail`, så valideringen kan testes uden en webserver.
+
+Telefonen får 202 Accepted, så snart positionen er publiceret. Optællingen sker senere i processing-serveren og er vist i sekvensdiagrammet for overvågning af zoner i Bilag N.
 
 == Balsamiq <balsamiq>
 
-XXX Note: Balsamiq-mockuppen er måldesignet for dashboardet (`docs/architecture/design/balsamiq/board.png`); vis skærmen Create / Edit Event ved siden af den færdige side.
-Beskriv GUI'en fra en udviklers perspektiv: én side (`EventEditor.razor`) til både opret og redigér, kortet tegnet med Leaflet og de fejltekster, der står i SSD'et.
-Udseendet bygger på Material Dashboard (MIT) med farve kun for betydning: grøn, gul ved 90 % og rød over kapacitet og ved destruktive handlinger.
-Dashboardet er på engelsk som mockuppen, mobil-appen på dansk, fordi deltagerne er danske.
+Brugergrænsefladen er designet som en mockup i Balsamiq, et værktøj til at tegne skitser af skærmbilleder, før noget bliver bygget @balsamiq-wireframes.
+Mockuppen er måldesignet for dashboardet.
+Den bestemmer, hvilke sider der findes, hvad de indeholder, og hvilke tekster arrangøren ser, men ikke farver og skrifttyper.
+Den samlede tavle findes i Bilag O, og @tab:balsamiq-skaerme viser dens skærme og de user stories, de dækker.
+
+#figure(
+  table(
+    columns: (auto, 1fr, 8.5em),
+    table.header([Skærm], [Indhold], [User stories]),
+    [Skabelon (alle sider)], [Sidebar med aktive og kommende events, afholdte events og profil], [ID-24],
+    [Dashboard / Home], [Velkomst, antal events og en kort vejledning], [ID-24],
+    [Active Event – Overview], [Kort med eventets område og zonerne, antal deltagere og zonernes kapacitet], [ID-17, ID-20, ID-26, ID-27],
+    [Create / Edit Event], [Eventets oplysninger, område og zoner i ét vindue], [ID-13, ID-25, ID-29, ID-33, ID-34, ID-36],
+    [History], [Antal deltagere i eventet og zonerne på et valgt tidspunkt], [ID-37, ID-38],
+    [Settings], [Systemets faste regler og skift af kodeord], [ID-28, ID-30, ID-39, ID-40, ID-41],
+    [Sign In og dialoger], [Log ind og bekræftelse af sletning og log ud], [ID-19, ID-32, ID-35, ID-36],
+  ),
+  caption: [Skærmene i Balsamiq-mockuppen.],
+) <tab:balsamiq-skaerme>
+
+Skærmen Create / Edit Event i @fig:balsamiq-create-event er den, arrangøren bruger til at oprette et event.
+
+#figure(
+  image("../billeder/balsamiq-create-event.png", width: 100%),
+  placement: auto,
+  caption: [Balsamiq-mockuppen af Create / Edit Event.],
+) <fig:balsamiq-create-event>
+
+Følgende er bemærkelsesværdigt ved skærmen:
+
+- Skærmen svarer til SSD'et i @fig:ssd-opret-event. Felterne og kortet er systemets svar på opretEvent(), værktøjet "Draw event area" er tegnOmråde(punkter), og knappen "Create event" er gemEvent.
+- Fejlteksterne fra SSD'et står under det felt, de handler om, som "End must be after start" under End. Dashboardet er på engelsk ligesom mockuppen, mens mobil-appen er på dansk, fordi deltagerne er danske.
+- Opret og redigér er samme vindue, som den gule note viser. Ved redigér hedder siden "Edit event", felterne er udfyldt, og kortet viser det gemte område og zonerne. Det giver én side at bygge og den samme validering i begge tilfælde (ID-13 og ID-33).
+- Sendeintervallet vælges i en liste med en forklaring om, at ekstra positioner fra samme enhed bliver afvist. Arrangøren kan derfor se, at intervallet i ID-29 også er grænsen for rate limit i ID-28.
+- Zonerne tilføjes i en tabel under formularen. Kolonnen "Notify at 90 %" regnes ud fra kapaciteten, så arrangøren kan se, hvornår der kommer en notifikation (ID-27), og hjælpeteksten siger, at zoner skal tegnes inden for eventets område.
+
+Da mockuppen er en skitse, er udseendet valgt for sig.
+Dashboardet bygger på Material Dashboard, en gratis skabelon til administrationssider under MIT-licensen @material-dashboard, og er holdt rent og enkelt.
+Farve bruges kun, når den betyder noget: grøn er godt, gul er 90~% af en zones kapacitet, og rød er over kapaciteten eller en handling, der sletter noget, som knapperne "Delete event" og "Delete zone" i mockuppens dialoger.
+Hvordan mockuppen er blevet til de færdige sider, og hvor de afviger fra den, beskrives i @blazor.
 
 == SOLID og GRASP <solid-grasp>
 
-XXX Note: Vis med opret event, hvor principperne følges, og nævn ærligt, hvor de brydes, som i 2. semester.
-SOLID: DIP (EventService kender kun IEventRepository og IEventChangePublisher), OCP (EF Core, in-memory og fakes kan skiftes uden at ændre servicen), SRP (EventsController oversætter kun HTTP) og ISP (små porte).
-GRASP: Information Expert (Event og Boundary validerer sig selv), Creator (EventService opretter Event), Controller (EventService som use-case-controller), Indirection og Low Coupling (RabbitMQ mellem serverne) og Protected Variations (`contracts/`).
-Find mindst ét konkret brud i koden, fx at processing-serveren samler mange ansvar, eller at DTO'erne findes to steder.
+Designet er vurderet med to sæt principper.
+SOLID er fem principper for objektorienteret design, der gør klasserne lette at ændre og teste @martin2003, og GRASP er Larmans mønstre for, hvilken klasse der skal have hvilket ansvar @larman2004.
+Afsnittet viser principperne med opret event i processing-serveren, som klasserne er vist i @fig:c4-processing, og slutter med de steder, hvor designet bryder dem.
+
+=== SOLID <solid>
+
+- *Single Responsibility.* Hver klasse har én grund til at ændre sig. `EventsController` oversætter kun mellem HTTP og use-casen, `EventService` styrer forløbet, `Event` holder reglerne, og `EfEventRepository` gemmer eventet. En ændring af databasen rører derfor kun repository'et.
+- *Open/Closed.* `EventService` kan bruges med nye implementeringer af sine porte uden at blive ændret. `EfEventRepository` og `InMemoryEventRepository` implementerer `IEventRepository`, og `RabbitMqEventChangePublisher` og `LoggingEventChangePublisher` implementerer `IEventChangePublisher`, så den samme service kører med main-db, i hukommelsen og uden RabbitMQ.
+- *Liskov Substitution.* Implementeringerne kan bruges i hinandens sted, fordi porten beskriver, hvad de lover. `IEventChangePublisher` må fx ikke kaste en exception, da eventet allerede er gemt, når det publiceres. Er RabbitMQ nede, logger `RabbitMqEventChangePublisher` derfor fejlen ligesom `LoggingEventChangePublisher`, og `EventService` opfører sig ens med begge.
+- *Interface Segregation.* Portene er delt efter use-case: `ManageEvent` har `IEventRepository` og `IEventChangePublisher`, `MonitorEvent` har `ILiveEventMonitor`, og `RecordHistory` har `IHistoryRepository`. En service afhænger kun af portene til de use-cases, den indgår i.
+- *Dependency Inversion.* `EventService` kender kun grænsefladerne. Application-laget definerer portene, og Infrastructure implementerer dem, så afhængighederne peger indad mod domænet, som afhængighedsreglen i @arkitektur kræver.
+
+=== GRASP <grasp>
+
+- *Information Expert.* Ansvaret ligger hos den klasse, der har oplysningerne. `Event` kender sit område og sine zoner og afgør derfor selv, om en ny zone ligger inden for området og har et unikt navn. `Boundary` afgør, om dens kanter krydser hinanden, og om et punkt eller en anden `Boundary` ligger inden for den.
+- *Creator.* `EventService` opretter `Boundary` og `Event`, fordi den har de data, de skal oprettes med, direkte fra requesten.
+- *Controller.* `EventService` er use-case-controller for Administrér event. Den modtager systemoperationen gemEvent fra SSD'et gennem `EventsController` og fordeler arbejdet til domænet og portene, mens `EventsController` hører til præsentationslaget og ingen regler har.
+- *Pure Fabrication.* `EventService` og `EfEventRepository` findes ikke i domænemodellen. De er opfundet for at holde domæneklasserne fri for forløbsstyring og database, så domæneklasserne har høj samhørighed.
+- *Indirection og Low Coupling.* Portene ligger mellem servicen og teknologien, og RabbitMQ ligger mellem de to servere, så processing-serveren ikke ved, hvem der lytter på `event-changes`.
+- *Protected Variations.* Kontrakterne i `contracts/` er stabile grænseflader mellem containerne. Den ene side kan ændres indvendigt uden at påvirke den anden, så længe kontrakten holder.
+
+=== Brud på principperne <solid-grasp-brud>
+
+Designet følger ikke principperne alle steder.
+Følgende brud er fundet i koden bag opret event, ordnet efter det princip, de bryder:
+
+- *Single Responsibility.* `EventService` håndterer både Administrér event og Administrér zone og har dermed to grunde til at ændre sig. Det er valgt, fordi zonerne er en del af eventet og gemmes med det, så begge use-cases henter, ændrer og gemmer det samme `Event`. Bliver servicen større, bør den deles i to.
+- *Interface Segregation.* Porten `IEventRepository` bruges af flere services. Den har fx metoden `DeleteEndedBeforeAsync`, som kun bruges af den daglige sletning efter 24 måneder (`DeleteExpiredHistoryService`, ID-39), men `EventService` afhænger alligevel af den. En særskilt port til sletningen ville rette det.
+- *Creator.* `Event` indeholder sine zoner og burde derfor selv oprette dem, men `EventService` opretter `Zone` og giver den sit ID, før den lægges i eventet.
+- *Dependency Inversion.* `EventsController` afhænger af klassen `EventService` og ikke af en grænseflade. Api-projektet er dog det yderste lag, der kender alle de andre, og controlleren testes gennem integrationstests mod hele serveren i stedet for med en fake.
+- *Protected Variations.* Mønsteret har en pris: DTO'erne findes både i processing-serveren og i dashboardet, da de to solutions ikke deler kode. Kontrakterne og testene mod JSON-skemaerne holder dem ens, men en ændring skal laves to steder.
