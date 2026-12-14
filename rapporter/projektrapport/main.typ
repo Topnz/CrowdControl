@@ -25,5 +25,9 @@
 #include "kapitler/diskussion.typ"
 #include "kapitler/konklusion.typ"
 #include "kapitler/anbefalinger.typ"
+// Tegntællingen (scripts/tegn.sh) tæller kun kapitel 1 (Resumé) til og med kapitel 9
+// (Anbefalinger): disse to markeringer giver dem den første og den sidste side.
+#context [#metadata(locate(<resume>).page()) <tegn-start>]
+#context [#metadata(here().page()) <tegn-slut>]
 #include "kapitler/bilag.typ"
 #include "kapitler/kilder.typ"
