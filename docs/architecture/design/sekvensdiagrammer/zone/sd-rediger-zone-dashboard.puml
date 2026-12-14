@@ -14,7 +14,7 @@ participant "Processing-server\n(EventsController)" as Ctrl
 note over A, Http
   Zoner redigeres kun på Edit event (/edit-event/{eventId}); "Edit" ved en zone
   på Active Event åbner den side. Eventet, kortet og tabellen "Zones" vises
-  som i "Vis eventet" i sd-opret-zone-dashboard.
+  som i sd-vis-event.
 end note
 
 == "Edit": navn, kapacitet og evt. område ==

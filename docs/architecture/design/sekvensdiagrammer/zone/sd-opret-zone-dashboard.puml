@@ -16,26 +16,8 @@ note over A, Page
   Zoner oprettes kun på Edit event, da eventet skal være gemt først.
   Active Events "Add zone" åbner /edit-event/{eventId}?zone=new,
   som starter tegningen af en zone med det samme.
+  Eventet, kortet og tabellen "Zones" vises som i sd-vis-event.
 end note
-
-== Vis eventet ==
-A -> Page : åbner /edit-event/{eventId}
-Page -> Http : GetEventAsync(eventId)
-Http -> Ctrl : GET /events/{eventId}
-alt eventet findes
-    Ctrl --> Http : 200 EventDto (med zoner)
-    Http --> Page : EventDto
-    Page -> Map : InitializeAsync(startHeatmapFeed: false)
-    Map -> JS : initMap(dotNetReference)
-    Page -> Map : ShowEventAsync(event)
-    Map -> JS : showEvent(area, zones)
-    JS -> JS : tegner området og zonerne\nog zoomer til området (fitBounds)
-    Page --> A : formularen udfyldt, kort og tabellen "Zones"
-else eventet findes ikke
-    Ctrl --> Http : 404 ProblemDetails ("Event not found")
-    Http -->x Page : EventNotFoundException
-    Page --> A : navigerer til /events/not-found
-end
 
 == Tegn zone ==
 A -> Page : klikker "Draw zone" (over kortet)\neller "Draw on map" (i tabellens første række)
@@ -56,7 +38,7 @@ alt en zone tegnes, navnet er udfyldt, og kapaciteten er tom eller mindst 1
     Page -> Map : FinishPolygonDrawingAsync()
     Map -> JS : finishPolygonDrawing()
     alt mindst 3 hjørner
-        JS -> Map : OnPolygonCompleted(hjørner)\n(første hjørne gentages ikke)
+        JS -> Map : OnPolygonCompleted(hjørner)
         Map -> Page : PolygonCompleted(hjørner)
     else færre end 3 hjørner
         Page --> A : "Draw the zone with at least 3 points."\n(tegningen fortsætter)

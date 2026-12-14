@@ -11,23 +11,8 @@ end box
 participant "Processing-server\n(EventsController)" as Ctrl
 
 == Åbn siden ==
-A -> Page : klikker "Edit event" (/edit-event/{eventId})
-Page -> Http : GetEventAsync(eventId)
-Http -> Ctrl : GET /events/{eventId}
-alt eventet findes
-    Ctrl --> Http : 200 EventDto
-    Http --> Page : event
-    Page -> Map : InitializeAsync(startHeatmapFeed: false)
-    Page -> Map : ShowEventAsync(event)
-    Page --> A : felterne udfyldt (i browserens tid),\nområdet og zonerne på kortet
-else eventet findes ikke
-    Ctrl --> Http : 404 ProblemDetails ("Event not found")
-    Http -->x Page : EventNotFoundException
-    Page --> A : NavigateTo("events/not-found")
-else Api'en kan ikke nås
-    Http -->x Page : HttpRequestException
-    Page --> A : "The event could not be fetched. Is the Api running?"
-end
+A -> Page : klikker "Edit event"
+ref over Page, Ctrl : sd-vis-event
 
 == Ret felterne og evt. området ==
 A -> Page : retter felterne

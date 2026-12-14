@@ -49,11 +49,6 @@ else en anden fejl (fx event-db nede)
     Lis -> Lis : prøves op til 5 gange (1 s, derefter dobbelt pause),\nderefter kasseres beskeden
 end
 
-note over MQ, JRepo
-  Exchange "event-changes" (topic, durable) erklæres af begge sider; køen
-  "ingestion.event-changes" (durable) er bundet med "event.*". Er ingestion-serveren
-  nede, venter beskederne i køen. Målt: under 1 sekund fra gem til event-db (krav: 30 s).
-  Kendt: få millisekunders kapløb mellem opstartssynkroniseringen og køen.
-end note
+note over MQ, JRepo : Er ingestion-serveren nede, venter beskederne i køen.
 
 @enduml

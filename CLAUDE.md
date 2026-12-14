@@ -6,7 +6,7 @@ Architecture, rules and open items for CrowdControl (SEP3). Loaded in every sess
 >
 > **Sprint 6 is done** (ID-37, 38: history, merged, §9.19; the review of all code and docs is merged too, PR #93, §9.20). **The next sprint is not known here: ask the user which stories it holds (and their Jira subtasks) before starting anything** (§10).
 >
-> **First in every session:** `git fetch`, merge `origin/main` into your branch, then `git log --stat <last checked>..origin/main -- processing-server/src dashboard/src ingestion-server mobile-app contracts`; for each commit that changes something a diagram describes (controllers, endpoints, services, ports, pages, components, `contracts/`, tables, RabbitMQ messages), add it to the story's list. Last checked: `d12caff` (2026-12-14); the diagrams match the code up to there.
+> **First in every session:** `git fetch`, merge `origin/main` into your branch, then `git log --stat <last checked>..origin/main -- processing-server/src dashboard/src ingestion-server mobile-app contracts`; for each commit that changes something a diagram describes (controllers, endpoints, services, ports, pages, components, `contracts/`, tables, RabbitMQ messages), add it to the story's list. Last checked: `ea2d31f` (2026-12-14); the diagrams match the code up to there.
 >
 > **Open items:**
 > - **Jira:** sprint 4–6 stories and subtasks can go to Done (ID-20, 26; ID-34, 19, 27, 30, 31, 32, ID-230; ID-37, 38: ask for their subtasks); copy the story texts approved on 2026-12-10 (incl. ID-37 reworded, §9.19) from `user-stories.md` into Jira (`decisions.md` §9.18).

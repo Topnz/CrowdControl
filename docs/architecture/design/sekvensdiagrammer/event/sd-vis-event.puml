@@ -1,0 +1,36 @@
+@startuml sd-vis-event
+!include ../../../styles/astah-style.iuml
+title SD: Vis event på Edit event (ID-33, ID-25)
+
+actor "Arrangør" as A
+box "Dashboard (Blazor WebAssembly)" #FFFFFF
+    participant "EventEditor.razor\n(Edit event)" as Page
+    participant "MapService" as Map
+    participant "map.js\n(Leaflet)" as JS
+    participant "HttpEventsApi\n(IEventsApi)" as Http
+end box
+participant "Processing-server\n(EventsController)" as Ctrl
+
+A -> Page : åbner /edit-event/{eventId}
+Page -> Http : GetEventAsync(eventId)
+Http -> Ctrl : GET /events/{eventId}
+alt eventet findes
+    Ctrl --> Http : 200 EventDto (med zoner)
+    Http --> Page : EventDto
+    Page -> Page : FillIn(event)
+    Page -> Map : InitializeAsync(startHeatmapFeed: false)
+    Map -> JS : initMap(dotNetReference)
+    Page -> Map : ShowEventAsync(event)
+    Map -> JS : showEvent(area, zones)
+    JS -> JS : tegner området og zonerne\nog zoomer til området (fitBounds)
+    Page --> A : felterne udfyldt (i browserens tid),\nområdet og zonerne på kortet og tabellen "Zones"
+else eventet findes ikke
+    Ctrl --> Http : 404 ProblemDetails ("Event not found")
+    Http -->x Page : EventNotFoundException
+    Page --> A : NavigateTo("events/not-found")
+else Api'en kan ikke nås
+    Http -->x Page : HttpRequestException
+    Page --> A : "The event could not be fetched. Is the Api running?"
+end
+
+@enduml
