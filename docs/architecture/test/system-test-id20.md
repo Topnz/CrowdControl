@@ -10,7 +10,7 @@ traceability table at the end.
 | Story | ID-20 "Som Arrangør, ønsker jeg at kunne se antal af deltagere i givne zoner, så det visuelle overblik, ikke bliver forurenet af irrelevante data." (epic ID-6, UC2/UC5) |
 | Acceptance criteria | AC1: only data for the chosen zones is shown. AC2: only zones that belong to the event are sent to the overview. |
 | Also tested | The map's labels: each zone's name with its count below it, "Event area N", and the "Map labels" switch (remembered in the browser). The heatmap dots are gone since PR #65. |
-| Diagrams | `analyse/ssd/ssd-overvaag-zoner.puml`, `design/sekvensdiagrammer/sd-overvaag-zoner.puml`, `design/c4/c4-processing-aggregering.asta`, `design/c4/c4-dashboard-overvaag-zoner.asta` |
+| Diagrams | `analyse/ssd/ssd-overvaag-zoner.puml`, `design/sekvensdiagrammer/overvaag/sd-overvaag-zoner.puml`, `design/sekvensdiagrammer/overvaag/sd-live-snapshot.puml`, `design/c4/c4-processing-aggregering.asta`, `design/c4/c4-dashboard-overvaag-zoner.asta` |
 | Out of scope | A zone created during the event (ID-26, `sd-ny-zone-live`), capacity and its badges (ID-27), history (ID-37/38) |
 
 ## 1. Setup

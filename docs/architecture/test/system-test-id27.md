@@ -18,7 +18,7 @@ every page (`CapacityBadgeService`, `NavMenu.razor`).
 | Story | ID-27 "Som Arrangør, ønsker jeg at kunne sætte en maks. begrænsning på antallet af deltagere i en zone …" (epic ID-8, UC4) |
 | Acceptance criteria | AC1: a zone can have a capacity. AC2: when the number of participants exceeds the capacity, the zone is clearly marked. AC3: when the number reaches 90 % of the capacity, the organizer gets a notification in the dashboard. |
 | Decisions tested | §9.3 in `CLAUDE.md`: 6 (optional `capacity`); §9.11 (counts are current participants); §9.13 "Where the 90 % rule lives" (still open: the rule is in the dashboard) |
-| Diagrams | `analyse/ssd/ssd-zonekapacitet.puml`, `design/sekvensdiagrammer/sd-zonekapacitet.puml` (ID-206, ID-203); setting the capacity: `ssd-opret-zone`, `ssd-rediger-zone` |
+| Diagrams | `analyse/ssd/ssd-zonekapacitet.puml`, `design/sekvensdiagrammer/zone/sd-zonekapacitet.puml` (ID-206, ID-203); setting the capacity: `ssd-opret-zone`, `ssd-rediger-zone` |
 | Out of scope | Drawing and editing the zone itself (ID-25, ID-34), history (ID-37/38) |
 
 ## 1. Setup

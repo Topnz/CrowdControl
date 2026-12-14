@@ -1,0 +1,84 @@
+@startuml sd-slet-zone
+!include ../../../styles/astah-style.iuml
+title SD: Slet zone (ID-36)
+
+actor "Arrangør" as A
+box "Dashboard (Blazor WebAssembly)" #FFFFFF
+    participant "ActiveEvent.razor /\nEventEditor.razor" as Page
+    participant "DeleteZoneButton\n(ConfirmDialog)" as Btn
+    participant "HttpEventsApi\n(IEventsApi)" as Api
+end box
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "EventsController" as Ctrl
+    participant "EventService" as Svc
+    participant "EfEventRepository\n(IEventRepository)" as Repo
+    participant ":Event" as Ev
+    participant "RabbitMqEventChangePublisher\n(IEventChangePublisher)" as Pub
+    participant "LiveEventMonitor\n(ILiveEventMonitor)" as Live
+end box
+participant "RabbitMQ" as MQ
+
+note over A, Btn
+  Knappen findes i Active Events zoneliste
+  og i Edit Events zonetabel.
+end note
+
+== Slet zone ==
+A -> Btn : klikker "Delete" ved zonen
+Btn --> A : dialog "Delete zone?"\n"Delete zone "navn"? The zone disappears from the live overview straight away.\nParticipants in the area still count in the event area's total."
+A -> Btn : klikker "Delete zone" i dialogen
+Btn -> Api : DeleteZoneAsync(eventId, zoneId)
+alt Api'en svarer
+    Api -> Ctrl : DELETE /events/{eventId}/zones/{zoneId}
+    Ctrl -> Svc : DeleteZoneAsync(eventId, zoneId)
+    Svc -> Repo : GetEventAsync(eventId)
+    alt eventet findes
+        Repo --> Svc : event (med alle zoner)
+        Svc -> Ev : RemoveZone(zoneId)
+        alt zonen fandtes
+            Ev --> Svc : true
+            Svc -> Repo : UpdateAsync(event)
+            Repo -> Repo : CopyFrom: zonens række fjernes\n(DELETE FROM zones; ON DELETE CASCADE:\nzonens hjørner og historik)
+            note right of Repo
+              Eventets egen historik
+              (history_entries) bevares.
+            end note
+            Svc -> Pub : PublishUpdatedAsync(event)
+            Pub ->> MQ : basic.publish("event-changes", "event.updated")\nEventUpdated uden zonen
+            ref over Pub, MQ : sd-event-aendringer (ingestion-serveren\nopdaterer eventets zoner)
+            Svc -> Live : EventChanged(event)
+            note right of Live
+              Zonen er væk fra næste
+              live-snapshot (ID-26).
+            end note
+            Svc --> Ctrl
+            Ctrl --> Api : 204 No Content
+            Api --> Btn
+        else eventet har ingen zone med det ID
+            Ev --> Svc : false
+            Svc -->x Ctrl : ZoneNotFoundException
+            Ctrl --> Api : 404 ProblemDetails ("Zone not found")
+            Api -->x Btn : ZoneNotFoundException
+        end
+        Btn -> Page : OnDeleted(zoneId)
+        Page -> Page : fjerner zonen og tegner kortet igen\n(intet nyt GET /events/{eventId})
+        Page --> A : zonen er fjernet fra kortet og listen
+    else eventet findes ikke
+        Repo --> Svc : null
+        Svc -->x Ctrl : EventNotFoundException
+        Ctrl --> Api : 404 ProblemDetails ("Event not found")
+        Api -->x Btn : EventNotFoundException
+        Btn --> A : NavigateTo("events/not-found")\nsiden "Event not found"
+    end
+else Api'en kan ikke nås
+    Api -->x Btn : HttpRequestException
+    Btn --> A : dialogen bliver stående:\n"The zone could not be deleted. Is the Api running?"
+end
+
+note over Svc, MQ
+  Historikken: RecordHistoryService gemmer LiveEventMonitors participantCount
+  (CountRunningEvents), og EventChanged har fjernet zonen dér,
+  så zonen får ingen nye historikrækker.
+end note
+
+@enduml

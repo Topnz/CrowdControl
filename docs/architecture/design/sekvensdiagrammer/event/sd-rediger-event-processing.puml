@@ -1,0 +1,58 @@
+@startuml sd-rediger-event-processing
+!include ../../../styles/astah-style.iuml
+title SD: Redigér event – processing-server (ID-33)
+
+participant "Dashboard\n(HttpEventsApi)" as Http
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "EventsController" as Ctrl
+    participant "EventService" as Svc
+    participant ":Event" as Ev
+    participant "EfEventRepository\n(IEventRepository)" as Repo
+    participant "RabbitMqEventChangePublisher\n(IEventChangePublisher)" as Pub
+    participant "LiveEventMonitor\n(ILiveEventMonitor)" as Mon
+end box
+participant "RabbitMQ" as MQ
+
+Http -> Ctrl : PUT /events/{eventId} (EditEventRequestDto)
+alt DTO'en er gyldig
+    Ctrl -> Svc : EditAsync(eventId, name, startTime, endTime, sendInterval, area)
+    alt endTime er i fremtiden
+        Svc -> Repo : GetEventAsync(eventId)
+        alt eventet findes
+            Repo --> Svc : event med zoner
+            Svc -> Ev : Update(name, startTime, endTime, sendInterval, new Boundary(area))
+            alt Events regler er overholdt: navn, slut efter start,\nsendeinterval > 0, mindst 3 punkter, kanterne krydser ikke,\nog alle zoner ligger inden for området
+                Ev -> Ev : ID og zoner beholdes
+                Svc -> Repo : UpdateAsync(event)
+                Repo -> Repo : CopyFrom(event), UPDATE events, event_perimeters
+                alt navn og starttid er ledige
+                    Svc -> Pub : PublishUpdatedAsync(event)
+                    Pub ->> MQ : basic.publish("event-changes", "event.updated")
+                    ref over Pub, MQ : sd-event-aendringer (ingestion-serveren får ændringen, ID-23)
+                    Svc -> Mon : EventChanged(event)
+                    note right of Mon : det live overblik bruger\nde nye værdier straks (ID-26)
+                    Svc --> Ctrl : event
+                    Ctrl --> Http : 200 OK EventDto
+                else et andet event har samme navn og starttid (unikt indeks ix_events_name_start_time)
+                    Repo -->x Svc : ArgumentException("name")
+                end
+            else en af Events regler er brudt
+                Ev -->x Svc : ArgumentException("endTime" / "area" / ...)
+            end
+        else eventet findes ikke
+            Repo --> Svc : null
+            Svc -->x Ctrl : EventNotFoundException
+            Ctrl --> Http : 404 ProblemDetails ("Event not found")
+        end
+    else endTime ≤ DateTime.UtcNow
+        Svc -> Svc : ArgumentException("endTime")
+    end
+    opt ArgumentException
+        Svc -->x Ctrl : ArgumentException(ParamName)
+        Ctrl --> Http : 400 ValidationProblemDetails(errors)
+    end
+else DTO'en er ugyldig ([Required], [Range] m.fl.)
+    Ctrl --> Http : 400 ValidationProblemDetails(errors)\n(før controlleren kaldes)
+end
+
+@enduml

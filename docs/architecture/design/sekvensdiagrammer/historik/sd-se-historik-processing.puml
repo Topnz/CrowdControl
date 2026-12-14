@@ -1,0 +1,62 @@
+@startuml sd-se-historik-processing
+!include ../../../styles/astah-style.iuml
+title SD: Se historik – processing-server (ID-37, ID-38)
+
+participant "Dashboard\n(HttpHistoryApi)" as HApi
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "HistoryController" as HCtrl
+    participant "HistoryService" as Svc
+    participant "EfEventRepository\n(IEventRepository)" as ERepo
+    participant "EfHistoryRepository\n(IHistoryRepository)" as HRepo
+end box
+
+== Dagens højeste antal ==
+HApi -> HCtrl : GET /events/{eventId}/history/peaks?from=…&to=…
+alt from og to er givet, og from < to
+    HCtrl -> Svc : GetPeaksAsync(eventId, from, to)
+    Svc -> ERepo : GetEventAsync(eventId)
+    alt eventet findes
+        ERepo --> Svc : event med zoner
+        Svc -> HRepo : GetEventPeakAsync(eventId, from, to)
+        HRepo --> Svc : HistoryEntry? (højeste antal, tidligste ved lighed)
+        loop for hver zone i eventet
+            Svc -> HRepo : GetZonePeakAsync(zoneId, from, to)
+            HRepo --> Svc : ZoneHistoryEntry?
+        end
+        Svc --> HCtrl : HistoryPeaks(eventId, event, zones)
+        HCtrl --> HApi : 200 HistoryPeaksDto
+    else eventet findes ikke
+        ERepo --> Svc : null
+        Svc -->x HCtrl : EventNotFoundException
+        HCtrl --> HApi : 404 ProblemDetails ("Event not found")
+    end
+else from eller to mangler, eller to ≤ from
+    HCtrl --> HApi : 400 ValidationProblemDetails (nøgle "from" / "to")
+end
+
+== Tallene i en time ==
+HApi -> HCtrl : GET /events/{eventId}/history?from=…&to=…
+alt from og to er givet, og from < to
+    HCtrl -> Svc : GetHistoryAsync(eventId, from, to)
+    Svc -> ERepo : GetEventAsync(eventId)
+    alt eventet findes
+        ERepo --> Svc : event med zoner
+        Svc -> HRepo : GetEventEntriesAsync(eventId, from, to)
+        HRepo --> Svc : eventets participantCount i timen (from med, to ikke)
+        Svc -> HRepo : GetZoneEntriesAsync(zoneIds, from, to)
+        HRepo --> Svc : zonernes participantCount i timen
+        Svc -> Svc : samler zonerne pr. tidspunkt\ni eventets zonerækkefølge
+        Svc --> HCtrl : EventHistory(eventId, entries)
+        HCtrl --> HApi : 200 EventHistoryDto
+    else eventet findes ikke
+        ERepo --> Svc : null
+        Svc -->x HCtrl : EventNotFoundException
+        HCtrl --> HApi : 404 ProblemDetails ("Event not found")
+    end
+else from eller to mangler, eller to ≤ from
+    HCtrl --> HApi : 400 ValidationProblemDetails (nøgle "from" / "to")
+end
+
+note over HCtrl, HRepo : Dashboardet sender altid from < to i UTC.
+
+@enduml

@@ -29,7 +29,8 @@
         <mxCell id="n12" edge="1" parent="1" source="proc" target="dash" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.2;exitY=0;entryX=0.2;entryY=1;" value="Pusher HeatmapUpdated&lt;br&gt;[SignalR, WebSocket]"><mxGeometry relative="1" x="0.5" as="geometry"></mxGeometry></mxCell>
         <mxCell id="n14" edge="1" parent="1" source="dash" target="proc" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.8;exitY=1;entryX=0.8;entryY=0;" value="Logger ind, skifter kodeord,&lt;br&gt;henter eventliste og historik,&lt;br&gt;opretter, redigerer og sletter&lt;br&gt;events og zoner&lt;br&gt;[REST, JSON/HTTPS]"><mxGeometry relative="1" x="0.2" as="geometry"></mxGeometry></mxCell>
         <mxCell id="n15" edge="1" parent="1" source="dash" target="osm" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" value="Henter kortfliser&lt;br&gt;[HTTPS]"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
-      </root>
+      <mxCell id="title" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=18;fontStyle=1;fontColor=#1a1a1a;" value="Containerdiagram for CrowdControl" vertex="1"><mxGeometry x="0" y="-80" width="700" height="40" as="geometry" /></mxCell>
+</root>
     </mxGraphModel>
   </diagram>
 </mxfile>

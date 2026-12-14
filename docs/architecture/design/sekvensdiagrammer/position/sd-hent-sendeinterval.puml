@@ -1,0 +1,47 @@
+@startuml sd-hent-sendeinterval
+!include ../../../styles/astah-style.iuml
+title SD: Deltageren giver samtykke, og appen henter sendeintervallet (ID-14, ID-29)
+
+actor "Deltager (app.js)" as D
+box "Ingestion-server (Spring Boot)" #FFFFFF
+    participant "Spring" as Spring
+    participant "EventInfoController" as InfoCtrl
+    participant "GetEventInfoService" as Info
+    participant "ActiveEventRepository" as Repo
+end box
+
+note over D, Spring : Opstart og hentning af aktive events:\nse sd-ingestion-opstart og sd-synkroniser-aktive-events.
+
+== Samtykke ==
+D -> Spring : GET /?event={id}
+Spring --> D : index.html, styles.css, app.js
+D -> D : trykker samtykke (ID-14);\nknappen deaktiveres, "Starter deling …"
+
+== Hent sendeinterval (ID-29) ==
+D -> Spring : GET /events/{eventId}
+alt gyldigt UUID
+    Spring -> InfoCtrl : getEventInfo(eventId)
+    InfoCtrl -> Info : getEventInfo(eventId)
+    Info -> Repo : findById(eventId)
+    Repo --> Info : Optional<Event>
+    alt kommende eller igangværende
+        Info --> InfoCtrl : event
+        InfoCtrl --> D : 200 EventInfo(eventId, name, startTime,\nendTime, sendIntervalSeconds)
+    else ukendt, eller sluttiden er nået
+        Info -->x InfoCtrl : EventNotFoundException
+        Spring --> D : 404 (ProblemDetail)
+    end
+else eventId er ikke et UUID
+    Spring --> D : 400 (Springs standardfejl)
+end
+alt 200, og telefonens ur er før endTime
+    D -> D : sessionId = crypto.randomUUID();\nsender nu og hvert sendeinterval;\nscheduleEndTimer() (ID-21);\nvidere i sd-send-position
+else 200, men endTime er passeret
+    D -> D : "Eventet er slut. Delingen er stoppet."
+else 404
+    D -> D : "Eventet findes ikke eller er afsluttet.";\nknappen aktiveres igen
+else anden fejl
+    D -> D : "Der skete en fejl. Prøv at genindlæse siden.";\nknappen aktiveres igen
+end
+
+@enduml

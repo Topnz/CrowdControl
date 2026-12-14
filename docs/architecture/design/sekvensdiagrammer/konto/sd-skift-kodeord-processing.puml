@@ -1,0 +1,52 @@
+@startuml sd-skift-kodeord-processing
+!include ../../../styles/astah-style.iuml
+title SD: Skift kodeord – processing-server (ID-30)
+
+participant "Dashboard\n(AuthorizationMessageHandler)" as Handler
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "JwtBearer\n(fallback policy)" as Bearer
+    participant "AuthController" as Ctrl
+    participant "ChangePasswordService" as Svc
+    participant "EfOrganizerRepository\n(IOrganizerRepository)" as Repo
+    participant "AspNetPasswordHasher\n(IPasswordHasher)" as Hasher
+    participant ":Organizer" as Org
+    participant "JwtTokenIssuer\n(ITokenIssuer)" as Issuer
+end box
+
+Handler -> Bearer : POST /auth/change-password\nAuthorization: Bearer <token>
+alt tokenet er gyldigt
+    Bearer -> Ctrl : ChangePassword(ChangePasswordRequestDto)\nbrugernavn = User.Identity.Name (tokenets sub)
+    alt DTO'en er gyldig
+        Ctrl -> Svc : ChangePasswordAsync(username,\ncurrentPassword, newPassword)
+        Svc -> Repo : GetByUsernameAsync(username)
+        Repo --> Svc : organizer
+        Svc -> Hasher : Verify(organizer.PasswordHash, currentPassword)
+        alt det nuværende kodeord passer
+            Hasher --> Svc : true
+            Svc -> Org : ChangePassword(newPassword, passwordHasher.Hash)
+            Org -> Hasher : Hash(newPassword)
+            Hasher --> Org : hash
+            Org -> Org : PasswordHash = hash\nMustChangePassword = false
+            Svc -> Repo : UpdateAsync(organizer)
+            Repo -> Repo : SaveChangesAsync()\n(organizers-rækken opdateres)
+            Svc -> Issuer : Issue(organizer)
+            Issuer --> Svc : IssuedToken(token, expiresAt)\nJWT: sub, must_change_password = false, exp
+            Svc --> Ctrl : SignedIn(token, expiresAt, false)
+            Ctrl --> Handler : 200 LoginResponse
+        else det nuværende kodeord passer ikke
+            Hasher --> Svc : false
+            Svc --> Ctrl : null
+            Ctrl --> Handler : 400 ValidationProblem\n{ currentPassword }
+            note right of Ctrl
+              400 og ikke 401: et 401 på et kald
+              med token logger arrangøren ud.
+            end note
+        end
+    else DTO'en er ugyldig ([Required], [MinLength(10)]; siden har tjekket dem)
+        Ctrl --> Handler : 400 ValidationProblem\n(før controlleren kaldes)
+    end
+else tokenet er udløbet eller ugyldigt
+    Bearer --> Handler : 401
+end
+
+@enduml

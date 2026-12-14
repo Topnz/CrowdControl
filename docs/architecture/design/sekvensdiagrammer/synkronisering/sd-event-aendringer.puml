@@ -1,0 +1,54 @@
+@startuml sd-event-aendringer
+!include ../../../styles/astah-style.iuml
+title SD: Event-ændringer til ingestion-serveren (ID-23, ID-35)
+
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "EventService" as Svc
+    participant "RabbitMqEventChangePublisher\n(IEventChangePublisher)" as Pub
+end box
+participant "RabbitMQ\nexchange event-changes\nkø ingestion.event-changes" as MQ
+box "Ingestion-server (Spring Boot)" #FFFFFF
+    participant "EventChangeListener\n(@RabbitListener)" as Lis
+    participant "ApplyEventChangeService" as Apply
+    participant "JdbcActiveEventRepository\n(ActiveEventRepository)" as JRepo
+end box
+
+== Ved ingestion-serverens opstart ==
+ref over Lis, JRepo : sd-synkroniser-aktive-events (henter aktive events fra\nprocessing-serveren og sletter dem, der ikke længere findes)
+
+== Når arrangøren ændrer et event (detaljer i sd-opret-event-processing,\nsd-rediger-event-processing, sd-opret-zone-processing, sd-rediger-zone-processing, sd-slet-zone eller sd-slet-event) ==
+alt opret
+    Svc -> Pub : PublishCreatedAsync(event)
+    Pub ->> MQ : basic.publish("event-changes", "event.created", Event-JSON, persistent)
+else redigér event, opret/redigér/slet zone
+    Svc -> Pub : PublishUpdatedAsync(event)
+    Pub ->> MQ : basic.publish("event-changes", "event.updated", hele eventet med zoner)
+else slet event
+    Svc -> Pub : PublishDeletedAsync(eventId)
+    Pub ->> MQ : basic.publish("event-changes", "event.deleted", EventDeleted(eventId))
+end
+opt RabbitMQ svarer ikke
+    Pub -> Pub : LogError, kanalen lukkes; svaret til\ndashboardet ændres ikke (ingen outbox)
+    note right of Pub : ingestion-serveren får ændringen\nved næste opstart\n(sd-synkroniser-aktive-events)
+end
+
+MQ ->> Lis : basic.deliver (routing key event.*)
+alt event.created / event.updated
+    Lis -> Lis : EventMessageMapper.toDomain(EventMessage)
+    Lis -> Apply : eventCreatedOrUpdated(event)
+    Apply -> JRepo : createOrReplace(event)
+else event.deleted
+    Lis -> Apply : eventDeleted(eventId)
+    Apply -> JRepo : delete(eventId)
+else ukendt routing key eller ugyldig JSON
+    Lis -> Lis : AmqpRejectAndDontRequeueException;\nbeskeden kasseres (log.warn)
+end
+alt behandlet
+    Lis ->> MQ : basic.ack
+else en anden fejl (fx event-db nede)
+    Lis -> Lis : prøves op til 5 gange (1 s, derefter dobbelt pause),\nderefter kasseres beskeden
+end
+
+note over MQ, JRepo : Er ingestion-serveren nede, venter beskederne i køen.
+
+@enduml

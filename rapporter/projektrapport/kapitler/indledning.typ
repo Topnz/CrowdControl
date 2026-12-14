@@ -24,7 +24,21 @@
 
 = Indledning <indledning>
 
-XXX Note: Start med problemfeltet: store events samler mange mennesker på et lille område, og ulykker i menneskemængder viser, hvad det koster, når arrangøren mangler overblik.
-Positionsdata er persondata, så løsningen skal også beskytte deltagerne (GDPR).
-Citér problemformuleringen fra projektbeskrivelsen (Bilag XXX) som blokcitat, som i 2. semester.
-Præsentér CrowdControl kort, og giv en læsevejledning: rapporten følger use-casen Administrér event fra krav til test, så læseren møder den samme funktion i hvert kapitel.
+Store events som festivaler og koncerter samler mange mennesker på et lille område, og bliver menneskemængden for tæt, kan det koste liv.
+Den 30. juni 2000 omkom ni mennesker under en koncert på Roskilde Festivals Orange Scene, fordi presset blandt publikum blev så stort, at flere blev mast eller ikke kunne få luft @dr2020.
+Festivalerne arbejder derfor forebyggende med trængsel, fordi tusindvis af mennesker ikke kan flyttes, når trængslen først er opstået (Bilag B).
+Det kræver, at arrangøren ved, hvor mange der er hvor, mens eventet foregår.
+
+Deltagernes telefoner kan give det overblik, men en position er en personoplysning, og behandlingen skal derfor overholde GDPR @gdpr2016.
+Projektet tager udgangspunkt i følgende problemformulering fra projektbeskrivelsen (Bilag A):
+
+#quote(block: true)[
+  _Hvilke udfordringer er der forbundet med at skabe realtidsoverblik over persontæthed til store events, og hvordan kan et kontrol- og oversigtspanel understøtte arrangørens beslutninger både i akutte situationer og ved efterfølgende optimering af pladsen, samtidig med at der stilles krav til beskyttelse af deltagernes positionsdata?_
+]
+
+Svaret er CrowdControl, et distribueret system, hvor deltagerne frivilligt deler deres position fra en mobil-webapp, og hvor arrangøren i et dashboard ser antal deltagere i eventet og i hver zone, både mens eventet foregår, og bagefter som historik.
+Positionerne modtages og kontrolleres af en server i Java og tælles af en server i C\#, og de to servere kommunikerer gennem RabbitMQ.
+
+Rapporten følger systemet fra krav til test: kravene i @analyse, arkitektur og design i @design, udvalgte dele af koden i @implementering og testen i @test, og til sidst diskussionen, konklusionen og anbefalingerne i @diskussion, @konklusion og @anbefalinger.
+Use-casen Administrér event går igen i hvert kapitel, så læseren møder den samme funktion fra krav til test, og Send Position bruges som eksempel på den del af systemet, der kører live.
+Projektets arbejdsproces er beskrevet i procesrapporten, og bilagene er listet i @bilag.

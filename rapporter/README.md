@@ -100,7 +100,7 @@ Kode med syntaksfremhævning. Skriv sproget efter de tre backticks (`java`, `csh
 Workflowet `rapporter` kører kun, når noget i `rapporter/` ændres:
 
 - **Hent PDF'erne:** fanen *Actions* → seneste `rapporter`-kørsel → *Artifacts* → `rapporter`.
-- **Antal tegn:** står i kørslens opsummering. Kopiér tallet ind i `antal-tegn:` i `main.typ` i stedet for `"XXX"`, så kommer det på forsiden. Indtil da giver `XXX` en advarsel i Actions, så det ikke bliver glemt. Tællingen tager hele PDF'en med: forside, indholdsfortegnelse, sidehoveder, sidetal, kapitler, bilag og kilder. Flere mellemrum eller linjeskift i træk tæller som ét mellemrum, og tekst inde i billeder (PNG) tælles ikke. Det er et estimat fra `pdftotext`.
+- **Antal tegn:** står i kørslens opsummering. Kopiér tallet ind i `antal-tegn:` i `main.typ` i stedet for `"XXX"`, så kommer det på forsiden. Indtil da giver `XXX` en advarsel i Actions, så det ikke bliver glemt. Tællingen tager kun kapitel 1 (Resumé) til og med kapitel 9 (Anbefalinger) med, i begge rapporter. Forside, indholdsfortegnelse, sidehoved, sidefod, bilag og kilder tælles ikke. Siderne findes med markeringerne `<tegn-start>` og `<tegn-slut>` i `main.typ`, så de skal blive stående efter `anbefalinger.typ`. Flere mellemrum eller linjeskift i træk tæller som ét mellemrum, og tekst inde i billeder (PNG) tælles ikke. Det er et estimat fra `pdftotext`.
 - **Aflevering:** *Actions* → *rapporter* → *Run workflow*, og skriv et navn, f.eks. `aflevering-1`. Så oprettes et tag og en Release med præcis de PDF'er, I afleverede.
 
 ## Skrifttyper

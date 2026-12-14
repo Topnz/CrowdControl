@@ -1,0 +1,59 @@
+@startuml sd-opret-event-dashboard
+!include ../../../styles/astah-style.iuml
+title SD: Opret event – dashboard (ID-13)
+
+actor "Arrangør" as A
+box "Dashboard (Blazor WebAssembly)" #FFFFFF
+    participant "EventEditor.razor\n(Create event)" as Page
+    participant "MapService\n(map.js)" as Map
+    participant "HttpEventsApi\n(IEventsApi)" as Http
+end box
+participant "Processing-server\n(EventsController)" as Ctrl
+
+== Åbn siden ==
+A -> Page : klikker "Create event" (/create-event)
+Page -> Page : tomt navn, start ved næste hele time,\nslut 4 timer senere, "30 seconds (Recommended)"
+Page -> Map : InitializeAsync(startHeatmapFeed: false)
+Page -> Map : StartPolygonDrawingAsync()
+Page --> A : formularen og kortet, hvor området tegnes
+
+== Tegn området og udfyld felterne ==
+loop for hvert hjørne
+    A -> Map : klikker på kortet
+end
+A -> Page : udfylder felterne, klikker "Create event"
+
+== Gem ==
+Page -> Map : FinishPolygonDrawingAsync()\n(TakeDrawnAreaAsync)
+Map --> Page : area (hjørnerne)
+alt felterne er i orden
+    Page -> Http : CreateEventAsync(CreateEventRequestDto)
+    Http -> Ctrl : POST /events
+    ref over Http, Ctrl : sd-opret-event-processing
+    alt 201 Created
+        Ctrl --> Http : EventDto
+        Http --> Page : event
+        Page -> Page : NavigateTo("events/{eventId}")
+        Page --> A : eventets side (Active Event)
+    else 400
+        Ctrl --> Http : ValidationProblemDetails(errors)
+        Http -->x Page : ApiValidationException (nøgler normaliseret)
+        Page --> A : "The name is missing, or another event has the same name and start time" /\n"End must be after start and in the future" /\n"The area needs at least 3 points, and its edges must not cross"
+        opt nøgle "area"
+            Page -> Map : CancelPolygonDrawingAsync()\nStartPolygonDrawingAsync()
+            Map --> A : området tegnes forfra
+        end
+    else Api'en kan ikke nås
+        Http -->x Page : HttpRequestException
+        Page --> A : "The event could not be created. Is the Api running?"
+    end
+else et felt mangler, eller slut er ikke efter start
+    Page --> A : "Enter the event's name" / "Enter a date and a time for both start and end" /\n"Draw the event's area with at least 3 points" / "End must be after start"
+end
+
+note over Page, Http
+  Med ?feed=fake bruges FakeEventsApi, som gemmer i hukommelsen.
+  Zoner tilføjes først, når eventet er oprettet (Draw zone er slået fra på Create event).
+end note
+
+@enduml

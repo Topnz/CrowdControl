@@ -65,7 +65,7 @@ jobs:
               echo "| $r | $(prik "$tegn") | $sider | $xxx |"
             done
             echo ""
-            echo "_Tegn inkl. mellemrum i hele PDF'en: forside, indholdsfortegnelse, sidehoveder, sidetal, bilag og kilder._"
+            echo "_Tegn inkl. mellemrum i kapitel 1 (Resumé) til og med kapitel 9 (Anbefalinger), uden forside, indholdsfortegnelse, sidehoved, sidefod, bilag og kilder._"
           } >> "$GITHUB_STEP_SUMMARY"
           # Vis XXX-noter som advarsler direkte på linjerne
           grep -rn 'XXX' --include='*.typ' procesrapport projektrapport \

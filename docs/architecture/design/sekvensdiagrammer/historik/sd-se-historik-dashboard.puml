@@ -1,0 +1,116 @@
+@startuml sd-se-historik-dashboard
+!include ../../../styles/astah-style.iuml
+title SD: Se historik – dashboard (ID-37, ID-38)
+
+actor "Arrangør" as A
+box "Dashboard (Blazor WebAssembly)" #FFFFFF
+    participant "PastEvent.razor\n(History)" as Page
+    participant "HistoryCalendar" as Cal
+    participant "HistorySummary" as Sum
+    participant "HttpEventsApi\n(IEventsApi)" as EvApi
+    participant "HttpHistoryApi\n(IHistoryApi)" as HApi
+    participant "MapService\n(map.js)" as Map
+end box
+participant "Processing-server" as Proc
+
+note over A, Page
+  Forudsætning: arrangøren er logget ind (ID-19), og
+  historikken er gemt af RecordHistoryService (sd-gem-historik).
+end note
+
+== Åbn et afsluttet event (ID-38) ==
+A -> Page : klikker eventet under "Past Events"\n(/history/{eventId})
+Page --> A : "Fetching data…"
+Page -> Map : GetLabelsVisibleAsync()
+Map --> Page : synlig (valget gemt i browseren, ellers true)
+Page -> EvApi : GetEventAsync(eventId)
+EvApi -> Proc : GET /events/{eventId}
+alt eventet findes
+    Proc --> EvApi : 200 EventDto(eventId, name, startTime, endTime,\nsendIntervalSeconds, area, zones)
+    EvApi --> Page : event
+else eventet findes ikke
+    Proc --> EvApi : 404 ProblemDetails ("Event not found")
+    EvApi -->x Page : EventNotFoundException
+    Page --> A : NavigateTo("/events/not-found")\nsiden "Event not found"
+end
+Page -> Cal : Days(event, now, browserens tidszone)
+Cal --> Page : dagene fra start til slut (dayIndex = 0, første dag)
+Page -> Map : InitializeAsync(startHeatmapFeed: false)
+Page -> Map : ApplyLabelsVisibilityAsync()
+Page -> Map : ShowEventAsync(event, clickableZones: true)
+Map --> A : navn, tidsrum, området og zonerne på kortet
+
+== Vælg dag (når siden åbnes: første dag; ellers når arrangøren vælger "Day") ==
+opt arrangøren vælger en anden dag
+    A -> Page : vælger en dag i "Day"
+end
+Page -> Page : DayChangedAsync()
+Page -> Cal : Hours(event, dag, now, tidszone)
+Cal --> Page : de timer, hvor eventet kørte
+Page -> HApi : GetPeaksAsync(eventId, dag.FromUtc, dag.ToUtc)
+HApi -> Proc : GET /events/{eventId}/history/peaks?from=…&to=…
+ref over HApi, Proc : sd-se-historik-processing ("Dagens højeste antal")
+Proc --> HApi : 200 HistoryPeaksDto
+HApi --> Page : peaks
+Page -> Cal : HourOf(hours, peaks.Event.Timestamp)
+Cal --> Page : timen med dagens højeste antal (ellers den første)
+
+== Vælg time (efter "Vælg dag": timen med dagens højeste antal; ellers når arrangøren vælger "Hour") ==
+opt arrangøren vælger en anden time
+    A -> Page : vælger en time i "Hour"
+    Page -> Page : HourChangedAsync()
+end
+Page -> HApi : GetHistoryAsync(eventId, time.FromUtc, time.ToUtc)
+HApi -> Proc : GET /events/{eventId}/history?from=…&to=…
+ref over HApi, Proc : sd-se-historik-processing ("Tallene i en time")
+Proc --> HApi : 200 EventHistoryDto
+HApi --> Page : tidspunkterne i timen
+alt timen er valgt efter "Vælg dag"
+    Page -> Page : timeIndex = dagens højeste tidspunkt,\nhvis det er i timen, ellers det første
+else arrangøren har valgt timen i "Hour"
+    Page -> Page : timeIndex = timens første tidspunkt
+end
+
+== Vis tidspunktet (efter "Vælg time"; ellers når arrangøren vælger "Time") ==
+opt arrangøren vælger et andet tidspunkt
+    A -> Page : vælger et tidspunkt i "Time"
+end
+Page -> Page : ShowMoment()
+Page -> Sum : For(event, valgt tidspunkt, peaks)
+Sum --> Page : en række pr. zone og "Whole event":\nNow, Peak, Peak at, PeakLevel (niveau ved Peak)
+Page -> Map : UpdateZoneLabelsAsync(zonernes antal og niveau)
+Page --> A : listen "Zones at …" og tallene på kortet;\nPeak er orange fra 90 % af kapaciteten og rød over den
+opt intet gemt i timen
+    Page --> A : "Nothing was recorded in this hour."
+end
+opt GetPeaksAsync eller GetHistoryAsync fejler
+    Page --> A : "The history could not be loaded. Please try again later."
+end
+
+== Skjul eller vis kortets labels ==
+opt arrangøren klikker på "Map labels"
+    A -> Page : slår "Map labels" fra eller til
+    Page -> Map : SetLabelsVisibleAsync(synlig)
+    Map -> Map : mapLabels.setVisible(synlig): gemmer valget i\nlocalStorage (samme valg som på Active Event)
+    Page --> A : zonernes labels skjules eller vises;\nzonerne beholder farven og kan stadig klikkes
+end
+
+== Zonerne på kortet og i tabellen ==
+alt arrangøren klikker en zone på kortet
+    A -> Map : klikker zonen eller dens label
+    Map -> Map : zoomToZone(zoneId) og focusZoneInList(zoneId)
+    Map --> A : kortet zoomer til zonen, og tabellen ruller\ntil zonens række, der fremhæves et øjeblik
+else arrangøren klikker zonens navn i tabellen ("Show on the map")
+    A -> Page : klikker navnet
+    Page -> Map : SelectZoneAsync(zoneId)
+    Map -> Map : zoomToZone(zoneId)
+    Map --> A : kortet zoomer til zonen
+end
+
+note over Page, Cal
+  Et nyt valg tæller op (choice); et svar på et ældre valg ignoreres,
+  så hurtige skift ikke viser forkerte tal.
+  Med ?feed=fake bruges FakeHistoryApi og FakeEventsApi.
+end note
+
+@enduml

@@ -1,0 +1,71 @@
+@startuml sd-gem-historik
+!include ../../../styles/astah-style.iuml
+title SD: Gem historik én gang pr. sendeinterval (ID-37)
+
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "HistoryRecorder\n(BackgroundService)" as Rec
+    participant "RecordHistoryService" as Svc
+    participant "HistorySlots" as Slots
+    participant "LiveEventMonitor" as Mon
+    participant "EfHistoryRepository\n(IHistoryRepository)" as Repo
+end box
+
+note over Rec, Mon
+  RecordHistoryService læser participantCount fra den samme LiveEventMonitor,
+  som det live overblik bruger (sd-live-snapshot), så historikken gemmer
+  den participantCount, arrangøren så live: hver deltager tælles én gang ved sin seneste
+  position, højst 2 × sendeintervallet gammel (mindst 30 s).
+end note
+
+loop hvert sekund (PeriodicTimer)
+    Rec -> Rec : nyt scope (ny DbContext)
+    Rec -> Svc : RecordAsync(DateTime.UtcNow)
+    Svc -> Slots : NoteTick(now)
+    Svc -> Mon : CountRunningEvents(now)
+    Mon --> Svc : LiveCounts(event, participantCount,\nzones: ZoneLiveCount(zoneId, participantCount))\nfor hvert igangværende event
+    loop for hvert igangværende event
+        Svc -> Slots : IsWarmingUp(event, now)
+        alt mindst ét vindue siden Api'et startede
+            Slots --> Svc : false
+            Svc -> Slots : SlotAt(event, now)
+            Slots --> Svc : slot = startTime + k × sendInterval
+            Svc -> Slots : LastStored(eventId)
+            alt et nyt slot
+                Slots --> Svc : last < slot
+                Svc -> Svc : HistoryEntry + ZoneHistoryEntry for hver zone
+            else første gang siden Api'et startede
+                Slots --> Svc : null
+                Svc -> Repo : ExistsAsync(eventId, slot)
+                alt ikke gemt endnu
+                    Repo --> Svc : false
+                    Svc -> Svc : HistoryEntry(eventId, slot, antal)\n+ ZoneHistoryEntry(zoneId, slot, antal) for hver zone, også 0
+                else gemt før en genstart
+                    Repo --> Svc : true
+                    Svc -> Slots : MarkStored(eventId, slot)
+                end
+            else slot er allerede gemt (last ≥ slot)
+                Slots --> Svc : last
+            end
+        else mindre end ét vindue siden Api'et startede
+            Slots --> Svc : true
+            note right of Svc : springes over, så en genstart\nikke giver et falsk fald til 0
+        end
+    end
+    opt der er ny participantCount at gemme
+        Svc -> Repo : SaveAsync(eventEntries, zoneEntries)
+        Repo -> Repo : INSERT history_entries, zone_history_entries\n(én SaveChangesAsync)
+        Svc -> Slots : MarkStored(eventId, slot) for hvert gemt event
+    end
+    Svc --> Rec : antal gemte events
+    opt SaveAsync fejler
+        Rec -> Rec : LogError("History could not be saved");\nikke markeret, så tidspunktet prøves igen næste sekund
+    end
+end
+
+note over Svc, Repo
+  Kun participantCount gemmes (HistoryEntry og ZoneHistoryEntry),
+  aldrig positioner eller sessionId (§1.4).
+  Er sendeintervallet ændret, gemmes det næste slot efter det sidst gemte.
+end note
+
+@enduml
