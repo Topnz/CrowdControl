@@ -2,21 +2,20 @@
 
 Architecture, rules and open items for CrowdControl (SEP3). Loaded in every session, so it keeps only what still applies. The reasoning behind decisions is in `docs/architecture/decisions.md` (same section numbers); story history (steps, test runs) is not kept, it is in git and the PRs.
 
-> **Next session – start here (updated 2026-12-11). Mention this box in the first reply of a session; update or remove items as they are done.**
+> **Next session – start here (updated 2026-12-14). Mention this box in the first reply of a session; update or remove items as they are done.**
 >
 > **Sprint 6 is done** (ID-37, 38: history, merged, §9.19; the review of all code and docs is merged too, PR #93, §9.20). **The next sprint is not known here: ask the user which stories it holds (and their Jira subtasks) before starting anything** (§10).
 >
-> **First in every session:** `git fetch`, merge `origin/main` into your branch, then `git log --stat <last checked>..origin/main -- processing-server/src dashboard/src ingestion-server mobile-app contracts`; for each commit that changes something a diagram describes (controllers, endpoints, services, ports, pages, components, `contracts/`, tables, RabbitMQ messages), add it to the story's list. Last checked: `ea2d31f` (2026-12-14); the diagrams match the code up to there.
+> **First in every session:** `git fetch`, merge `origin/main` into your branch, then `git log --stat <last checked>..origin/main -- processing-server/src dashboard/src ingestion-server mobile-app contracts`; for each commit that changes something a diagram describes (controllers, endpoints, services, ports, pages, components, `contracts/`, tables, RabbitMQ messages), add it to the story's list. Last checked: `5680885` (2026-12-14); the diagrams match the code up to there, except the open item below.
 >
 > **Open items:**
 > - **Jira:** sprint 4–6 stories and subtasks can go to Done (ID-20, 26; ID-34, 19, 27, 30, 31, 32, ID-230; ID-37, 38: ask for their subtasks); copy the story texts approved on 2026-12-10 (incl. ID-37 reworded, §9.19) from `user-stories.md` into Jira (`decisions.md` §9.18).
 > - **Tell the team:** ID-31's AC2 no longer holds (nothing is locked, §9.17; reword it together, `user-stories.md` unchanged until then); counts are participants, not positions added up; the capacity toasts became the sidebar's circles; History has day/hour/time dropdowns instead of playback.
-> - **System tests:** all run (the last three on 2026-12-14, branch `docs/system-tests-run`). One failure, not fixed (ask first, which story): History calls an upcoming event "· still running, history so far" (`PastEvent.razor`, ID-37 TC-12).
+> - **Class diagrams (ID-37, PR #110):** `HistoryCalendar.Status` is missing in `klassediagram-dashboard-core.puml` and in `class-diagram.asta`; show the difference to the user first.
 > - **Exam demo data** (dev tool, §9.21): the user's browser test is left (History with `?feed=real`; Active Event and the sidebar with `?feed=sim`, its speed in WebAssembly). **Do not seed Neon again.**
 > - **Load test** (dev tool, §9.22): `docs/architecture/test/benchmark-pipeline.md` has the laptop and the Ryzen 9 7950X3D desktop and matches the report (the unrun i9 column was removed 2026-12-14); the user clears the test's counts from Neon's history.
 > - **Found in the review, not fixed (ask first):** the DUMMY organizer name, address and CVR in `mobile-app/index.html`; "Not implemented yet: zones on Create Event and the Move points tool" in `EventEditor.razor`.
 > - **Texts that name the system's parts** ("Is the Api running?" etc., 16 places): fix later on their own branch (§10); ask which story first.
-> - **Diagram split by layer** (branch `docs/split-diagrams`, `decisions.md` §9.23): done and pushed as a PR; merge it when the team has looked at it.
 > - Open team questions: §9.13.
 >
 > **Branches:** one branch per story from `main`, no stacking (§9.1; to try two together, merge them into a local branch never pushed). A story's diagrams go on its branch, or a docs branch if the code is merged. The PR names the story.
