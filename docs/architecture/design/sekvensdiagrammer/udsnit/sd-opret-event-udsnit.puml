@@ -1,0 +1,45 @@
+@startuml sd-opret-event-udsnit
+!include ../../../styles/astah-style.iuml
+title SD: Opret event, samlet udsnit (ID-13)
+
+actor "Arrangør" as A
+box "Dashboard" #FFFFFF
+    participant "EventEditor\n.razor" as Page
+    participant "HttpEventsApi" as Http
+end box
+box "Processing-server" #FFFFFF
+    participant "Events\nController" as Ctrl
+    participant "EventService" as Svc
+    participant ":Event" as Ev
+    participant "EfEvent\nRepository" as Repo
+    participant "RabbitMqEvent\nChangePublisher" as Pub
+    participant "LiveEvent\nMonitor" as Mon
+end box
+
+A -> Page : klikker\n"Create event"
+note over Page : tjekker felterne
+Page -> Http : CreateEvent\nAsync(dto)
+Http -> Ctrl : POST /events
+note over Ctrl : [Required], [Range]:\n400 før kaldet
+Ctrl -> Svc : CreateAsync(name,\nstartTime, endTime,\nsendInterval, area)
+alt reglerne er overholdt, og navn og starttid er ledige
+    note over Svc : endTime er\ni fremtiden
+    Svc -> Ev : new Event(...)
+    note over Ev : validerer\nsig selv
+    Svc -> Repo : SaveAsync(event)
+    Repo -> Repo : AssignId(Guid.\nCreateVersion7())\nINSERT
+    Svc -> Pub : PublishCreated\nAsync(event)
+    Pub -> Pub : basic.publish(\n"event-changes",\n"event.created")
+    Svc -> Mon : EventChanged(event)
+    Svc --> Ctrl : event
+    Ctrl --> Http : 201 Created,\nEventDto
+    Http --> Page : event
+    Page --> A : eventets side
+else en regel er brudt, eller samme navn og starttid findes
+    Svc -->x Ctrl : ArgumentException\n(ParamName)
+    Ctrl --> Http : 400 Validation\nProblemDetails
+    Http -->x Page : ApiValidation\nException
+    Page --> A : fejltekst\nved feltet
+end
+
+@enduml

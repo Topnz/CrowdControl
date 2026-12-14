@@ -182,7 +182,7 @@ Følgende er bemærkelsesværdigt ved diagrammet:
 
 Komponentdiagrammerne zoomer ind i én container ad gangen.
 En komponent er i C4-modellen en gruppe af relateret funktionalitet bag en veldefineret grænseflade, og den kan ikke udgives alene, da det er containeren, der udgives @brown-c4.
-Der er tegnet fire komponentdiagrammer: ét for hver server og to for dashboardet, hvor det ene viser siderne og det andet Core og Adapters.
+Der er udarbejdet seks komponentdiagrammer: ét for hver server, ét for mobilapplikationen samt tre for dashboardet, der hver især repræsenterer projekterne Core, Adapters og Pages.
 Komponenterne følger ports & adapters fra @arkitektur, og typen i firkantede parenteser angiver det modul eller projekt, komponenten ligger i, samt den port, den implementerer.
 Det grønne domæne kender ingen frameworks, mens hver adapter ligger i sit eget Maven-modul eller .NET-projekt.
 
@@ -209,7 +209,7 @@ Følgende er bemærkelsesværdigt ved udsnittet i @fig:c3-ingestion:
 
 - Opret event slutter her. `EventChangeListener` har sin egen kø, `ingestion.event-changes`, bundet til exchangen `event-changes`, og kalder `ApplyEventChangeService`, som gemmer eventet med dets zoner i event-db gennem `JdbcActiveEventRepository`. Derefter accepterer ingestion-serveren positioner til eventet (ID-23).
 - Send Position begynder her. `PositionController` modtager positionen og kalder `ReceivePositionService`, som finder eventet, begrænser antallet af positioner pr. deltager med en in-memory-adapter og lader domænet afgøre, om positionen ligger inden for eventets område og tidsrum. Godkendte positioner sendes gennem `RabbitPositionPublisher` til køen `positions`.
-- Dashboardets to komponentdiagrammer findes i Bilag J. Her ses proxyen fra @arkitektur: `HttpEventsApi` implementerer porten `IEventsApi`, og `FakeEventsApi` implementerer den samme port, så dashboardet kan køre uden processing-serveren.
+- Dashboardets tre komponentdiagrammer findes i Bilag J. I diagrammet for Adapters ses proxyen fra @arkitektur: `HttpEventsApi` implementerer porten `IEventsApi`, og `FakeEventsApi` implementerer den samme port, så dashboardet kan køre uden processing-serveren.
 
 === C4 & UML - Kode <c4>
 
@@ -521,14 +521,14 @@ Hvert opslag over internettet ville gøre modtagelsen af positioner langsommere,
 I SSD'et i @fig:ssd-opret-event var systemet én sort boks, der svarede på systemoperationer.
 Sekvensdiagrammerne åbner boksen og viser, hvilke objekter i hvilke containere der samarbejder, når en systemoperation udføres.
 Afsnittet viser to eksempler: opret event, der er projektets gennemgående eksempel, og Send Position, der er systemets kerne.
-Begge diagrammer er store, så kapitlet viser et udsnit af hvert; de fulde diagrammer og resten af sekvensdiagrammerne findes i Bilag N.
+Begge diagrammer er store, så kapitlet viser et forkortet udsnit af hvert; de fulde diagrammer og resten af sekvensdiagrammerne findes i Bilag N.
 
 === Opret event <sd-opret-event>
 
 @fig:sd-opret-event viser, hvad der sker, når arrangøren klikker "Create event".
 Linjerne er samlet i bokse efter container, så det ses, hvor et kald krydser netværket.
-Fuldt optrukne pile er kald, stiplede pile er svar, en åben pil er en asynkron besked, og et kryds markerer en exception, der afbryder forløbet.
-Rammerne `alt` og `loop` viser alternative forløb og gentagelser.
+Fuldt optrukne pile er kald, stiplede pile er svar, og et kryds markerer en exception, der afbryder forløbet.
+Rammerne `alt` viser alternative forløb.
 
 Systemoperationen gemEvent(navn, start, slut, sendeinterval, område) fra SSD'et svarer til hele kæden fra `EventEditor.razor` gennem `HttpEventsApi`, `EventsController` og `EventService` til databasen og RabbitMQ.
 Den bliver til `EventService.CreateAsync` med de samme parametre, så sporet fra analysen kan følges helt ind i koden.
@@ -536,7 +536,7 @@ Den bliver til `EventService.CreateAsync` med de samme parametre, så sporet fra
 #figure(
   image("../billeder/sd-opret-event-udsnit.png", width: 100%),
   placement: auto,
-  caption: [Udsnit af sekvensdiagrammet for opret og redigér event: kun opret.],
+  caption: [Samlet udsnit af sekvensdiagrammerne for opret event i dashboardet og processing-serveren.],
 ) <fig:sd-opret-event>
 
 Følgende er bemærkelsesværdigt ved udsnittet i @fig:sd-opret-event:
@@ -545,12 +545,12 @@ Følgende er bemærkelsesværdigt ved udsnittet i @fig:sd-opret-event:
 - Eventet får først sit ID, når `EfEventRepository` gemmer det, med `Guid.CreateVersion7()`. Det er derfor kun gemte events, der publiceres og vises.
 - Brudte regler sendes tilbage som en `ArgumentException` med feltets navn, som controlleren gør til 400 med `ValidationProblemDetails`, og dashboardet viser fejlteksten ved det rigtige felt. Det gælder også et event med samme navn og starttid, som databasens unikke indeks afviser.
 - Når eventet er gemt, publicerer `EventService` det på RabbitMQ og giver `LiveEventMonitor` besked, så det live overblik bruger det nye event med det samme, før svaret 201 Created sendes.
-- Udsnittet udelader kortet (`MapService`), grenen for redigér event og ingestion-serverens modtagelse af beskeden, som er vist i kommunikationsdiagrammet i @fig:protokol-opret-event.
+- Udsnittet udelader kortet (`MapService`), fejlen, når processing-serveren ikke kan nås, og ingestion-serverens modtagelse af beskeden, som er vist i kommunikationsdiagrammet i @fig:protokol-opret-event.
 
 === Send Position <sd-send-position>
 
 Send Position er valgt, fordi det viser den del af systemet, som opret event ikke dækker: deltagernes positioner.
-@fig:sd-send-position viser ingestion-serverens behandling af en position, mens samtykket, hentningen af sendeintervallet og stop af delingen findes i det fulde diagram i Bilag N.
+@fig:sd-send-position viser ingestion-serverens behandling af en position, mens samtykket og hentningen af sendeintervallet og stop af delingen findes i det fulde diagram i Bilag N.
 
 #figure(
   image("../billeder/sd-send-position-udsnit.png", width: 92%),
@@ -565,7 +565,7 @@ Følgende er bemærkelsesværdigt ved udsnittet i @fig:sd-send-position:
 - Grænsen er 80 % af sendeintervallet, så de sidste 20 % giver plads til forsinkelser i netværket, og en position, der kommer lidt for tidligt, ikke bliver afvist.
 - Servicen kender ikke HTTP. Den kaster exceptions, som `RestExceptionHandler` omsætter til statuskoder med `ProblemDetail`, så valideringen kan testes uden en webserver.
 
-Telefonen får 202 Accepted, så snart positionen er publiceret. Optællingen sker senere i processing-serveren og er vist i sekvensdiagrammet for overvågning af zoner i Bilag N.
+Telefonen får 202 Accepted, så snart positionen er publiceret. Optællingen sker senere i processing-serveren og er vist i sekvensdiagrammet for live-snapshots i Bilag N.
 
 == Balsamiq <balsamiq>
 
