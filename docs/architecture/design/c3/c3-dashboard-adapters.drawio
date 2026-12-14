@@ -1,0 +1,150 @@
+<mxfile host="Electron" agent="CrowdControl c3gen" version="24.7.17">
+  <diagram id="p0" name="C3 – Dashboard: Adapters">
+    <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="p0-title" value="Komponentdiagram for Dashboard: Adapters (CrowdControl.Dashboard.Adapters)" style="text;html=1;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=18;fontStyle=1;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="0" y="180" width="2380" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-boundary" value="&lt;b style='font-size:13px'&gt;Dashboard – Adapters&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;[Container: C#, Blazor WebAssembly]&lt;/span&gt;" style="html=1;whiteSpace=wrap;fontFamily=Helvetica;rounded=1;arcSize=2;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;fontColor=#333333;verticalAlign=bottom;spacing=12;align=right;" vertex="1" parent="1">
+          <mxGeometry x="0" y="260" width="2380" height="740" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-fev" value="&lt;b style='font-size:14px'&gt;FakeEventsApi + FakeSmukfest&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;[Component: Adapters]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;?feed=fake: events i hukommelsen.&lt;/span&gt;" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="40" y="320" width="260" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-ffeed" value="&lt;b style='font-size:14px'&gt;FakeHeatmapFeed&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;[Component: Adapters]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;?feed=fake: snapshots hvert 3. sekund.&lt;/span&gt;" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="380" y="320" width="260" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-sim" value="&lt;b style='font-size:14px'&gt;SimulatedHeatmapFeed&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;[Component: Adapters]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;?feed=sim: en menneskemængde i de kørende events' rigtige områder.&lt;/span&gt;" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="720" y="320" width="260" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-fhist" value="&lt;b style='font-size:14px'&gt;FakeHistoryApi&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;[Component: Adapters]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;?feed=fake: historik for de falske events.&lt;/span&gt;" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="1060" y="320" width="260" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-fauth" value="&lt;b style='font-size:14px'&gt;FakeAuthApi&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;[Component: Adapters]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;?feed=fake: falsk login.&lt;/span&gt;" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="1400" y="320" width="260" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-ev" value="&lt;b style='font-size:14px'&gt;IEventsApi&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;[Component: Core, port]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;Se c3-dashboard-core.&lt;/span&gt;" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="550" width="260" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-feed" value="&lt;b style='font-size:14px'&gt;IHeatmapFeed&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;[Component: Core, port]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;Se c3-dashboard-core.&lt;/span&gt;" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="550.0" y="550" width="260" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-hist" value="&lt;b style='font-size:14px'&gt;IHistoryApi&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;[Component: Core, port]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;Se c3-dashboard-core.&lt;/span&gt;" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="1060" y="550" width="260" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-auth" value="&lt;b style='font-size:14px'&gt;IAuthApi&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;[Component: Core, port]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;Se c3-dashboard-core.&lt;/span&gt;" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="1400" y="550" width="260" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-tok" value="&lt;b style='font-size:14px'&gt;ITokenSource + ISessionExpirationNotifier&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;[Component: Core, porte]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;Se c3-dashboard-core.&lt;/span&gt;" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="1740" y="550" width="260" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-hev" value="&lt;b style='font-size:14px'&gt;HttpEventsApi&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;[Component: Adapters, HttpClient]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;404 og 400 bliver til exceptions; nøglerne normaliseres.&lt;/span&gt;" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="40" y="780" width="260" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-sr" value="&lt;b style='font-size:14px'&gt;SignalRHeatmapFeed&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;[Component: Adapters, SignalR client]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;Lytter på /hubs/heatmap med tokenet som access_token.&lt;/span&gt;" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="550.0" y="780" width="260" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-hhist" value="&lt;b style='font-size:14px'&gt;HttpHistoryApi&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;[Component: Adapters, HttpClient]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;Historik og peaks fra Api'et.&lt;/span&gt;" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="1060" y="780" width="260" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-hauth" value="&lt;b style='font-size:14px'&gt;HttpAuthApi&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;[Component: Adapters, HttpClient]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;Log ind og skift kodeord.&lt;/span&gt;" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="1400" y="780" width="260" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-handler" value="&lt;b style='font-size:14px'&gt;AuthorizationMessageHandler&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;[Component: Adapters, DelegatingHandler]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;Sætter Bearer-tokenet på HttpClient-kaldene; ved 401 på et kald med token får ISessionExpirationNotifier besked.&lt;/span&gt;" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="1740" y="780" width="260" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-prog" value="&lt;b style='font-size:14px'&gt;Program.cs&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;[Component: CrowdControl.Dashboard]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;Se c3-dashboard-ui.&lt;/span&gt;" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="2080" y="320" width="260" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-reg" value="&lt;b style='font-size:14px'&gt;ServiceCollectionExtensions&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;[Component: Adapters]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;AddDataMode, AddHeatmapFeed, AddEventsApi, AddAuthApi og AddHistoryApi: vælger rigtig, simuleret eller falsk adapter efter ?feed=.&lt;/span&gt;" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="2080" y="550" width="260" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-addr" value="&lt;b style='font-size:14px'&gt;ApiAddress&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;[Component: Adapters]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;Api'ets adresse fra ApiBaseUrl.&lt;/span&gt;" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="2080" y="780" width="260" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-proc" value="&lt;b style='font-size:14px'&gt;Processing-server&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:10px'&gt;[Container: C#, ASP.NET Core]&lt;/span&gt;" style="html=1;whiteSpace=wrap;align=center;verticalAlign=middle;fontFamily=Helvetica;rounded=1;arcSize=8;fillColor=#5b9bd5;strokeColor=#3f7fb9;fontColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1050" width="1620" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-e0" value="Implementerer" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=10;dashed=1;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryY=0;" edge="1" parent="1" source="p0-fev" target="p0-ev">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-e1" value="Implementerer" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=10;dashed=1;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryY=0;" edge="1" parent="1" source="p0-ffeed" target="p0-feed">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-e2" value="Implementerer" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=10;dashed=1;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryY=0;" edge="1" parent="1" source="p0-sim" target="p0-feed">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-e3" value="Implementerer" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=10;dashed=1;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryY=0;" edge="1" parent="1" source="p0-fhist" target="p0-hist">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-e4" value="Implementerer" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=10;dashed=1;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryY=0;" edge="1" parent="1" source="p0-fauth" target="p0-auth">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-e5" value="Implementerer" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=10;dashed=1;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryY=1;" edge="1" parent="1" source="p0-hev" target="p0-ev">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-e6" value="Implementerer" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=10;dashed=1;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryY=1;" edge="1" parent="1" source="p0-sr" target="p0-feed">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-e7" value="Implementerer" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=10;dashed=1;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryY=1;" edge="1" parent="1" source="p0-hhist" target="p0-hist">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-e8" value="Implementerer" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;endSize=10;dashed=1;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryY=1;" edge="1" parent="1" source="p0-hauth" target="p0-auth">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-e9" value="GetTokenAsync / ved 401" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="p0-handler" target="p0-tok">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-e10" value="GetTokenAsync" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.8;exitY=0;entryX=0.15;entryY=1;" edge="1" parent="1" source="p0-sr" target="p0-tok">
+          <mxGeometry relative="1" as="geometry" x="0.3">
+            <Array as="points">
+              <mxPoint x="758" y="720" />
+              <mxPoint x="1779" y="720" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p0-e11" value="Henter de kørende events" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.2;exitY=1;entryX=0.85;entryY=0;" edge="1" parent="1" source="p0-sim" target="p0-ev">
+          <mxGeometry relative="1" as="geometry" x="-0.1">
+            <Array as="points">
+              <mxPoint x="772" y="495" />
+              <mxPoint x="261" y="495" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p0-e12" value="Henter events" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.2;exitY=1;entryX=0.65;entryY=0;" edge="1" parent="1" source="p0-fhist" target="p0-ev">
+          <mxGeometry relative="1" as="geometry" x="-0.2">
+            <Array as="points">
+              <mxPoint x="1112" y="520" />
+              <mxPoint x="209" y="520" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p0-e13" value="AddHeatmapFeed(api) …" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="p0-prog" target="p0-reg">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p0-e14" value="ApiAddress.From(ApiBaseUrl)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="p0-prog" target="p0-addr">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2380" y="365" />
+              <mxPoint x="2380" y="855" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p0-e15" value="/events og …/zones&lt;br&gt;[JSON/HTTPS, Bearer]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.05;entryY=0;" edge="1" parent="1" source="p0-hev" target="p0-proc">
+          <mxGeometry relative="1" as="geometry" x="-0.45" />
+        </mxCell>
+        <mxCell id="p0-e16" value="…/history og …/history/peaks&lt;br&gt;[JSON/HTTPS, Bearer]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.67;entryY=0;" edge="1" parent="1" source="p0-hhist" target="p0-proc">
+          <mxGeometry relative="1" as="geometry" x="-0.45" />
+        </mxCell>
+        <mxCell id="p0-e17" value="/auth/login, /auth/change-password&lt;br&gt;[JSON/HTTPS]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.92;entryY=0;" edge="1" parent="1" source="p0-hauth" target="p0-proc">
+          <mxGeometry relative="1" as="geometry" x="-0.45" />
+        </mxCell>
+        <mxCell id="p0-e18" value="HeatmapUpdated&lt;br&gt;[SignalR, WebSocket]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;endSize=8;strokeColor=#404040;fontColor=#262626;fontSize=10;fontFamily=Helvetica;labelBackgroundColor=#ffffff;exitX=0.36;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="p0-proc" target="p0-sr">
+          <mxGeometry relative="1" as="geometry" x="0.45" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
