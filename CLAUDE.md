@@ -13,7 +13,7 @@ Architecture, rules and open items for CrowdControl (SEP3). Loaded in every sess
 > - **Tell the team:** ID-31's AC2 no longer holds (nothing is locked, §9.17; reword it together, `user-stories.md` unchanged until then); counts are participants, not positions added up; the capacity toasts became the sidebar's circles; History has day/hour/time dropdowns instead of playback.
 > - **System tests not run yet** (`docs/architecture/test/`): `system-test-id37-38.md` (with `?feed=fake` and against a real main-db), `system-test-id35-36.md`, `system-test-mobile-app.md` (ID-29 against `Ingestion – offline`).
 > - **Exam demo data** (dev tool, §9.21): the user's browser test is left (History with `?feed=real`; Active Event and the sidebar with `?feed=sim`, its speed in WebAssembly). **Do not seed Neon again.**
-> - **Load test** (dev tool, §9.22): the desktop runs are still to be noted in `docs/architecture/test/benchmark-pipeline.md`; the user clears the test's counts from Neon's history.
+> - **Load test** (dev tool, §9.22): `docs/architecture/test/benchmark-pipeline.md` has the laptop and the Ryzen 9 7950X3D desktop and matches the report (the unrun i9 column was removed 2026-12-14); the user clears the test's counts from Neon's history.
 > - **Found in the review, not fixed (ask first):** the DUMMY organizer name, address and CVR in `mobile-app/index.html`; "Not implemented yet: zones on Create Event and the Move points tool" in `EventEditor.razor`.
 > - **Texts that name the system's parts** ("Is the Api running?" etc., 16 places): fix later on their own branch (§10); ask which story first.
 > - **Diagram split by layer** (branch `docs/split-diagrams`, `decisions.md` §9.23): done and pushed as a PR; merge it when the team has looked at it.
