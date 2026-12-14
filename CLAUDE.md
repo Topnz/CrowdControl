@@ -213,7 +213,7 @@ Projects: `Domain`, `Application` (one folder per use case with its ports: `Mana
 - Each Infrastructure project has an extension method (`AddPersistence`, `AddRabbitMqMessaging`, `AddFakeMessaging`). `Offline` and `Testing` use `AddFakeMessaging`.
 - Main ports: `IEventRepository` (`SaveAsync` new, `UpdateAsync` changes, `DeleteAsync`, …), `IEventChangePublisher`, `ILiveEventMonitor`, `IHistoryRepository`, `IOrganizerRepository`.
 - **EF migrations:** `dotnet tool restore`, then `dotnet dotnet-ef migrations add <Name> --project src/CrowdControl.Infrastructure.Persistence --startup-project src/CrowdControl.Api`. The Api migrates at startup in Development/Offline; `MainDbModelTests` fail when a configuration changes without a migration.
-- Integration tests: `ApiFactory` (`WebApplicationFactory<Program>`, environment `Testing`, `Persistence:Mode = InMemory`); use `CreateSignedInClient()`.
+- Integration tests: `ApiFactory` (`WebApplicationFactory<Program>`, environment `Testing`, `Persistence:Mode = InMemory`); use `CreateSignedInClient()`. The EF repositories and the RabbitMQ adapters are tested against real containers (Testcontainers: `PostgresFixture`, `RabbitMqFixture`), so `dotnet test` needs Docker running.
 
 ### 6.4 Dashboard (C#)
 

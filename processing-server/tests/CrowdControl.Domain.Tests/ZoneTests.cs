@@ -55,6 +55,14 @@ public class ZoneTests
         Assert.Throws<ArgumentNullException>(() => new Zone(Guid.NewGuid(), "Orange Scene", null!));
     }
 
+    [Fact]
+    public void Constructor_CapacityOfOne_IsAccepted()
+    {
+        Zone zone = new Zone(Guid.NewGuid(), "Orange Scene", Triangle(), 1);
+
+        Assert.Equal(1, zone.Capacity);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]

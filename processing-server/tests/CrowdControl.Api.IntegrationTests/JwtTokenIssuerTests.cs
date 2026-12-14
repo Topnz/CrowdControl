@@ -47,6 +47,17 @@ public class JwtTokenIssuerTests
             new JwtTokenIssuer(Options.Create(new JwtOptions { SigningKey = key })));
     }
 
+    // 32 bytes (256 bits) is the shortest key HMAC-SHA256 accepts; 31 bytes is rejected above
+    [Fact]
+    public void Create_KeyOfExactly32Bytes_IssuesATokenWithIt()
+    {
+        JwtTokenIssuer issuer = new(Options.Create(new JwtOptions { SigningKey = "exactly-32-bytes-long-0123456789" }), new FixedTime(Now));
+
+        var issued = issuer.Issue(new Organizer { Username = "organizer", PasswordHash = "unused" });
+
+        Assert.False(string.IsNullOrEmpty(issued.Token));
+    }
+
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;

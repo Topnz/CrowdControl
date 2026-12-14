@@ -76,6 +76,27 @@ class EventChangeListenerTest
     assertEquals("Orange Scene", zone.getName());
   }
 
+  // An event without zones is stored with an empty list; the field itself must be there
+  @Test
+  void onMessage_eventWithoutZones_storesItWithNoZones()
+  {
+    String withoutZones = EVENT_JSON.substring(0, EVENT_JSON.indexOf("\"zones\"")) + "\"zones\": [] }";
+
+    listener.onMessage(message(EventChangeListener.CREATED, withoutZones));
+
+    assertEquals(List.of(), useCase.createdOrUpdated.getFirst().getZones());
+  }
+
+  @Test
+  void onMessage_missingZones_isDiscarded()
+  {
+    String withoutZonesField = EVENT_JSON.substring(0, EVENT_JSON.lastIndexOf("],", EVENT_JSON.indexOf("\"zones\"")) + 1) + " }";
+
+    assertThrows(AmqpRejectAndDontRequeueException.class,
+        () -> listener.onMessage(message(EventChangeListener.CREATED, withoutZonesField)));
+    assertNothingApplied();
+  }
+
   @Test
   void onMessage_eventUpdated_storesTheEvent()
   {

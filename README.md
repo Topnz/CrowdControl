@@ -112,7 +112,7 @@ The dashboard's address chooses where its data comes from, so each part can be s
 ### Tests
 
 ```bash
-dotnet test processing-server/CrowdControl.Processing.sln
+dotnet test processing-server/CrowdControl.Processing.sln   # needs Docker (Testcontainers)
 dotnet test dashboard/CrowdControl.Dashboard.sln
 cd ingestion-server && ./mvnw clean verify    # needs Docker (Testcontainers)
 ```

@@ -10,6 +10,15 @@ public class OrganizerAccountSeederTests
     private readonly FakePasswordHasher _hasher = new();
 
     [Fact]
+    public async Task CreateMissing_NoAccountsConfigured_CreatesNothing()
+    {
+        int created = await Seeder().CreateMissingAsync([], CancellationToken.None);
+
+        Assert.Equal(0, created);
+        Assert.Empty(_organizers.Organizers);
+    }
+
+    [Fact]
     public async Task CreateMissing_NewAccount_IsSavedHashedAndMustChangePassword()
     {
         int created = await Seeder().CreateMissingAsync([new InitialAccount("organizer", "initial-password")], CancellationToken.None);

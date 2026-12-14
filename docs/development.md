@@ -181,7 +181,7 @@ Ingestion keeps a copy of the active events in docker's event-db (plain PostgreS
 
 If an old event-db volume from before the switch from PostGIS still exists, recreate it with an empty volume: `docker compose rm -sf event-db`, `docker volume rm crowdcontrol_event-db-data`, `docker compose up -d`.
 
-`./mvnw clean verify` in `ingestion-server/` needs Docker running, since `JdbcActiveEventRepositoryTest` starts its own `postgres:17` container (Testcontainers). `offline` still runs without Docker.
+`./mvnw clean verify` in `ingestion-server/` and `dotnet test` in `processing-server/` need Docker running: `JdbcActiveEventRepositoryTest` and the `Ef*RepositoryTests` start their own `postgres:17` container, and the `RabbitMq*Tests` a `rabbitmq:4` container (Testcontainers). `offline` still runs without Docker.
 
 ## Troubleshooting
 

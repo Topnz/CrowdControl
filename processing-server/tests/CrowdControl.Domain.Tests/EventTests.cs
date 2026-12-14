@@ -64,6 +64,15 @@ public class EventTests
         Assert.Equal("sendInterval", exception.ParamName);
     }
 
+    // 1 second is the smallest send interval the domain allows (the dashboard's 10 s minimum is a UI choice)
+    [Fact]
+    public void Constructor_SendIntervalOfOne_IsAccepted()
+    {
+        Event newEvent = new Event("Roskilde", Start, End, 1, Triangle());
+
+        Assert.Equal(1, newEvent.SendInterval);
+    }
+
     [Fact]
     public void Constructor_NoPerimeter_Throws()
     {
