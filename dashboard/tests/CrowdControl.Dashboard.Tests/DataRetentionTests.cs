@@ -34,6 +34,22 @@ public class DataRetentionTests
         Assert.Null(next);
     }
 
+    [Fact]
+    public void Next_NoEvents_IsNull()
+    {
+        Assert.Null(DataRetention.Next([], Now));
+    }
+
+    // An event that ends exactly now has ended, so its deletion is planned
+    [Fact]
+    public void Next_EventEndingExactlyNow_IsPlanned24MonthsFromNow()
+    {
+        PlannedDeletion? next = DataRetention.Next([Event("Smukfest", Now)], Now);
+
+        Assert.NotNull(next);
+        Assert.Equal(Now.AddMonths(24), next.DeletedAt);
+    }
+
     private static EventDto Event(string name, DateTime end) => new EventDto
     {
         EventId = Guid.NewGuid(),
