@@ -1,0 +1,41 @@
+@startuml sd-send-position-udsnit
+!include ../../../styles/astah-style.iuml
+title SD: Send position, udsnit (ID-28)
+
+actor "Deltager\n(app.js)" as D
+box "Ingestion-server" #FFFFFF
+    participant "Position\nController" as Ctrl
+    participant "ReceivePosition\nService" as Svc
+    participant "ActiveEvent\nRepository" as Repo
+    participant "InMemory\nRateLimiter" as RL
+    participant "Position\nPublisher" as Pub
+end box
+
+D -> Ctrl : POST /positions
+Ctrl -> Svc : receivePosition(\nposition, eventId)
+Svc -> Repo : findById(eventId)
+Repo --> Svc : Optional<Event>
+alt kendt event
+    Svc -> RL : allow(sessionId, event.\nminTimeBetweenPositions())
+    note right of RL : 80 % af\nsendeintervallet
+    RL --> Svc : true / false
+    alt true
+        Svc -> Svc : FilteredPosition\n.from(event, position)
+        alt inden for område og tidsrum
+            Svc -> Pub : publish(\nfilteredPosition)
+            Ctrl --> D : 202 Accepted
+        else uden for område eller tidsrum
+            Svc -->x Ctrl : OutsideActive\nEventException
+            Ctrl --> D : 422
+        end
+    else false
+        Svc -->x Ctrl : RateLimit\nExceededException
+        Ctrl --> D : 429
+    end
+else ukendt event
+    Svc -->x Ctrl : OutsideActive\nEventException
+    Ctrl --> D : 422
+end
+note over Ctrl, Svc : RestExceptionHandler gør\nexceptions til ProblemDetail
+
+@enduml
