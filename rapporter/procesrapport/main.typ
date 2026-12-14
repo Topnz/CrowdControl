@@ -12,7 +12,7 @@
 #show: via-rapport.with(
   titel: "Procesrapport",
   gruppe: gruppe,
-  // Kopiér tallet fra GitHub Actions-opsummeringen (se README)
+  // Kopiér tallet fra GitHub Actions-opsummeringen (se README.)
   antal-tegn: "XXX",
 )
 
