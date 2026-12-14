@@ -57,7 +57,7 @@ Store --> Auth : null
 Auth --> Layout : false
 Layout --> A : siden "Sign in" med returnUrl
 
-== Arrangøren logger ind igen (sd-log-ind) ==
+== Arrangøren logger ind igen (sd-log-ind-dashboard) ==
 Nav -> Svc : StartAsync()
 Svc -> Feed : SnapshotReceived += OnSnapshotAsync
 Svc -> Feed : StartAsync()
@@ -65,7 +65,7 @@ Feed -> Hub : ny forbindelse med det nye token
 
 note over Store, Feed
   Når Api'et svarer 401 på et kald med token, rydder SessionExpirationNotifier
-  sessionen med SessionStore.ClearAsync() (sd-log-ind); feedet stopper på samme måde.
+  sessionen med SessionStore.ClearAsync() (sd-log-ind-dashboard); feedet stopper på samme måde.
 end note
 
 @enduml

@@ -8,13 +8,7 @@ box "Processing-server (ASP.NET Core)" #FFFFFF
     participant "EfHistoryRepository\n(IHistoryRepository)" as HRepo
     participant "EfEventRepository\n(IEventRepository)" as ERepo
 end box
-box "Ingestion-server (Spring Boot)" #FFFFFF
-    participant "EndedEventCleaner\n(@Scheduled)" as ICleaner
-    participant "DeleteEndedEventsService" as ISvc
-    participant "JdbcActiveEventRepository\n(ActiveEventRepository)" as IRepo
-end box
 
-== Processing-server: ved opstart og derefter én gang i døgnet ==
 loop ved opstart, derefter hvert døgn (PeriodicTimer)
     Cleaner -> Cleaner : nyt scope (ny DbContext)
     Cleaner -> Svc : DeleteExpiredAsync(DateTime.UtcNow)
@@ -35,20 +29,9 @@ note right of Svc
   Historikken slettes først, så antallet ikke
   afhænger af kaskaden. Der sendes ingen besked
   til ingestion-serveren: et event, der sluttede for
-  24 måneder siden, er allerede slettet dér.
+  24 måneder siden, er allerede slettet dér
+  (sd-slet-afsluttede-events).
 end note
-
-== Ingestion-server: ved opstart og derefter hver time (§9.5) ==
-loop initialDelay = 0, derefter hver crowdcontrol.cleanup.interval (1h)
-    ICleaner -> ISvc : deleteEndedEvents()
-    ISvc -> IRepo : deleteEndedBefore(clock.instant())
-    IRepo -> IRepo : DELETE FROM events WHERE end_time < now\n(område og zoner slettes med kaskade)
-    IRepo --> ISvc : antal
-    ISvc --> ICleaner : antal
-    opt event-db svarer ikke (DataAccessException)
-        ICleaner -> ICleaner : log.warn; prøves igen ved næste kørsel
-    end
-end
 
 note over Cleaner, ERepo
   Arrangøren skal ikke gøre noget (ID-39). Opbevaringstiden

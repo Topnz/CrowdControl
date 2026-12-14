@@ -1,0 +1,53 @@
+@startuml sd-log-ind-processing
+!include ../../../styles/astah-style.iuml
+title SD: Log ind – processing-server (ID-19)
+
+participant "Dashboard\n(HttpAuthApi /\nAuthorizationMessageHandler)" as Dash
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "JwtBearer\n(fallback policy)" as Bearer
+    participant "AuthController" as Ctrl
+    participant "SignInService" as Svc
+    participant "EfOrganizerRepository\n(IOrganizerRepository)" as Repo
+    participant "AspNetPasswordHasher\n(IPasswordHasher)" as Hasher
+    participant "JwtTokenIssuer\n(ITokenIssuer)" as Issuer
+end box
+
+== Log ind ==
+Dash -> Ctrl : POST /auth/login (LoginRequestDto)\n(AllowAnonymous)
+Ctrl -> Svc : SignInAsync(username, password)
+Svc -> Repo : GetByUsernameAsync(username)
+note right of Repo
+  Brugernavnet sammenlignes
+  uden forskel på store og små bogstaver.
+end note
+alt kontoen findes og kodeordet passer
+    Repo --> Svc : organizer
+    Svc -> Hasher : Verify(organizer.PasswordHash, password)
+    Hasher --> Svc : true
+    Svc -> Issuer : Issue(organizer)
+    Issuer --> Svc : IssuedToken(token, expiresAt)\nJWT: sub, must_change_password, exp
+    Svc --> Ctrl : SignedIn(token, expiresAt, mustChangePassword)
+    Ctrl --> Dash : 200 LoginResponse
+else forkert kodeord eller ukendt brugernavn
+    Repo --> Svc : organizer eller null
+    Svc -> Hasher : Verify(hash, password)
+    note right of Hasher
+      Ved et ukendt brugernavn tjekkes kodeordet
+      mod en tilfældig hash, så svartiden ikke
+      afslører, hvilke brugernavne der findes.
+    end note
+    Hasher --> Svc : false
+    Svc --> Ctrl : null
+    Ctrl --> Dash : 401 ProblemDetails\n("Wrong username or password")
+end
+
+== Senere kald ==
+Dash -> Bearer : fx GET /events\nAuthorization: Bearer <token>
+alt tokenet er gyldigt
+    Bearer -> Ctrl : kaldet går videre til controlleren
+    Ctrl --> Dash : svaret fra controlleren
+else tokenet er udløbet eller ugyldigt
+    Bearer --> Dash : 401
+end
+
+@enduml

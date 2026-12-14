@@ -15,14 +15,10 @@ box "Processing-server (ASP.NET Core)" #FFFFFF
     participant "AuthController" as Ctrl
 end box
 
-note over A, Ctrl
-  Forudsætning: OrganizerAccountSeeder har oprettet kontoen med
-  MustChangePassword = true (ID-19). Intet er låst, mens kodeordet ikke er
-  skiftet: Api'et svarer som ellers, og alle sider kan bruges (besluttet 2026-12-10).
-end note
+note over A, Ctrl : Forudsætning: OrganizerAccountSeeder har oprettet kontoen (ID-19).
 
-== Første login (detaljer i sd-log-ind) ==
-A -> Page : logInd("organizer", udleveretKodeord)\nfra fx /sign-in?returnUrl=%2Fcreate-event
+== Første login (detaljer i sd-log-ind-dashboard) ==
+A -> Page : logInd("organizer", udleveretKodeord)
 Page -> Auth : Login(username, password)
 Auth -> Ctrl : POST /auth/login (via HttpAuthApi)
 Ctrl --> Auth : 200 LoginResponse(token, expiresAt,\nmustChangePassword = true)
@@ -45,7 +41,7 @@ Settings -> Auth : MustChangePasswordAsync()
 Auth --> Settings : true
 Settings --> A : "You are still using the password you were given.\nChoose your own password."
 
-alt arrangøren skifter kodeordet (detaljer i sd-skift-kodeord)
+alt arrangøren skifter kodeordet (detaljer i sd-skift-kodeord-dashboard)
     A -> Settings : "Change password"
     Settings -> Auth : ChangePasswordAsync(currentPassword, newPassword)
     Auth -> Ctrl : POST /auth/change-password (via HttpAuthApi)
@@ -64,11 +60,6 @@ else arrangøren bruger resten af dashboardet
     Nav --> A : siden, med markeringen ved "Settings"
 end
 
-note over Page, Urls
-  Næste login med det nye kodeord: AfterSignIn(returnUrl, false)
-  åbner den side, arrangøren ville åbne.
-  Med ?feed=fake svarer FakeAuthApi mustChangePassword = true,
-  indtil kodeordet er skiftet (glemmes, når siden genindlæses).
-end note
+note over Page, Urls : Med ?feed=fake svarer FakeAuthApi mustChangePassword = true, indtil kodeordet er skiftet.
 
 @enduml
