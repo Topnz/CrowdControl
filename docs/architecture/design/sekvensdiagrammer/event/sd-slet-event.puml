@@ -1,5 +1,5 @@
 @startuml sd-slet-event
-!include ../../styles/astah-style.iuml
+!include ../../../styles/astah-style.iuml
 title SD: Slet event (ID-35)
 
 actor "Arrangør" as A
@@ -16,14 +16,6 @@ box "Processing-server (ASP.NET Core)" #FFFFFF
     participant "LiveEventMonitor\n(ILiveEventMonitor)" as Live
 end box
 participant "RabbitMQ" as MQ
-box "Ingestion-server (Spring Boot)" #FFFFFF
-    participant "EventChangeListener" as Lis
-    participant "ApplyEventChangeService" as Apply
-    participant "JdbcActiveEventRepository\n(ActiveEventRepository)" as JRepo
-    participant "ActiveEventSync" as Sync
-    participant "SyncActiveEventsService" as SyncSvc
-    participant "ProcessingActiveEventSource\n(ActiveEventSource)" as Src
-end box
 
 note over A, Btn
   Knappen findes på Active Event, Edit Event og History:
@@ -44,6 +36,7 @@ alt Api'en svarer
         Repo --> Svc : true
         Svc -> Pub : PublishDeletedAsync(eventId)
         Pub ->> MQ : basic.publish("event-changes", "event.deleted")\nEventDeleted(eventId)
+        ref over Pub, MQ : sd-event-aendringer
         note right of Pub
           Er RabbitMQ nede, logges fejlen,
           og der kastes ikke (eventet er slettet).
@@ -78,29 +71,11 @@ else Api'en kan ikke nås
     Btn --> A : dialogen bliver stående:\n"The event could not be deleted. Is the Api running?"
 end
 
-== Ingestion-serveren glemmer eventet ==
-MQ ->> Lis : basic.deliver EventDeleted(eventId)\n(kø ingestion.event-changes, routing key event.deleted)
-Lis -> Apply : eventDeleted(eventId)
-Apply -> JRepo : delete(eventId)
-JRepo -> JRepo : DELETE FROM events WHERE id = eventId\n(ON DELETE CASCADE: hjørner og zoner)
-note right of JRepo
-  Herefter afvises POST /positions til eventet
-  med 422, da ReceivePositionService ikke finder det.
+note over Pub, MQ
+  Ingestion-serveren sletter eventet fra event-db, og derefter afvises
+  POST /positions til eventet med 422 (sd-event-aendringer).
+  Gik EventDeleted tabt, fordi RabbitMQ var nede, slettes eventet ved
+  ingestion-serverens næste opstart (sd-synkroniser-aktive-events).
 end note
-
-== Fallback: EventDeleted gik tabt (RabbitMQ var nede) ==
-Sync -> SyncSvc : sync() (ved opstart)
-SyncSvc -> JRepo : findAllIds()
-JRepo --> SyncSvc : gemte eventIds
-SyncSvc -> Src : fetchActiveEvents()
-Src -> Ctrl : GET /events/active
-Ctrl --> Src : 200 aktive events
-Src --> SyncSvc : List<Event>
-loop for hvert aktivt event
-    SyncSvc -> JRepo : createOrReplace(event)
-end
-loop for hvert gemt eventId, som ikke er i listen og ikke er demo-eventet
-    SyncSvc -> JRepo : delete(eventId)
-end
 
 @enduml

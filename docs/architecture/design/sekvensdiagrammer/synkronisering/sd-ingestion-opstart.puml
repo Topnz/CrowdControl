@@ -1,5 +1,5 @@
 @startuml sd-ingestion-opstart
-!include ../../styles/astah-style.iuml
+!include ../../../styles/astah-style.iuml
 title SD: Ingestion-server starter (beans pr. profil)
 
 actor "Udvikler" as Dev

@@ -1,0 +1,65 @@
+@startuml sd-opret-rediger-event-processing
+!include ../../../styles/astah-style.iuml
+title SD: Opret og redigér event – processing-server (ID-13, ID-33)
+
+participant "Dashboard\n(HttpEventsApi)" as Http
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "EventsController" as Ctrl
+    participant "EventService" as Svc
+    participant ":Event" as Ev
+    participant "EfEventRepository\n(IEventRepository)" as Repo
+    participant "RabbitMqEventChangePublisher\n(IEventChangePublisher)" as Pub
+    participant "LiveEventMonitor\n(ILiveEventMonitor)" as Mon
+end box
+participant "RabbitMQ" as MQ
+
+alt opret
+    Http -> Ctrl : POST /events (CreateEventRequestDto)
+    Ctrl -> Svc : CreateAsync(name, startTime, endTime, sendInterval, area)
+else redigér
+    Http -> Ctrl : PUT /events/{eventId} (EditEventRequestDto)
+    Ctrl -> Svc : EditAsync(eventId, name, startTime, endTime, sendInterval, area)
+end
+note right of Ctrl
+  [Required], [Range] m.fl. på DTO'en
+  giver 400, før controlleren kaldes.
+end note
+alt endTime <= DateTime.UtcNow
+    Svc -->x Ctrl : ArgumentException ("endTime")
+else opret
+    Svc -> Ev : new Event(name, startTime, endTime, sendInterval, new Boundary(area))
+    note right of Ev : validerer sig selv: slut efter start,\nmindst 3 punkter, kanter krydser ikke
+    Svc -> Repo : SaveAsync(event)
+    Repo -> Repo : event.AssignId(Guid.CreateVersion7())\nINSERT events, event_perimeters
+else redigér
+    Svc -> Repo : GetEventAsync(eventId)
+    alt eventet findes ikke
+        Repo --> Svc : null
+        Svc -->x Ctrl : EventNotFoundException
+        Ctrl --> Http : 404 ProblemDetails ("Event not found")
+    end
+    Repo --> Svc : event med zoner
+    Svc -> Ev : Update(name, startTime, endTime, sendInterval, new Boundary(area))
+    note right of Ev : samme regler; ID og zoner beholdes,\nog alle zoner skal ligge inden for området
+    Svc -> Repo : UpdateAsync(event)
+    Repo -> Repo : CopyFrom(event), UPDATE events, event_perimeters
+end
+alt reglerne er brudt, eller samme navn og starttid findes\n(unikt indeks ix_events_name_start_time)
+    Svc -->x Ctrl : ArgumentException (ParamName: name / endTime / area ...)
+    Ctrl --> Http : 400 ValidationProblemDetails(errors)
+else gemt
+    alt opret
+        Svc -> Pub : PublishCreatedAsync(event)
+        Pub ->> MQ : basic.publish("event-changes", "event.created")
+    else redigér
+        Svc -> Pub : PublishUpdatedAsync(event)
+        Pub ->> MQ : basic.publish("event-changes", "event.updated")
+    end
+    ref over Pub, MQ : sd-event-aendringer (ingestion-serveren får ændringen, ID-23)
+    Svc -> Mon : EventChanged(event)
+    note right of Mon : det live overblik bruger\nde nye værdier straks (ID-26)
+    Svc --> Ctrl : event
+    Ctrl --> Http : 201 Created, Location: /events/{eventId} / 200 OK\nEventDto
+end
+
+@enduml

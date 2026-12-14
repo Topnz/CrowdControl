@@ -1,5 +1,5 @@
 @startuml sd-skift-kodeord
-!include ../../styles/astah-style.iuml
+!include ../../../styles/astah-style.iuml
 title SD: Skift kodeord (ID-30)
 
 actor "Arrangør" as A

@@ -1,0 +1,78 @@
+@startuml sd-live-snapshot
+!include ../../../styles/astah-style.iuml
+title SD: Live-snapshots i processing-serveren (ID-17, ID-20, ID-26)
+
+participant "RabbitMQ\n(kø positions)" as MQ
+box "Processing-server (ASP.NET Core)" #FFFFFF
+    participant "RabbitMqPositionConsumer" as Consumer
+    participant "ReceivePositionService\n(IReceivePositionUseCase)" as Receive
+    participant "HeatmapBroadcaster" as Broadcaster
+    participant "LiveOverviewService" as Overview
+    participant "EfEventRepository\n(IEventRepository)" as Repo
+    participant "LiveEventMonitor\n(ILiveEventMonitor)" as Monitor
+    participant "GridAggregator" as Grid
+end box
+participant "Dashboard\n(SignalRHeatmapFeed)" as Feed
+
+== Ved opstart ==
+Broadcaster -> Overview : LoadActiveEventsAsync(nu)
+Overview -> Repo : GetActiveAsync(nu)
+Repo --> Overview : events, der ikke er afsluttet
+loop for hvert event
+    Overview -> Monitor : EventChanged(event)
+end
+note right of Monitor
+  Tallene starter forfra ved 0
+  efter en genstart.
+end note
+
+== Positioner (hele tiden) ==
+loop for hver position i køen
+    MQ ->> Consumer : PositionReceived.v1
+    Consumer -> Receive : HandleAsync(position)
+    alt accuracy > 50 m
+        Receive -> Receive : springes over (ID-40)
+    else
+        Receive -> Monitor : Add(eventId, sessionId, punkt, modtaget)
+        Monitor -> Monitor : erstatter deltagerens seneste position
+    end
+end
+
+== Hvert 3. sekund ==
+Broadcaster -> Overview : TakeSnapshotsAsync(nu)\n(ny DI-scope pr. tick)
+loop for hvert event med positioner, som monitoren ikke kender (fx efter genstart)
+    Overview -> Repo : GetEventAsync(eventId)
+    alt eventet findes
+        Overview -> Monitor : EventChanged(event)
+    else eventet findes ikke
+        Overview -> Monitor : Ignore(eventId)
+    end
+end
+Overview -> Monitor : TakeSnapshots(nu)
+loop for hvert igangværende event
+    Monitor -> Monitor : glemmer deltagere, hvis seneste position er\nældre end 2 × sendeinterval (mindst 30 s)
+    Monitor -> Grid : new GridAggregator(event)
+    loop for hver deltager i eventet
+        Monitor -> Grid : Add(seneste position)
+        Grid -> Grid : celle + de af eventets zoner, punktet ligger i\n(Boundary.Contains, kanten tæller som inde)
+    end
+    Monitor -> Grid : GetSnapshot()
+    Grid --> Monitor : snapshot med kun eventets egne zoner
+end
+note right of Monitor
+  Et snapshot indeholder kun sit eget events zoner og
+  deltagere, også når to events ligger oven i hinanden
+  (ID-20). En ny eller rettet zone tæller med i næste
+  snapshot, da positionerne allerede er gemt (ID-26).
+  Session-ID'er findes kun i hukommelsen (§1.4).
+end note
+Monitor --> Overview : ét snapshot pr. igangværende event
+Overview --> Broadcaster : snapshots
+loop for hvert snapshot
+    Broadcaster ->> Feed : HeatmapUpdated(HeatmapSnapshot.v1)\n(SignalR, til alle dashboards)
+end
+opt fejl (fx main-db nede)
+    Broadcaster -> Broadcaster : LogError; næste tick prøver igen
+end
+
+@enduml

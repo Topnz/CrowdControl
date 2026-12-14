@@ -1,5 +1,5 @@
 @startuml sd-gem-historik
-!include ../../styles/astah-style.iuml
+!include ../../../styles/astah-style.iuml
 title SD: Gem historik én gang pr. sendeinterval (ID-37)
 
 box "Processing-server (ASP.NET Core)" #FFFFFF

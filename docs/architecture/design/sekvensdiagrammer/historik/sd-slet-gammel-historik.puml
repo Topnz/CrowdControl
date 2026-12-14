@@ -1,5 +1,5 @@
 @startuml sd-slet-gammel-historik
-!include ../../styles/astah-style.iuml
+!include ../../../styles/astah-style.iuml
 title SD: Slet data automatisk efter 24 måneder (ID-39)
 
 box "Processing-server (ASP.NET Core)" #FFFFFF

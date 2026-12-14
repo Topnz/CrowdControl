@@ -15,7 +15,7 @@ button; nothing is deleted before it is confirmed.
 | Stories | ID-35 "Som Arrangør, ønsker jeg at kunne slette et event …" (epic ID-7, UC3) and ID-36 "Som Arrangør, ønsker jeg at kunne slette zoner fra mit event …" (epic ID-8, UC4) |
 | Acceptance criteria | ID-35 AC1: the organizer can delete an event after confirming. AC2: the event is removed from the list. AC3: ingestion stops receiving positions for the deleted event. ID-36 AC1: the organizer can delete a zone. AC2: the deletion must be confirmed. AC3: after the deletion the zone is gone from the overview. |
 | Decisions tested | CLAUDE.md §9.9 (`DELETE /events/{eventId}` → 204/404, cascade incl. history, ended events can be deleted, the dashboard asks) and §9.10 (`DELETE /events/{eventId}/zones/{zoneId}` → 204, sent as `event.updated`, the zone's history deleted, the event's kept) |
-| Diagrams | `analyse/ssd/ssd-slet-event.puml`, `analyse/ssd/ssd-slet-zone.puml`, `design/sekvensdiagrammer/sd-slet-event.puml`, `design/sekvensdiagrammer/sd-slet-zone.puml`, `design/sekvensdiagrammer/sd-event-aendringer.puml`, `design/kommunikationsprotokol/events/protocol-slet-event.puml` |
+| Diagrams | `analyse/ssd/ssd-slet-event.puml`, `analyse/ssd/ssd-slet-zone.puml`, `design/sekvensdiagrammer/event/sd-slet-event.puml`, `design/sekvensdiagrammer/zone/sd-slet-zone.puml`, `design/sekvensdiagrammer/synkronisering/sd-event-aendringer.puml`, `design/kommunikationsprotokol/events/protocol-slet-event.puml` |
 | Out of scope | A phone that keeps sending after its event is deleted (open team question, CLAUDE.md §9.13), creating and editing zones (ID-25, ID-34) |
 
 ## 1. Setup

@@ -1,5 +1,5 @@
 @startuml sd-log-ind
-!include ../../styles/astah-style.iuml
+!include ../../../styles/astah-style.iuml
 title SD: Log ind (ID-19)
 
 actor "Arrangør" as A

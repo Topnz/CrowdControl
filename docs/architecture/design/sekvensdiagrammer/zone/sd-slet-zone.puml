@@ -1,5 +1,5 @@
 @startuml sd-slet-zone
-!include ../../styles/astah-style.iuml
+!include ../../../styles/astah-style.iuml
 title SD: Slet zone (ID-36)
 
 actor "Arrangør" as A
@@ -17,11 +17,6 @@ box "Processing-server (ASP.NET Core)" #FFFFFF
     participant "LiveEventMonitor\n(ILiveEventMonitor)" as Live
 end box
 participant "RabbitMQ" as MQ
-box "Ingestion-server (Spring Boot)" #FFFFFF
-    participant "EventChangeListener" as Lis
-    participant "ApplyEventChangeService" as Apply
-    participant "JdbcActiveEventRepository\n(ActiveEventRepository)" as JRepo
-end box
 
 note over A, Btn
   Knappen findes i Active Events zoneliste
@@ -65,6 +60,7 @@ alt Api'en svarer
             end note
             Svc -> Pub : PublishUpdatedAsync(event)
             Pub ->> MQ : basic.publish("event-changes", "event.updated")\nEventUpdated uden zonen
+            ref over Pub, MQ : sd-event-aendringer (ingestion-serveren\nopdaterer eventets zoner)
             Svc -> Live : EventChanged(event)
             note right of Live
               Zonen er væk fra næste
@@ -82,12 +78,6 @@ else Api'en kan ikke nås
     Api -->x Btn : HttpRequestException
     Btn --> A : dialogen bliver stående:\n"The zone could not be deleted. Is the Api running?"
 end
-
-== Ingestion-serveren opdaterer eventets zoner ==
-MQ ->> Lis : basic.deliver EventUpdated\n(kø ingestion.event-changes, routing key event.updated)
-Lis -> Apply : eventCreatedOrUpdated(event)
-Apply -> JRepo : createOrReplace(event)
-JRepo -> JRepo : DELETE FROM zones WHERE event_id = eventId,\nINSERT de resterende zoner
 
 note over Svc, MQ
   Historikken: RecordHistoryService gemmer LiveEventMonitors tal

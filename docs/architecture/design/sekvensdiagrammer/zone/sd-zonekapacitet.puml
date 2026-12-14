@@ -1,5 +1,5 @@
 @startuml sd-zonekapacitet
-!include ../../styles/astah-style.iuml
+!include ../../../styles/astah-style.iuml
 title SD: Bliv advaret, når en zone er næsten fuld eller over kapaciteten (ID-27, UC4 Administrér zone)
 
 actor "Arrangør" as A
@@ -17,8 +17,8 @@ box "Processing-server (ASP.NET Core)" #FFFFFF
 end box
 
 note over A, Broadcaster
-  Kapaciteten sættes, når zonen oprettes eller redigeres (sd-opret-zone, sd-rediger-zone),
-  og sendes med i hvert snapshot (ZoneCount.capacity). Hvordan snapshottet laves, står i sd-overvaag-zoner.
+  Kapaciteten sættes, når zonen oprettes eller redigeres (sd-opret-zone-dashboard, sd-rediger-zone-dashboard),
+  og sendes med i hvert snapshot (ZoneCount.capacity). Hvordan snapshottet laves, står i sd-live-snapshot.
 end note
 
 == Dashboardet åbnes ==

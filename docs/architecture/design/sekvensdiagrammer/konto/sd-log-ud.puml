@@ -1,5 +1,5 @@
 @startuml sd-log-ud
-!include ../../styles/astah-style.iuml
+!include ../../../styles/astah-style.iuml
 title SD: Log ud (ID-32, UC7 Log ind & administrér konto)
 
 actor "Arrangør" as A

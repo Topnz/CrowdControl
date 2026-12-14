@@ -1,6 +1,6 @@
-@startuml sd-rediger-zone
-!include ../../styles/astah-style.iuml
-title SD: Redigér zone (ID-34)
+@startuml sd-rediger-zone-dashboard
+!include ../../../styles/astah-style.iuml
+title SD: Redigér zone – dashboard (ID-34)
 
 actor "Arrangør" as A
 box "Dashboard (Blazor WebAssembly)" #FFFFFF
@@ -9,27 +9,12 @@ box "Dashboard (Blazor WebAssembly)" #FFFFFF
     participant "map.js\n(Leaflet)" as JS
     participant "HttpEventsApi\n(IEventsApi)" as Http
 end box
-box "Processing-server (ASP.NET Core)" #FFFFFF
-    participant "EventsController" as Ctrl
-    participant "EventService" as Svc
-    participant "EfEventRepository\n(IEventRepository)" as Repo
-    participant ":Event" as Ev
-    participant "Boundary" as B
-    participant "Zone" as Z
-    participant "RabbitMqEventChangePublisher\n(IEventChangePublisher)" as Pub
-    participant "LiveEventMonitor\n(ILiveEventMonitor)" as Live
-end box
-participant "RabbitMQ" as MQ
-box "Ingestion-server (Spring Boot)" #FFFFFF
-    participant "EventChangeListener" as Lis
-    participant "ApplyEventChangeService" as Apply
-    participant "JdbcActiveEventRepository\n(ActiveEventRepository)" as JRepo
-end box
+participant "Processing-server\n(EventsController)" as Ctrl
 
 note over A, Http
   Zoner redigeres kun på Edit event (/edit-event/{eventId}); "Edit" ved en zone
   på Active Event åbner den side. Eventet, kortet og tabellen "Zones" vises
-  som i sd-opret-zone ("Vis eventet").
+  som i sd-opret-zone ("Vis eventet" i sd-opret-zone-dashboard).
 end note
 
 == "Edit": navn, kapacitet og evt. område ==
@@ -77,67 +62,16 @@ end
 == Gem zonen ==
 Page -> Http : EditZoneAsync(eventId, zoneId, EditZoneRequestDto(name, area, capacity))
 Http -> Ctrl : PUT /events/{eventId}/zones/{zoneId}
-alt DTO'en er ugyldig (tomt navn, færre end 3 punkter, koordinat uden for gyldigt interval,\nkapacitet under 1)
-    Ctrl --> Http : 400 ValidationProblem (nøgle "Name" / "Area" / "Capacity")
-else DTO'en er gyldig
-    Ctrl -> Svc : EditZoneAsync(eventId, zoneId, name, area.ToDomain(), capacity)
-    Svc -> Repo : GetEventAsync(eventId)
-    alt eventet findes ikke
-        Repo --> Svc : null
-        Svc -->x Ctrl : EventNotFoundException
-        Ctrl --> Http : 404 ProblemDetails ("Event not found")
-    else eventet findes
-        Repo --> Svc : event (med alle zoner)
-        alt eventet har ingen zone med det ID (fx slettet i en anden fane)
-            Svc -->x Ctrl : ZoneNotFoundException
-            Ctrl --> Http : 404 ProblemDetails ("Zone not found")
-        else zonen findes
-            Svc -> B : new Boundary(geoPoints)
-            alt kanterne krydser hinanden
-                B -->x Svc : ArgumentException("area")
-            else
-                Svc -> Z : new Zone(zoneId, name, boundary, capacity)
-                note right of Z
-                  Samme ID, så zonens
-                  historik følger med.
-                end note
-                Svc -> Ev : EditZone(zone)
-                Ev -> B : Perimeter.Contains(zone.Boundary)
-                alt zonen ligger ikke inden for området
-                    Ev -->x Svc : ArgumentException("area")
-                else en anden zone har navnet (uden forskel på store og små bogstaver)
-                    Ev -->x Svc : ArgumentException("name")
-                else
-                    Ev -> Ev : erstatter zonen med samme ID
-                    Ev --> Svc : true
-                    Svc -> Repo : UpdateAsync(event)
-                    Repo -> Repo : CopyFrom: zonens række og hjørner\nopdateres (UPDATE zones, zone_boundaries)
-                    Svc -> Pub : PublishUpdatedAsync(event)
-                    Pub ->> MQ : basic.publish("event-changes", "event.updated")\nEventUpdated med den rettede zone
-                    Svc -> Live : EventChanged(event)
-                    note right of Live
-                      Næste live-snapshot bruger
-                      zonens nye navn og område (ID-26).
-                    end note
-                    Svc --> Ctrl : zone
-                    Ctrl --> Http : 200 ZoneDto
-                end
-            end
-            opt ArgumentException
-                Svc -->x Ctrl : ArgumentException(ParamName)
-                Ctrl --> Http : 400 ValidationProblem (nøgle = ParamName)
-            end
-        end
-    end
-end
-
+ref over Http, Ctrl : sd-rediger-zone-processing
 alt 200 OK
+    Ctrl --> Http : ZoneDto
     Http --> Page : ZoneDto
     Page -> Page : erstatter zonen i tabellen
     Page -> Map : ShowEventAsync(event)
     Map -> JS : showEvent(area, zones)
     Page --> A : zonen med de nye værdier i tabellen og på kortet,\n"Zone "navn" is saved."
 else 400
+    Ctrl --> Http : ValidationProblem
     Http -> Http : nøgler normaliseres ("Name" → "name")
     Http -->x Page : ApiValidationException(errors)
     alt nøgle "name"
@@ -148,12 +82,14 @@ else 400
         Page --> A : "The zone must lie inside the event's saved area,\nand its edges must not cross."
     end
 else 404 "Zone not found"
+    Ctrl --> Http : ProblemDetails ("Zone not found")
     Http -->x Page : ZoneNotFoundException
     Page -> Page : fjerner zonen fra tabellen
     Page -> Map : ShowEventAsync(event)
     Map -> JS : showEvent(area, zones)
     Page --> A : zonen er væk fra tabellen og kortet,\n"Zone "navn" no longer exists."
 else 404 "Event not found"
+    Ctrl --> Http : ProblemDetails ("Event not found")
     Http -->x Page : EventNotFoundException
     Page --> A : navigerer til /events/not-found
 else Api'en kan ikke nås
@@ -176,11 +112,5 @@ alt zonen blev gemt
 else zonen blev ikke gemt, men findes stadig
     Page --> A : felterne (og tegningen) er stadig åbne og kan rettes
 end
-
-== Ingestion-serveren opdaterer eventets zoner ==
-MQ ->> Lis : basic.deliver EventUpdated\n(kø ingestion.event-changes, routing key event.updated)
-Lis -> Apply : eventCreatedOrUpdated(event)
-Apply -> JRepo : createOrReplace(event)
-JRepo -> JRepo : DELETE FROM zones WHERE event_id = eventId,\nINSERT zonerne igen
 
 @enduml

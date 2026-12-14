@@ -6,7 +6,7 @@ Architecture, rules and open items for CrowdControl (SEP3). Loaded in every sess
 >
 > **Sprint 6 is done** (ID-37, 38: history, merged, §9.19; the review of all code and docs is merged too, PR #93, §9.20). **The next sprint is not known here: ask the user which stories it holds (and their Jira subtasks) before starting anything** (§10).
 >
-> **First in every session:** `git fetch`, merge `origin/main` into your branch, then `git log --stat <last checked>..origin/main -- processing-server/src dashboard/src ingestion-server mobile-app contracts`; for each commit that changes something a diagram describes (controllers, endpoints, services, ports, pages, components, `contracts/`, tables, RabbitMQ messages), add it to the story's list. Last checked: `df1ec74` (2026-12-11); the diagrams match the code up to there.
+> **First in every session:** `git fetch`, merge `origin/main` into your branch, then `git log --stat <last checked>..origin/main -- processing-server/src dashboard/src ingestion-server mobile-app contracts`; for each commit that changes something a diagram describes (controllers, endpoints, services, ports, pages, components, `contracts/`, tables, RabbitMQ messages), add it to the story's list. Last checked: `d12caff` (2026-12-14); the diagrams match the code up to there.
 >
 > **Open items:**
 > - **Jira:** sprint 4–6 stories and subtasks can go to Done (ID-20, 26; ID-34, 19, 27, 30, 31, 32, ID-230; ID-37, 38: ask for their subtasks); copy the story texts approved on 2026-12-10 (incl. ID-37 reworded, §9.19) from `user-stories.md` into Jira (`decisions.md` §9.18).
@@ -30,7 +30,8 @@ Architecture, rules and open items for CrowdControl (SEP3). Loaded in every sess
 > - Render every changed file into the scratchpad and look at the PNG: PlantUML with `java -DPLANTUML_LIMIT_SIZE=16384 -jar <plantuml.jar> -tpng -o <scratchpad> <file>.puml` (no jar? download `net.sourceforge.plantuml:plantuml-mit` from Maven Central into the scratchpad; Graphviz is needed for the class diagrams' right-angle lines, set `GRAPHVIZ_DOT` if `dot` is not on the PATH), drawio with draw.io's `-x -f png`. Commit PNGs only where the folder already has them.
 > - **Astah (`.asta`)** is edited with the Astah API (a small Java program with Astah's JRE: `ProjectAccessor.open`, `TransactionManager`, `BasicModelEditor`/`ClassDiagramEditor`, `save`; delete the `.asta.bak`) and rendered with `astah-command -image all`. Links get `line.shape` = `line_right_angle`, or corner points with `setAllPoints`. C4 level 4 is drawn in Astah as UML class diagrams.
 > - **Both class diagrams are kept and must match, one diagram per layer** (§9.23): the `klassediagram-*.puml` files and the diagrams of the same title in `class-diagram.asta`. A class is defined once, in its layer; a relation is drawn in the diagram of the class it starts from; classes from other layers are shown by name in grey packages. Implemented interfaces are realizations.
-> - **EER and GR** follow the team's notation (EER: natural keys `{PK}`/`{PPK}`; GR: keys and `{FK}` as constraints) and mirror main-db, not the code: change only what the database changed, never the notation; ask before touching keys, weak entities or multiplicities.
+> - **Sequence diagrams** (§9.23): folders by topic; a flow through dashboard and processing-server is split into `<name>-dashboard` and `<name>-processing`; what another SD shows is a `ref`, not repeated.
+- **EER and GR** follow the team's notation (EER: natural keys `{PK}`/`{PPK}`; GR: keys and `{FK}` as constraints) and mirror main-db, not the code: change only what the database changed, never the notation; ask before touching keys, weak entities or multiplicities.
 
 ---
 

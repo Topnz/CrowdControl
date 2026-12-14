@@ -1,5 +1,5 @@
 @startuml sd-foerste-login
-!include ../../styles/astah-style.iuml
+!include ../../../styles/astah-style.iuml
 title SD: Skift kodeord ved første login (ID-31, UC7 Log ind & administrér konto)
 
 actor "Arrangør" as A

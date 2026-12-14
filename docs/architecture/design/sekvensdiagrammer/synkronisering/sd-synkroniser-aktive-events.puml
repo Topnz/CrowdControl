@@ -1,5 +1,5 @@
 @startuml sd-synkroniser-aktive-events
-!include ../../styles/astah-style.iuml
+!include ../../../styles/astah-style.iuml
 title SD: Ingestion-server henter aktive events ved opstart
 
 participant "Spring" as Spring
