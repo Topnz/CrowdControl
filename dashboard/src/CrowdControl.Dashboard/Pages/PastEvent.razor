@@ -37,7 +37,7 @@ else
     <header class="cc-page-header">
         <div>
             <h1>@currentEvent.Name</h1>
-            <p class="cc-page-header__subtitle">@Format(currentEvent.StartTime) – @Format(currentEvent.EndTime)@(currentEvent.EndTime > DateTime.UtcNow ? " · still running, history so far" : "")</p>
+            <p class="cc-page-header__subtitle">@Format(currentEvent.StartTime) – @Format(currentEvent.EndTime)@HistoryCalendar.Status(currentEvent, DateTime.UtcNow)</p>
         </div>
         @* Not on the Balsamiq board: ended events can be deleted too, with their history (ID-35, §9.9) *@
         <div class="cc-actions">

@@ -36,6 +36,16 @@ public class HistoryCalendarTests
     }
 
     [Fact]
+    public void Status_SaysWhetherTheEventHasStartedOrStillRuns()
+    {
+        Assert.Equal(" · not started yet", HistoryCalendar.Status(Festival, Festival.StartTime.AddMinutes(-1)));
+        Assert.Equal(" · still running, history so far", HistoryCalendar.Status(Festival, Festival.StartTime));
+        Assert.Equal(" · still running, history so far", HistoryCalendar.Status(Festival, Festival.EndTime.AddTicks(-1)));
+        Assert.Equal("", HistoryCalendar.Status(Festival, Festival.EndTime));
+        Assert.Equal("", HistoryCalendar.Status(Festival, LongAfter));
+    }
+
+    [Fact]
     public void Days_WhileTheEventRuns_StopAtNow()
     {
         IReadOnlyList<HistoryDay> days = HistoryCalendar.Days(Festival, new DateTime(2026, 7, 1, 23, 0, 0, DateTimeKind.Utc), Danish);
