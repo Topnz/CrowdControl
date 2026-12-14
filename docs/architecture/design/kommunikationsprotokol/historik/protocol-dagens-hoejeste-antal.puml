@@ -1,0 +1,23 @@
+@startuml protocol-dagens-hoejeste-antal
+!include ../../../styles/astah-style.iuml
+title Dagens højeste antal (ID-37)
+
+participant "Dashboard" as Dash
+participant "Processing-server" as Proc
+
+Dash -> Proc : 1: HTTP GET /events/{eventId}/history/peaks?from={dagens start}&to={dagens slut}
+alt eventet findes, og from er mindre end to
+    Proc --> Dash : 2: HTTP 200 OK JSON HistoryPeaks(eventId, event: Peak(participantCount, timestamp)?,\nzones: List<ZonePeak(zoneId, participantCount, timestamp)>)
+else from eller to mangler, er ikke et tidspunkt, eller to ≤ from
+    Proc --> Dash : 2: HTTP 400 Bad Request JSON ValidationProblemDetails(errors: { "from": [...] } / { "to": [...] })
+else eventet findes ikke
+    Proc --> Dash : 2: HTTP 404 Not Found JSON ProblemDetails(title: "Event not found", status, detail)
+end
+
+note over Dash, Proc
+  Perioden går fra og med "from" til "to", men inkluderer ikke "to".
+  En tom periode giver event = null.
+  Ved lige højeste antal er Peak det tidligste tidspunkt.
+end note
+
+@enduml

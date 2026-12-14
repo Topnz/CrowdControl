@@ -1,0 +1,26 @@
+@startuml protocol-opret-event
+!include ../../../styles/astah-style.iuml
+title Opret event (ID-13, ID-23)
+
+participant "Dashboard" as Dash
+participant "Processing-server" as Proc
+participant "RabbitMQ" as MQ
+participant "Ingestion-server" as Ing
+
+Dash -> Proc : 1: HTTP POST /events JSON CreateEventRequest(name, startTime,\nendTime, sendIntervalSeconds, area)
+alt eventet er gyldigt
+    Proc --> Dash : 2: HTTP 201 Created, Location: /events/{eventId}\nJSON Event(eventId, name, startTime, endTime, sendIntervalSeconds, area, zones)
+    Proc ->> MQ : 2.1: AMQP basic.publish("event-changes", "event.created")\nJSON EventCreated(eventId, name, startTime, endTime,\nsendIntervalSeconds, area, zones)
+    MQ ->> Ing : 2.2: AMQP basic.deliver(deliveryTag) JSON EventCreated(...)
+    Ing ->> MQ : 2.3: AMQP basic.ack(deliveryTag)
+else ugyldige data (fx endTime ikke i fremtiden, færre end 3 punkter)
+    Proc --> Dash : 2: HTTP 400 Bad Request JSON ValidationProblemDetails(title, status, errors)
+end
+
+note over MQ, Ing
+  Topic exchange "event-changes" → kø "ingestion.event-changes" ("event.*").
+  Publiceres, når eventet er gemt. RabbitMQ nede: fejlen logges, og
+  ingestion-serveren henter eventet ved næste opstart.
+end note
+
+@enduml

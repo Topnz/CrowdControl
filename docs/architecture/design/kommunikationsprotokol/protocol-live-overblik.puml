@@ -19,13 +19,11 @@ loop hvert 3. sekund
 end
 
 note over Dash, Proc
-  Ét snapshot pr. igangværende event, sendt til alle dashboards.
-  count er antal deltagere nu: hver deltager tælles én gang ved sin
-  seneste position, højst 2 × sendeintervallet gammel (mindst 30 s).
-  zones indeholder kun eventets egne zoner, også en zone oprettet
-  for et øjeblik siden og zoner med 0 deltagere (ID-20, ID-26).
-  Dashboardet beholder kun snapshots, hvis eventName er sidens event,
-  og finder zonernes antal ved navn (v1 har ingen zoneId).
+  Sendes til alle forbundne dashboards.
+  count er antal deltagere, hvis seneste position er modtaget
+  inden for 2 × eventets sendeinterval, dog aldrig under 30 s.
+  Hver deltager tælles én gang.
+  Zoner med 0 deltagere kommer også med.
 end note
 
 opt forbindelsen afbrydes (fx Api'en genstartes)

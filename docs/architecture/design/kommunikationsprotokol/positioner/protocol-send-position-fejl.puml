@@ -1,5 +1,5 @@
 @startuml protocol-send-position-fejl
-!include ../../styles/astah-style.iuml
+!include ../../../styles/astah-style.iuml
 title Send position_Fejl
 
 participant "Mobil-app" as App
@@ -13,7 +13,7 @@ else ukendt event, eller eventet er afsluttet
     Ing --> App : 2: HTTP 404 Not Found JSON ProblemDetail(status, detail)
 end
 
-note right of Ing : Mobil-appen starter ikke delingen.\n400 er Springs standard-fejl (application/json);\n404, 422 og 429 er ProblemDetail\n(application/problem+json).
+note right of Ing : Ved fejl starter mobil-appen\nikke delingen.
 
 == Send position ==
 App -> Ing : 3: HTTP POST /positions JSON PositionRequest(sessionId, eventId,\nlatitude, longitude, accuracy, timestamp)
@@ -27,6 +27,6 @@ else uden for eventets område eller tidsrum
     Ing --> App : 4: HTTP 422 Unprocessable Content JSON ProblemDetail(status, detail)
 end
 
-note right of Ing : Hvis positionen afvises, sendes den\nikke videre til RabbitMQ.\nServeren tjekker i rækkefølgen\n400 → 422 (ukendt event) → 429\n→ 422 (område/tidsrum).\nEn position, der afvises med 422 for\nområde/tidsrum, tæller med i grænsen.
+note right of Ing : Hvis positionen afvises, sendes den\nikke videre til RabbitMQ.\nServeren tjekker i den viste rækkefølge.\nEn position, der afvises med 422 for\nområde/tidsrum, tæller stadig med i\nrate limit (429), da den tjekkes først.
 
 @enduml

@@ -1,0 +1,15 @@
+@startuml protocol-synkroniser-events
+!include ../../../styles/astah-style.iuml
+title Synkronisér aktive events ved opstart (ID-23, ID-35)
+
+participant "Ingestion-server" as Ing
+participant "Processing-server" as Proc
+
+Ing -> Proc : 1: HTTP GET /events/active
+Proc --> Ing : 2: HTTP 200 JSON List<Event(eventId, name, startTime, endTime,\nsendIntervalSeconds, area, zones)>
+
+note over Ing, Proc
+  Gemte events, som ikke er i listen, slettes (ID-35).
+end note
+
+@enduml
