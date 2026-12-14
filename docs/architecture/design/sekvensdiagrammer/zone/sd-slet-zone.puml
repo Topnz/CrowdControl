@@ -54,7 +54,7 @@ alt Api'en svarer
             Svc --> Ctrl
             Ctrl --> Api : 204 No Content
             Api --> Btn
-        else eventet har ingen zone med det ID (fx slettet i en anden fane)
+        else eventet har ingen zone med det ID
             Ev --> Svc : false
             Svc -->x Ctrl : ZoneNotFoundException
             Ctrl --> Api : 404 ProblemDetails ("Zone not found")

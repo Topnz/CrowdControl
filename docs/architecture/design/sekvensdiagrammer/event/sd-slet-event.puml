@@ -45,7 +45,7 @@ alt Api'en svarer
         Svc --> Ctrl
         Ctrl --> Api : 204 No Content
         Api --> Btn
-    else eventet fandtes ikke (fx slettet i en anden fane)
+    else eventet fandtes ikke
         Repo --> Svc : false
         Svc -->x Ctrl : EventNotFoundException
         Ctrl --> Api : 404 ProblemDetails ("Event not found")

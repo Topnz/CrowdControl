@@ -61,7 +61,7 @@ loop for hvert snapshot
         Area --> Page : "Event area N"
         Page -> Map : UpdateAreaLabelAsync("Event area N")
         Map -> JS : updateAreaLabel("Event area N")
-        Page --> A : zonernes labels, fx "Stjernescenen" over "2000/6000",\nog "Event area N" over områdets nordligste hjørne
+        Page --> A : zonernes labels med navnet over "antal/kapacitet",\nog "Event area N" over områdets nordligste hjørne
     else et andet events snapshot, eller eventet er ikke i gang
         Page -> Page : ignoreres
     end

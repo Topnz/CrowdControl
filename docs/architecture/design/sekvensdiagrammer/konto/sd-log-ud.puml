@@ -11,7 +11,6 @@ box "Dashboard (Blazor WebAssembly)" #FFFFFF
     participant "CapacityBadgeService" as Svc
     participant "CapacityBadges" as Badges
     participant "SignalRHeatmapFeed\n(IHeatmapFeed)" as Feed
-    participant "MainLayout" as Layout
 end box
 box "Processing-server (ASP.NET Core)" #FFFFFF
     participant "HeatmapHub" as Hub
@@ -48,20 +47,6 @@ else arrangøren klikker "Cancel"
     Dialog -> Nav : OnCancel
     Nav --> A : den samme side (stadig logget ind)
 end
-
-== Senere: en side åbnes uden at logge ind ==
-A -> Layout : åbner fx /settings
-Layout -> Auth : IsSignedIn()
-Auth -> Store : GetAsync()
-Store --> Auth : null
-Auth --> Layout : false
-Layout --> A : siden "Sign in" med returnUrl
-
-== Arrangøren logger ind igen (sd-log-ind-dashboard) ==
-Nav -> Svc : StartAsync()
-Svc -> Feed : SnapshotReceived += OnSnapshotAsync
-Svc -> Feed : StartAsync()
-Feed -> Hub : ny forbindelse med det nye token
 
 note over Store, Feed
   Når Api'et svarer 401 på et kald med token, rydder SessionExpirationNotifier

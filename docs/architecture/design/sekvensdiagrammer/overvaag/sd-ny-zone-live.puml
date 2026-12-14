@@ -22,15 +22,12 @@ Svc -> Monitor : EventChanged(event)
 Monitor -> Monitor : gemmer eventet med den nye zone
 Editor --> A : "Zone "navn" is saved."
 
-== Næste snapshot (højst 3 sekunder efter) ==
-ref over Feed, Monitor : sd-live-snapshot: den nye zone tæller de deltagere,\nder står i den nu, da deres seneste positioner allerede er gemt
-
 == Active Event viser zonen ==
 Feed -> Page : SnapshotReceived(snapshot)
 Page -> ZS : IsFor(event, snapshot)
 alt snapshot for sidens event
     Page -> ZS : ZonesDiffer(event, snapshot)
-    opt zonen er oprettet et andet sted (fx i en anden fane)
+    opt zonen er oprettet et andet sted
         Page -> Http : GetEventAsync(eventId)\n(én gang pr. sæt zonenavne)
         Http --> Page : EventDto med den nye zone
         Page -> Page : tegner zonerne på kortet igen

@@ -14,7 +14,7 @@ end box
 participant "Processing-server" as Proc
 
 == Arrangøren åbner en side uden at være logget ind ==
-A -> Layout : åbner fx /events/{eventId}
+A -> Layout : åbner en side
 Layout -> Auth : IsSignedIn()
 Auth -> Store : GetAsync()
 Store --> Auth : null (ingen session, eller den er udløbet)
@@ -53,11 +53,11 @@ else et felt er tomt
     Page --> A : "Enter your username" / "Enter your password"
 end
 
-== Senere kald sender tokenet ==
+== Kald efter login sender tokenet ==
 Handler -> Store : GetTokenAsync()
 Store --> Handler : token
-Handler -> Proc : fx GET /events\nAuthorization: Bearer <token>
-ref over Handler, Proc : sd-log-ind-processing ("Senere kald")
+Handler -> Proc : et kald med\nAuthorization: Bearer <token>
+ref over Handler, Proc : sd-log-ind-processing ("Kald efter login sender tokenet")
 alt tokenet er gyldigt
     Proc --> Handler : svaret fra controlleren
 else 401

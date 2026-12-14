@@ -3,10 +3,12 @@
 title SD: Deltageren giver samtykke, og appen henter sendeintervallet (ID-14, ID-29)
 
 actor "Deltager (app.js)" as D
-participant "Spring" as Spring
-participant "EventInfoController" as InfoCtrl
-participant "GetEventInfoService" as Info
-participant "ActiveEventRepository" as Repo
+box "Ingestion-server (Spring Boot)" #FFFFFF
+    participant "Spring" as Spring
+    participant "EventInfoController" as InfoCtrl
+    participant "GetEventInfoService" as Info
+    participant "ActiveEventRepository" as Repo
+end box
 
 note over D, Spring : Opstart og hentning af aktive events:\nse sd-ingestion-opstart og sd-synkroniser-aktive-events.
 
@@ -41,7 +43,5 @@ else 404
 else anden fejl
     D -> D : "Der skete en fejl. Prøv at genindlæse siden.";\nknappen aktiveres igen
 end
-
-note over Spring, InfoCtrl : Exceptions bliver til ProblemDetail i RestExceptionHandler.
 
 @enduml

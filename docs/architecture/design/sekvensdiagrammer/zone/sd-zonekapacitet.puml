@@ -56,7 +56,7 @@ alt tallene er ændret
         Svc -> Badges : For(event)
         Badges --> Nav : ZoneWarnings (0 og 0 før første snapshot)
     end
-    Nav --> A : gul cirkel med NearlyFull og rød med OverCapacity\n(ingen cirkel ved 0), fx "2 zones at 90 % of capacity or more"
+    Nav --> A : gul cirkel med NearlyFull og rød med OverCapacity\n(ingen cirkel ved 0)
 else tallene er de samme som sidst for eventet (fundet ved navn)
     Badges --> Svc : false
 end

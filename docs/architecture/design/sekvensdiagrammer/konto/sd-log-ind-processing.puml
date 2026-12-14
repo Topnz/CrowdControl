@@ -41,8 +41,8 @@ else forkert kodeord eller ukendt brugernavn
     Ctrl --> Dash : 401 ProblemDetails\n("Wrong username or password")
 end
 
-== Senere kald ==
-Dash -> Bearer : fx GET /events\nAuthorization: Bearer <token>
+== Kald efter login sender tokenet ==
+Dash -> Bearer : et kald med\nAuthorization: Bearer <token>
 alt tokenet er gyldigt
     Bearer -> Ctrl : kaldet går videre til controlleren
     Ctrl --> Dash : svaret fra controlleren

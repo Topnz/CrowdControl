@@ -58,7 +58,7 @@ alt DTO'en er gyldig
                 Svc -->x Ctrl : ArgumentException(ParamName)
                 Ctrl --> Http : 400 ValidationProblem (nøgle = ParamName)
             end
-        else eventet har ingen zone med det ID (fx slettet i en anden fane)
+        else eventet har ingen zone med det ID
             Svc -->x Ctrl : ZoneNotFoundException
             Ctrl --> Http : 404 ProblemDetails ("Zone not found")
         end

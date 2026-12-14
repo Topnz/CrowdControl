@@ -40,7 +40,7 @@ end
 
 == Hvert 3. sekund ==
 Broadcaster -> Overview : TakeSnapshotsAsync(now)\n(ny DI-scope pr. tick)
-loop for hvert event med positioner, som monitoren ikke kender (fx efter genstart)
+loop for hvert event med positioner, som monitoren ikke kender
     Overview -> Repo : GetEventAsync(eventId)
     alt eventet findes
         Overview -> Monitor : EventChanged(event)

@@ -3,12 +3,14 @@
 title SD: Deltageren deler sin position (ID-16, ID-18, ID-21, ID-22, ID-28)
 
 actor "Deltager (app.js)" as D
-participant "Spring" as Spring
-participant "PositionController" as Ctrl
-participant "ReceivePositionService" as Svc
-participant "ActiveEventRepository" as Repo
-participant "InMemoryRateLimiter" as RL
-participant "PositionPublisher" as Pub
+box "Ingestion-server (Spring Boot)" #FFFFFF
+    participant "Spring" as Spring
+    participant "PositionController" as Ctrl
+    participant "ReceivePositionService" as Svc
+    participant "ActiveEventRepository" as Repo
+    participant "InMemoryRateLimiter" as RL
+    participant "PositionPublisher" as Pub
+end box
 
 ref over D, Spring : sd-hent-sendeinterval (samtykke, GET /events/{eventId}, sessionId)
 
@@ -61,8 +63,6 @@ loop hvert sendeinterval, til deltageren stopper, eller eventet slutter
         D -> D : "Deler ikke", "Kunne ikke finde din position. Prøver igen."
     end
 end
-note over Spring, Ctrl : Exceptions bliver til ProblemDetail i RestExceptionHandler.
-
 opt "Stop deling" (ID-18)
     D -> D : stopSharing("Du har stoppet delingen.")
 end
