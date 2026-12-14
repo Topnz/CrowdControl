@@ -1,0 +1,24 @@
+@startuml protocol-tidspunkter-i-en-time
+!include ../../../styles/astah-style.iuml
+title Tidspunkterne i en time (ID-37)
+
+participant "Dashboard" as Dash
+participant "Processing-server" as Proc
+
+Dash -> Proc : 1: HTTP GET /events/{eventId}/history?from={timens start}&to={timens slut}
+alt eventet findes, og from er mindre end to
+    Proc --> Dash : 2: HTTP 200 OK JSON EventHistory(eventId, entries: List<HistoryEntry(timestamp,\nparticipantCount, zones: List<ZoneCount(zoneId, participantCount)>)>)
+else from eller to mangler, er ikke et tidspunkt, eller to ≤ from
+    Proc --> Dash : 2: HTTP 400 Bad Request JSON ValidationProblemDetails(errors: { "from": [...] } / { "to": [...] })
+else eventet findes ikke
+    Proc --> Dash : 2: HTTP 404 Not Found JSON ProblemDetails(title: "Event not found", status, detail)
+end
+
+note over Dash, Proc
+  Perioden går fra og med "from" til "to", men inkluderer ikke "to".
+  History entries er sorteret efter timestamp (ét pr. sendeinterval, mens eventet kørte).
+  Zoner med 0 participants kommer også med i zones.
+  En tom periode giver entries = [].
+end note
+
+@enduml

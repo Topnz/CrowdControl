@@ -1,0 +1,15 @@
+@startuml protocol-aabn-afsluttet-event
+!include ../../../styles/astah-style.iuml
+title Åbn et afsluttet event (ID-38)
+
+participant "Dashboard" as Dash
+participant "Processing-server" as Proc
+
+Dash -> Proc : 1: HTTP GET /events/{eventId}
+alt eventet findes
+    Proc --> Dash : 2: HTTP 200 OK JSON Event(eventId, name, startTime, endTime,\nsendIntervalSeconds, area, zones: List<Zone(zoneId, name, area, capacity)>)
+else eventet findes ikke
+    Proc --> Dash : 2: HTTP 404 Not Found JSON ProblemDetails(title: "Event not found", status, detail)
+end
+
+@enduml

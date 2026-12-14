@@ -13,7 +13,7 @@ since the event must be saved first. Active Event's "Add zone" opens the same pa
 | Story | ID-25 "Som Arrangør, ønsker jeg at kunne oprette zoner til mit event …" (epic ID-8, UC4) |
 | Acceptance criteria | AC1: the organizer can create one or more zones for an event. AC2: each zone can get a name. AC3: the zones are drawn inside the event's area on the map. |
 | Decisions tested | §9.3 in `CLAUDE.md`: 2 (inside = corners inside and no edge crossing out; the edge counts as inside), 3 (zones may overlap), 4 (unique names ignoring case), 10 (edges must not cross) |
-| Diagrams | `analyse/ssd/ssd-opret-zone.puml`, `design/sekvensdiagrammer/sd-opret-zone.puml`, `design/kommunikationsprotokol/protocol-opret-zone.puml`, `design/c4/c4-processing-opret-zone.asta` |
+| Diagrams | `analyse/ssd/ssd-opret-zone.puml`, `design/sekvensdiagrammer/sd-opret-zone.puml`, `design/kommunikationsprotokol/zoner/protocol-opret-zone.puml`, `design/c4/c4-processing-opret-zone.asta` |
 | Out of scope | Zone counts on the live overview (ID-20, ID-26), capacity (ID-27: leave "Max capacity" empty), editing zones (ID-34), deleting zones (ID-36) |
 
 ## 1. Setup

@@ -1,5 +1,5 @@
 @startuml protocol-rediger-zone
-!include ../../styles/astah-style.iuml
+!include ../../../styles/astah-style.iuml
 title Redigér zone (ID-34)
 
 participant "Dashboard" as Dash
@@ -13,7 +13,7 @@ alt zonen er gyldig
     Proc ->> MQ : 2.1: AMQP basic.publish("event-changes", "event.updated")\nJSON EventUpdated(eventId, name, startTime, endTime,\nsendIntervalSeconds, area, zones) med den rettede zone
     MQ ->> Ing : 2.2: AMQP basic.deliver(deliveryTag) JSON EventUpdated(...)
     Ing ->> MQ : 2.3: AMQP basic.ack(deliveryTag)
-else ugyldige data, zonen ligger uden for eventets område,\nkanterne krydser hinanden, eller en anden zone har navnet
+else ugyldige data (fx færre end 3 hjørner), zonen ligger uden for eventets område,\nkanterne krydser hinanden, eller en anden zone har navnet
     Proc --> Dash : 2: HTTP 400 Bad Request JSON ValidationProblemDetails(title, status,\nerrors: { "name": [...] }, { "area": [...] } og/eller { "capacity": [...] })
 else eventet har ingen zone med det ID (fx slettet i mellemtiden)
     Proc --> Dash : 2: HTTP 404 Not Found JSON ProblemDetails(title: "Zone not found", status, detail)
@@ -22,21 +22,14 @@ else eventet findes ikke
 end
 
 note over Dash, Proc
-  Content-Type: application/json (fejl: application/problem+json).
-  {eventId} og {zoneId} skal være GUID'er.
-  Hele zonen sendes i ét kald, når der klikkes "Confirm": navn og kapacitet fra
-  felterne, og det nye område, hvis zonen er tegnet om ("Redraw"), ellers det
-  gemte område. capacity er valgfri:
-  et heltal ≥ 1, eller null/udeladt for ingen kapacitet.
-  area er mindst 3 hjørner; første hjørne gentages ikke til sidst.
-  Zonen beholder sit zoneId, så dens historik følger med. Navnet må være
-  zonens eget, men ikke en anden zones (uden forskel på store og små bogstaver).
+  Hjørnerne står i tegnerækkefølge.
+  capacity er et heltal ≥ 1, eller null for ingen kapacitet.
+  Navne sammenlignes uden forskel på store og små bogstaver.
 end note
 
 note over MQ, Ing
-  EventUpdated indeholder hele eventet uden kapacitet (ID-27),
-  og ingestion-serveren erstatter sine zoner. Går beskeden
-  tabt, retter opstartens GET /events/active det.
+  Zonerne i EventUpdated har ingen kapacitet (ID-27).
+  Går beskeden tabt, retter opstartens GET /events/active det.
 end note
 
 @enduml
