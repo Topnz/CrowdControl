@@ -127,7 +127,7 @@ Hvert krav er desuden knyttet til de user stories, det understøtter.
 #figure(
   table(
     columns: (auto, 1fr, auto),
-    [ID], [Krav], [Relation],
+    table.header([ID], [Krav], [Relation]),
     table.cell(colspan: 3)[*U – Usability*],
     [NFR-U1], [Mobil-appen kan bruges på en smartphone-skærm fra 360 px bredde uden zoom og uden at installere noget.], [ID-14],
     [NFR-U2], [Delingsstatus ("Starter deling …", "Deler position" eller "Deler ikke") er synlig hele tiden og opdateres inden for 2 sekunder efter en ændring.], [ID-22],
