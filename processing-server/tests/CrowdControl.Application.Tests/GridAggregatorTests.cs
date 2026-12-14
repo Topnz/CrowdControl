@@ -6,6 +6,64 @@ namespace CrowdControl.Application.Tests;
 public class GridAggregatorTests
 {
     [Fact]
+    public void GetSnapshot_NoPositions_GivesNoCellsAndZeroInEveryZone()
+    {
+        GridAggregator aggregator = new GridAggregator(CreateTestEvent());
+
+        HeatmapSnapshot snapshot = aggregator.GetSnapshot();
+
+        Assert.Empty(snapshot.Cells);
+        ZoneCount zone = Assert.Single(snapshot.Zones);
+        Assert.Equal(0, zone.Count);
+    }
+
+    // The grid starts in the area's south-west corner, so a position there is in cell (0, 0)
+    [Fact]
+    public void Add_OnePositionInTheSouthWestCorner_GivesCellZeroZeroWithCountOne()
+    {
+        GridAggregator aggregator = new GridAggregator(CreateTestEvent());
+
+        aggregator.Add(0, 0);
+
+        GridCell cell = Assert.Single(aggregator.GetSnapshot().Cells);
+        Assert.Equal((0, 0, 1), (cell.X, cell.Y, cell.Count));
+    }
+
+    // A position exactly on a cell's south or west edge belongs to that cell, not the one before it
+    [Fact]
+    public void Add_PositionsJustBeforeAndOnACellEdge_GoInNeighbouringCells()
+    {
+        GridAggregator aggregator = new GridAggregator(CreateTestEvent(), cellSizeLat: 0.001, cellSizeLon: 0.002);
+
+        aggregator.Add(0.000999, 0.001999);
+        aggregator.Add(0.001, 0.002);
+
+        List<GridCell> cells = aggregator.GetSnapshot().Cells.OrderBy(cell => cell.X).ToList();
+        Assert.Equal(2, cells.Count);
+        Assert.Equal((0, 0), (cells[0].X, cells[0].Y));
+        Assert.Equal((1, 1), (cells[1].X, cells[1].Y));
+    }
+
+    // The origin is the bounding box's south-west corner, also when no corner of the area lies there
+    [Fact]
+    public void GetSnapshot_AreaWithoutASouthWestCorner_HasItsOriginInTheBoundingBoxsCorner()
+    {
+        DateTime start = new DateTime(2026, 7, 1, 10, 0, 0, DateTimeKind.Utc);
+        Boundary triangle = new Boundary(new List<GeoPoint>
+        {
+            new GeoPoint { Latitude = 55.0, Longitude = 12.005 },
+            new GeoPoint { Latitude = 55.01, Longitude = 12.01 },
+            new GeoPoint { Latitude = 55.005, Longitude = 12.0 }
+        });
+        GridAggregator aggregator = new GridAggregator(new Event("Trekant", start, start.AddHours(12), 10, triangle));
+
+        HeatmapSnapshot snapshot = aggregator.GetSnapshot();
+
+        Assert.Equal(55.0, snapshot.MinLat);
+        Assert.Equal(12.0, snapshot.MinLon);
+    }
+
+    [Fact]
     public void Add_TwoPositionsInSameCell_GivesOneCellWithCountTwo()
     {
         GridAggregator aggregator = new GridAggregator(CreateTestEvent());
