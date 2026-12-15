@@ -99,17 +99,17 @@
         </mxCell>
         <mxCell id="l33" value="Indeholder ▶" style="edgeLabel;html=1;resizable=0;labelBackgroundColor=none;fontColor=#000000;" vertex="1" connectable="0" parent="e32">
           <mxGeometry x="0.00" relative="1" as="geometry">
-            <mxPoint x="0" y="14" as="offset"/>
+            <mxPoint x="-37" y="-4" as="offset"/>
           </mxGeometry>
         </mxCell>
         <mxCell id="l34" value="1" style="edgeLabel;html=1;resizable=0;labelBackgroundColor=none;fontColor=#000000;" vertex="1" connectable="0" parent="e32">
-          <mxGeometry x="-0.75" relative="1" as="geometry">
-            <mxPoint x="0" y="-12" as="offset"/>
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="18" y="-22" as="offset"/>
           </mxGeometry>
         </mxCell>
         <mxCell id="l35" value="0..*" style="edgeLabel;html=1;resizable=0;labelBackgroundColor=none;fontColor=#000000;" vertex="1" connectable="0" parent="e32">
-          <mxGeometry x="0.75" relative="1" as="geometry">
-            <mxPoint x="0" y="-12" as="offset"/>
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="-23" y="-22" as="offset"/>
           </mxGeometry>
         </mxCell>
         <mxCell id="e36" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#000000;startArrow=none;endArrow=diamondThin;endFill=1;endSize=14;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="c24" target="c7">
@@ -117,17 +117,17 @@
         </mxCell>
         <mxCell id="l37" value="Registreret for ▲" style="edgeLabel;html=1;resizable=0;labelBackgroundColor=none;fontColor=#000000;labelPosition=right;align=left;" vertex="1" connectable="0" parent="e36">
           <mxGeometry x="0.00" relative="1" as="geometry">
-            <mxPoint x="10" y="0" as="offset"/>
+            <mxPoint x="8" y="0" as="offset"/>
           </mxGeometry>
         </mxCell>
-        <mxCell id="l38" value="0..*" style="edgeLabel;html=1;resizable=0;labelBackgroundColor=none;fontColor=#000000;labelPosition=left;align=right;" vertex="1" connectable="0" parent="e36">
-          <mxGeometry x="-0.75" relative="1" as="geometry">
-            <mxPoint x="-10" y="0" as="offset"/>
+        <mxCell id="l38" value="0..*" style="edgeLabel;html=1;resizable=0;labelBackgroundColor=none;fontColor=#000000;" vertex="1" connectable="0" parent="e36">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="-23" y="-22" as="offset"/>
           </mxGeometry>
         </mxCell>
-        <mxCell id="l39" value="1" style="edgeLabel;html=1;resizable=0;labelBackgroundColor=none;fontColor=#000000;labelPosition=left;align=right;" vertex="1" connectable="0" parent="e36">
-          <mxGeometry x="0.75" relative="1" as="geometry">
-            <mxPoint x="-10" y="0" as="offset"/>
+        <mxCell id="l39" value="1" style="edgeLabel;html=1;resizable=0;labelBackgroundColor=none;fontColor=#000000;" vertex="1" connectable="0" parent="e36">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="-16" y="-4" as="offset"/>
           </mxGeometry>
         </mxCell>
         <mxCell id="e40" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#000000;startArrow=none;endArrow=diamondThin;endFill=1;endSize=14;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="c28" target="c17">
@@ -135,17 +135,17 @@
         </mxCell>
         <mxCell id="l41" value="Registreret for ▲" style="edgeLabel;html=1;resizable=0;labelBackgroundColor=none;fontColor=#000000;labelPosition=right;align=left;" vertex="1" connectable="0" parent="e40">
           <mxGeometry x="0.00" relative="1" as="geometry">
-            <mxPoint x="10" y="0" as="offset"/>
+            <mxPoint x="8" y="0" as="offset"/>
           </mxGeometry>
         </mxCell>
-        <mxCell id="l42" value="0..*" style="edgeLabel;html=1;resizable=0;labelBackgroundColor=none;fontColor=#000000;labelPosition=left;align=right;" vertex="1" connectable="0" parent="e40">
-          <mxGeometry x="-0.75" relative="1" as="geometry">
-            <mxPoint x="-10" y="0" as="offset"/>
+        <mxCell id="l42" value="0..*" style="edgeLabel;html=1;resizable=0;labelBackgroundColor=none;fontColor=#000000;" vertex="1" connectable="0" parent="e40">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="-23" y="-22" as="offset"/>
           </mxGeometry>
         </mxCell>
-        <mxCell id="l43" value="1" style="edgeLabel;html=1;resizable=0;labelBackgroundColor=none;fontColor=#000000;labelPosition=left;align=right;" vertex="1" connectable="0" parent="e40">
-          <mxGeometry x="0.75" relative="1" as="geometry">
-            <mxPoint x="-10" y="0" as="offset"/>
+        <mxCell id="l43" value="1" style="edgeLabel;html=1;resizable=0;labelBackgroundColor=none;fontColor=#000000;" vertex="1" connectable="0" parent="e40">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="-16" y="-4" as="offset"/>
           </mxGeometry>
         </mxCell>
       </root>

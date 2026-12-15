@@ -66,6 +66,7 @@ def copy_docs():
         shutil.rmtree(OUT)
     shutil.copytree(ROOT / "docs", OUT, ignore=shutil.ignore_patterns("*.bak"))
     shutil.copytree(HERE / "stylesheets", OUT / "stylesheets")
+    shutil.copytree(HERE / "javascripts", OUT / "javascripts")
     # The dashboard's logo mark and Inter font (with its licence), so the site looks like it
     wwwroot = ROOT / "dashboard" / "src" / "CrowdControl.Dashboard" / "wwwroot"
     (OUT / "assets").mkdir(exist_ok=True)
@@ -122,9 +123,11 @@ def render_plantuml(jar, source):
 
 
 def render_drawio(command, source):
+    # Light theme: an adaptive SVG (the default) turns the diagram's colours into odd dark
+    # ones on the dark theme; the page gives diagrams a white background instead (theme.css).
     target = source.with_suffix(".svg")
     result = subprocess.run(
-        [part.strip('"') for part in shlex.split(command, posix=os.name != "nt")] + ["-x", "-f", "svg", "-o", str(target), str(source)],
+        [part.strip('"') for part in shlex.split(command, posix=os.name != "nt")] + ["-x", "-f", "svg", "--theme", "light", "-o", str(target), str(source)],
         capture_output=True,
     )
     if result.returncode != 0 or not target.exists():
