@@ -223,3 +223,11 @@ body {
 .md-footer-meta {
   border-top: 1px solid var(--cc-border);
 }
+
+/* Diagrams (SVG) are drawn in light colours; on the dark theme they get a white
+   background, so a diagram with a transparent background stays readable. */
+[data-md-color-scheme="slate"] .md-typeset img[src$=".svg"] {
+  padding: 0.4rem;
+  border-radius: 0.3rem;
+  background: #ffffff;
+}

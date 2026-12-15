@@ -1,0 +1,132 @@
+/* Image viewer: pictures open on top of the page and can be zoomed and moved
+   (javascripts/lightbox.js). */
+
+.md-typeset img.cc-zoomable {
+  cursor: zoom-in;
+}
+
+.cc-lightbox {
+  max-width: none;
+  max-height: none;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: transparent;
+  color: #ffffff;
+}
+
+.cc-lightbox::backdrop {
+  background: rgb(0 0 0 / 88%);
+}
+
+.cc-lightbox__stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none; /* pinch and drag move the picture, not the page */
+  cursor: zoom-out;
+  outline: none;
+}
+
+.cc-lightbox__image {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  transform-origin: 0 0;
+  border-radius: 0.3rem;
+  background: #ffffff; /* diagrams with a transparent background stay readable */
+  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 50%);
+  cursor: grab;
+  user-select: none;
+  -webkit-user-drag: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.cc-lightbox__image--ready {
+  opacity: 1;
+}
+
+.cc-lightbox__stage:active .cc-lightbox__image {
+  cursor: grabbing;
+}
+
+.cc-lightbox__toolbar {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.75rem;
+  display: flex;
+  gap: 0.4rem;
+}
+
+.cc-lightbox__button {
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: 50%;
+  color: #ffffff;
+  background: rgb(0 0 0 / 60%); /* readable on a white diagram too */
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 25%);
+  font: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cc-lightbox__button:hover,
+.cc-lightbox__button:focus-visible {
+  background: rgb(0 0 0 / 85%);
+}
+
+.cc-lightbox__close {
+  font-size: 1.75rem;
+}
+
+.cc-lightbox__hint {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 50%;
+  margin: 0;
+  padding: 0.3rem 0.8rem;
+  border-radius: 1rem;
+  transform: translateX(-50%);
+  background: rgb(0 0 0 / 60%);
+  font-size: 0.7rem;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+
+.cc-lightbox__hint--hidden,
+.cc-lightbox--zoomed .cc-lightbox__hint {
+  opacity: 0;
+}
+
+.cc-lightbox-open {
+  overflow: hidden;
+}
+
+/* Two phone screenshots side by side (Product tour); below each other on narrow screens. */
+.cc-phones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  justify-content: center;
+}
+
+.cc-phones figure {
+  flex: 1 1 0;
+  min-width: 11rem;
+  max-width: 19rem;
+  margin: 0;
+}
+
+.cc-phones img {
+  width: 100%;
+  height: auto;
+}
