@@ -23,7 +23,7 @@
 // ============================================================
 = Resumé <resume>
 
-Denne procesrapport reflekterer over, hvordan vi som gruppe på fire har udviklet CrowdControl, et distribueret system, der giver arrangører af store events et live overblik over, hvor mange deltagere der befinder sig i eventets zoner, baseret på positioner, som deltagerne frivilligt deler fra deres telefon.
+Denne procesrapport reflekterer over, hvordan vi som gruppe på fire har udviklet CrowdControl, et distribueret system, der giver arrangører af store events et live overblik over, hvor mange deltagere der befinder sig i et events zoner, baseret på positioner, som deltagerne frivilligt deler fra deres telefon.
 
 Gruppen har fungeret som et velfungerende team, hvor tre medlemmer byggede videre på en arbejdsform fra tidligere semestre sammen med et nyt medlem.
 Personprofiler efter DISC-modellen har givet os et fælles sprog for vores forskelligheder, og uenigheder er blevet håndteret som faglig sparring uden at udvikle sig til konflikter.

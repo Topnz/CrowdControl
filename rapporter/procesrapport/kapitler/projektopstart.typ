@@ -50,7 +50,7 @@ Det gør vores case, fordi den består af flere selvstændige dele med hver dere
 Delene kommunikerer gennem flere netværksprotokoller, herunder REST over HTTP, beskeder gennem en beskedkø med AMQP (RabbitMQ) og realtidsopdateringer over WebSocket (SignalR), og hver server ejer sin egen database - dette blev præsenteret med et C2 diagram der skulle godkendes af vores vejleder (Bilag E).
 Casen dækker dermed mange af de emner, vi har arbejdet med i semestrets kurser, og har givet os en bred faglighed at arbejde med.
 
-Vejlederens kommentar om, at projektet var ambitiøst, tog vi til os som en opmærksomhed snarere end en advarsel.
+Vejlederens kommentar om, at projektet var ambitiøst, tog vi til os som en udfordring snarere end en advarsel - måske vi skulle have lyttet?
 Et system med så mange dele stiller krav til, at arkitekturen er velovervejet, og at vi kan argumentere for valgene mellem de forskellige tekniske løsninger, frem for at vælge dem, fordi de er nye og spændende.
 Det betød i praksis, at vi tidligt måtte prioritere, hvad systemet skulle kunne først, og hvordan de enkelte dele kunne udvikles parallelt uden at vente på hinanden.
 
@@ -131,7 +131,7 @@ Vi interviewede sikkerhedsansvarlige fra Smukfest og Roskilde Festival skriftlig
 Smukfest gav samtidig lov til at bruge svarene på betingelse af, at materialet slettes efter projektet, hvilket vi har noteret og vil overholde.
 Et spørgeskema delte vi i flere opslag på Facebook, hvor vi bad om hjælp og kort beskrev, hvad vi lavede, og vi spurgte ikke efter navne, så vi kunne holde alle svar anonyme. (Bilag G).
 
-Vi respondenterne spørgsmål om selve dataindsamlingen, fordi vi ikke ville gå ud fra, at de var trygge ved den.
+Vi stillede respondenterne spørgsmål om selve dataindsamlingen til det endelige system, fordi vi ikke ville gå ud fra, at de var trygge ved den.
 Af de 53, der svarede, var 29 villige eller meget villige til at dele anonyme positionsdata, 15 var lidt eller nogenlunde villige, og 7 var slet ikke villige (Bilag G).
 Det viser, at der er en betydelig interesse, men også, at tilliden ikke kan tages for givet.
 Det samme pegede interviewet med Roskilde Festival på: deltagerne vil formentlig acceptere at dele deres position, men kun hvis de har tillid til, at data ikke bruges til at overvåge dem som enkeltpersoner (Bilag H).
@@ -143,7 +143,7 @@ Princippet om ikke at skade kommer til udtryk i dataminimering: positionerne sen
 Delingen stopper også af sig selv, når eventet slutter.
 
 Spørgeskemaet bekræftede, at det var de rigtige ting at fokusere på.
-Anonymitet og sikker dataopbevaring var de hyppigste svar på, hvad der er vigtigst, når positionsdata indsamles, valgt af 26 ud af 54 hver, efterfulgt af klarhed om, hvad data bruges til (16), og at positionen kun sendes, mens man er på eventets område (14) (Bilag G).
+Anonymitet og sikker dataopbevaring var de hyppigste svar på, hvad der er vigtigst, når positionsdata indsamles, valgt af 26 ud af 54 hver, efterfulgt af klarhed om, hvad data bruges til (16/54), og at positionen kun sendes, mens man er på eventets område (14/54) (Bilag G).
 Refleksivt set er netop det sidste et punkt, hvor systemet endnu ikke lever helt op til forventningen.
 Forlader en deltager eventets område uden at stoppe delingen, bliver mobilen ved med at sende sin position, som serveren afviser og ikke gemmer.
 Data går altså ikke videre, men positionen forlader stadig telefonen uden et formål.
@@ -165,7 +165,7 @@ Afsnittet beskriver først vores valg af interviewform (@interviewform), derefte
 === Valg af interviewform <interviewform>
 
 Interviews kan groft inddeles i tre former alt efter, hvor fastlagte spørgsmålene er @nngroup-interviews.
-I det strukturerede interview stilles de samme spørgsmål i samme rækkefølge til alle, hvilket gør svarene lette at sammenligne, men giver lidt plads til at forfølge noget uventet.
+I det strukturerede interview stilles de samme spørgsmål i samme rækkefølge til alle, hvilket gør svarene lette at sammenligne, men giver ikke plads til at følge op på noget uventet.
 I det semistrukturerede interview arbejder man ud fra en interviewguide med emner og spørgsmål, men kan stille opfølgende spørgsmål og ændre rækkefølgen undervejs.
 Det ustrukturerede interview minder mest om en samtale, hvor intervieweren kun har få eller ingen forberedte spørgsmål, og hvor respondenten i højere grad sætter retningen.
 

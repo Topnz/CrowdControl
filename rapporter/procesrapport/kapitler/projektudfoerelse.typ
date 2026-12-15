@@ -45,12 +45,12 @@ Projektets fremdrift har været styret af en fast Scrum-rytme gennem hele period
 
 Ligesom på sidste semester fulgte vi Scrum som styringsværktøj fra projektperiodens start.
 Hver projektdag begyndte kl. 9:10 med et Daily Scrum, hvor alle fortalte, hvad de havde arbejdet på, og efterfølgende hvad de havde fokus på den pågældende dag.
-Da vi sad fysisk samlet på alle projektdage, var meget af det, der normalt deles til et Daily Scrum, allerede kendt af gruppen.
+Da vi sad fysisk samlet på alle projektdage indtil klokken ca. kl. 17:00, var meget af det, der normalt deles til et Daily Scrum, allerede kendt af gruppen.
 Mødet havde alligevel en klar funktion, fordi det gav et fast fælles startpunkt på dagen og plads til at samle op på afhængigheder mellem opgaverne, som i et system med så mange dele let kunne blive overset i løbet af dagen.
 Opgaverne til hvert sprint blev oprettet i Jira og knyttet til de enkelte user stories, hvilket vi beskriver nærmere i @jira.
 
 Tidsplanen i projektbeskrivelsen viste sig hurtigt at være for grov (@projektbeskrivelse), og vi erstattede den derfor med en detaljeret sprinttidsplan med et fast dagsprogram (@fig:scrum-tidsplan).
-I den første fase strakte sprint 1 og 2 sig hver over tre onsdage, mens sprintene fra uge 49 blev afkortet til tre arbejdsdage, så vi i alt nåede syv sprints.
+I den første fase strakte sprint 1 og 2 sig hver over tre onsdage, mens sprintene fra uge 49 blev til tre sammenhængende arbejdsdage, så vi i alt nåede syv sprints.
 Hvert sprint sluttede med review og retrospektiv om formiddagen efterfulgt af planlægningen af det næste sprint om eftermiddagen samme dag, så der ikke opstod dødtid mellem sprintene, og weekenderne var markeret som frivilligt arbejde.
 
 #figure(
@@ -77,7 +77,7 @@ Det var en investering i et fundament, der gjorde det muligt at udvikle systemet
 Det samme mønster ses i vores versionsstyring, hvor aktiviteten var lav gennem november og steg kraftigt fra uge 49, hvor vi på enkelte dage lavede over 50 commits.
 
 Refleksivt set viser forløbet, at vi har kunnet bruge vores erfaringer fra sidste semester, hvor den faste Scrum-rytme også var det, der bar fremdriften.
-Samtidig var den første fase en udfordring, fordi én projektdag om ugen gav en anden rytme end de sammenhængende sprints, vi havde til sidst.
+Samtidig var den første fase fortsat en udfordring, fordi én projektdag om ugen gav en anden rytme end de sammenhængende sprints, vi havde til sidst.
 Havde vi i den periode brugt projektdagene mere målrettet på at afslutte små, hele user stories ved siden af fundamentet, kunne vi have fået en jævnere fremdrift og et tidligere billede af, om planen holdt.
 Det høje tempo i de sidste uger betød også, at meget arbejde blev lavet på kort tid af den enkelte, hvilket øgede risikoen for, at viden samlede sig hos få, som vi beskriver i @individuelle-bidrag.
 
@@ -100,7 +100,7 @@ Modellen viser, hvordan vægten mellem disciplinerne forskydes gennem faserne _i
 ) <fig:unified-process>
 
 Inception-fasen faldt sammen med projektopstarten, hvor projektbeskrivelsen, problemformuleringen og det undersøgende forarbejde gav os en forståelse af problemet og de centrale krav (@projektopstart).
-I elaboration-fasen, som svarede til de første sprints med én projektdag om ugen, gik en stor del af tiden med krav, analyse og design: user stories og use-cases, systemets arkitektur beskrevet med C4-modellen og de fælles kontrakter mellem systemets dele - og vigtigst af alt den tekniske kerne infrastruktur der skulle fremvises.
+I elaboration-fasen, som svarede til de første sprints med én projektdag om ugen, gik en stor del af tiden med krav, analyse og design: user stories og use-cases, systemets arkitektur beskrevet med C4-modellen og de fælles kontrakter mellem systemets dele - og vigtigst af alt den tekniske kerne-infrastruktur der skulle fremvises.
 Det afspejler modellens kurver, hvor disse discipliner topper tidligt, og det gav os et fælles billede af systemets dele og deres kommunikation, før vi for alvor begyndte at implementere.
 
 Med overgangen til fuld tid i uge 49 gik vi ind i construction-fasen, og arbejdet skiftede markant mod implementering og test.
@@ -108,7 +108,7 @@ Her oplevede vi den største forskel fra sidste semester.
 Dengang fulgte vi faserne i en overvejende fremadrettet bevægelse, hvor analyse og design var afsluttet, før implementeringen begyndte.
 I dette semester arbejdede vi mere iterativt, fordi hver user story fik sine egne opgaver til analyse, design, implementering og test, f.eks. et systemsekvensdiagram, et sekvensdiagram og tests til den enkelte story (@fig:jira-board).
 Analyse og design fortsatte altså gennem hele construction-fasen, som modellen også viser, og diagrammerne blev opdateret, når koden ændrede sig.
-Det var nødvendigt i et distribueret system, hvor en ændring i én del ofte påvirker kontrakterne og dermed de andre dele, men det betød også, at en story først var færdig, når både kode, tests og diagrammer passede sammen.
+Det var nødvendigt i et distribueret system, hvor en større ændring i én del ofte påvirker kontrakterne og dermed de andre dele, men det betød også, at en story først var færdig, når både kode, tests og diagrammer passede sammen.
 
 Testdisciplinen fulgte modellen tættere end sidste semester, hvor de dybdegående tests blev lavet til sidst.
 I dette semester blev unit- og integrationstests skrevet sammen med koden og lavet parallelt ved hver ændring, og systemtests blev skrevet til udvalgte stories, når de var færdige.
@@ -145,7 +145,7 @@ I de første sprints på fuld tid oplevede vi, at vi kunne nå mere, end vi havd
 Det viser, at retrospektivet ikke kun var en snak om, hvordan vi havde det, men et sted, hvor vi justerede både rammerne og vores estimater ud fra erfaring.
 
 Refleksivt set har Scrum givet os en disciplin, der har haft betydning for både kvaliteten af produktet og processen, og den faste rytme betød, at vi sjældent var i tvivl om, hvad der skulle ske, og hvornår.
-Rytmen var dog sværere at holde i den første fase, hvor der gik en uge mellem projektdagene, og hvor et sprint på tre onsdage strakte sig over næsten tre uger.
+Rytmen var dog sværere at holde i den første fase, hvor der gik en uge mellem projektdagene, og hvor et sprint på tre onsdage strakte sig over  tre uger.
 Her mistede Daily Scrum og de korte sprints noget af deres funktion, fordi der var langt mellem møderne, og meget kunne nå at ændre sig i mellemtiden.
 
 === Balsamiq <balsamiq>
@@ -164,7 +164,7 @@ Alle kunne se, hvordan dashboardet skulle se ud, og diskutere til- og fravalg, i
 
 Refleksivt set viste skitserne sig dog også at være et øjebliksbillede.
 Skitsen af et aktivt event viser f.eks. deltagerne som prikker på kortet, men undervejs valgte vi at vise antal deltagere pr. zone i stedet (@personaer), og her måtte vi bevidst afvige fra skitsen.
-Det har lært os, at en skitse er et fælles udgangspunkt og ikke en kontrakt, og at den bør opdateres, når vi træffer beslutninger, der ændrer den.
+Det har lært os, at en skitse er et fælles udgangspunkt og ikke en kontrakt, og at den bør opdateres, når vi træffer beslutninger, der ændrer den i designfasen.
 
 === Jira <jira>
 
@@ -177,7 +177,7 @@ User stories blev samlet under epics, der svarer til systemets use-cases, og i h
 ) <fig:jira-board>
 
 Udsnittet viser, hvordan en user story om login er brudt ned i opgaver, der dækker hele vejen fra analyse og design over implementering til test.
-Det gav os et overblik over, hvem der arbejdede på hvad, og hvad der manglede, før en story var færdig, og kolonnen "In Review" sikrede, at ingen opgave blev flyttet til "Done", før den var vist til en anden (@git-github).
+Det gav os et overblik over, hvem der arbejdede på hvad, og hvad der manglede, før en story var færdig, og kolonnen "In Review" sikrede, at ingen opgave blev flyttet til "Done", før den var gennemgået til en anden (@git-github).
 
 Vi oplevede, ligesom sidste semester, Jira som et aktivt og nyttigt værktøj.
 I den sidste fase, hvor mange opgaver på tværs af systemets dele var i gang samtidig, gav det os et fælles overblik over afhængigheder og prioriteringer.
@@ -189,19 +189,19 @@ Refleksivt set var det en styrke, at vi brugte Jira konsekvent fra starten, ford
 Til versionsstyring har vi brugt Git med et fælles repository på GitHub, hvor alle systemets dele ligger samlet, sammen med de fælles kontrakter mellem dem, diagrammerne og rapporterne.
 Det betød, at en ændring i en kontrakt og de ændringer i serverne og dashboardet, den krævede, kunne laves og gennemgås samlet.
 
-Vi arbejdede med en fast arbejdsgang, hvor hver user story blev udviklet på sin egen gren ud fra hovedgrenen og flettet tilbage gennem en pull request, der nævnte den story, den hørte til.
+Vi arbejdede med en fast arbejdsgang, hvor hver user story blev udviklet på sin egen branch ud fra en main-branch og flettet tilbage gennem en pull request, der nævnte den story, den hørte til.
 I praksis foregik gennemgangen dog oftest mundtligt, når vi sad sammen, og kun få pull requests blev godkendt formelt på GitHub, før forfatteren selv flettede dem ind.
-Ved hver ændring byggede og testede GitHub automatisk de dele af systemet, ændringen berørte, og gennem projektet har vi flettet omkring 100 pull requests ind bestående af omkring 500 commits.
+Ved hver ændring byggede og testede GitHub automatisk de dele af systemet, ændringen berørte, og gennem projektet har vi flettet omkring 100 pull requests ind bestående af omkring 600 commits.
 
 Arbejdsgangen har haft betydning for både kvaliteten og samarbejdet.
-Den automatiske bygning og test betød, at fejl blev opdaget, før de nåede hovedgrenen, og gennemgangen af hinandens pull requests var en af de vigtigste måder, vi delte viden på tværs af systemets dele (@individuelle-bidrag).
+Det automatiske build gennem GitHub-actions og test betød, at fejl blev opdaget, før de nåede main-branchen, og gennemgangen af hinandens pull requests var en af de vigtigste måder, vi delte viden på tværs af systemets dele (@individuelle-bidrag).
 
 Refleksivt set måtte vi dog lære arbejdsgangen undervejs.
-Tidligt i projektet byggede vi grene oven på hinanden, så en pull request blev flettet ind i en anden gren i stedet for hovedgrenen, og ændringerne derfor ikke kom med, hvor vi troede.
-Det lærte os at holde hver story på sin egen gren direkte ud fra hovedgrenen, hvilket har gjort historikken lettere at følge og ændringerne lettere at gennemgå.
+Tidligt i projektet byggede vi branches oven på hinanden, så en pull request blev flettet ind i en anden branch i stedet for main-branchen, og ændringerne derfor ikke kom med, hvor vi troede.
+Det lærte os at holde hver story på sin egen branch direkte ud fra main-branchen, hvilket har gjort historikken lettere at følge og ændringerne lettere at gennemgå.
 Den uformelle gennemgang passede til, at vi sad samlet, men den efterlader ikke noget spor, og vi kan derfor ikke dokumentere, at alle ændringer er set af mere end én person.
 I et fremtidigt projekt ville vi kræve en godkendelse på GitHub, før en pull request kan flettes ind, så kvalitetskontrollen ikke afhænger af, at vi husker den.
-Samtidig har vi været pragmatiske, hvor arbejdsgangen ikke gav værdi: rapporterne skrives direkte på hovedgrenen, fordi en pull request for hver tekstændring gav mere besvær end kvalitet.
+Samtidig har vi været pragmatiske, hvor arbejdsgangen ikke gav værdi: rapporterne skrives direkte på main-branchen, fordi en pull request for hver tekstændring gav mere besvær end kvalitet.
 
 === Kunstig intelligens <kunstig-intelligens>
 
@@ -236,7 +236,7 @@ Gennem projektet har vi opnået en række faglige og sociale læringspunkter, de
 === Faglige læringspunkter <faglige-laeringspunkter>
 
 Det centrale faglige læringspunkt har været at udvikle et distribueret system, som er hovedessensen i dette semesterprojekt.
-Hvor vi sidste semester arbejdede med et klient-/serversystem, har vi i år skullet få flere selvstændige dele, skrevet i både Java og C\#, til at arbejde sammen gennem forskellige netværksprotokoller, og det har givet os en forståelse af, at den største udfordring i et distribueret system ikke ligger i de enkelte dele, men i grænsefladerne mellem dem.
+Hvor vi sidste semester arbejdede med et klient-/serversystem, har vi i dette semester skullet få flere selvstændige dele, skrevet i både Java og C\#, til at arbejde sammen gennem forskellige netværksprotokoller, og det har givet os en forståelse af, at den største udfordring i et distribueret system ikke ligger i de enkelte dele, men i grænsefladerne mellem dem.
 
 Det har især vist sig i vores arbejde med kontrakter.
 Ved at beskrive kommunikationen mellem systemets dele i fælles kontrakter, før delene blev implementeret, kunne vi udvikle dem parallelt, og ved at lade hver del arbejde op imod en simuleret udgave af de andre kunne den enkelte udvikle og teste sin del uden at vente på resten.
@@ -265,7 +265,7 @@ Det har vist os, at trivsel og produktivitet hænger sammen, og at retrospektive
 
 Et tredje læringspunkt har været at dele viden i et system med mange dele.
 Når hver af os havde ansvaret for forskellige dele af systemet, var det let at blive ekspert i sin egen del og have et mindre overblik over de andre (@individuelle-bidrag).
-Det har lært os, at vidensdeling ikke sker af sig selv, selv når man sidder samlet, og at den bør bygges ind i arbejdsgangen, f.eks. gennem gennemgang af hinandens arbejde, frem for at afhænge af, at vi husker den.
+Det har lært os, at vidensdeling ikke sker af sig selv, selv når man sidder samlet, og at den bør bygges ind i arbejdsgangen, f.eks. ved gennemgang af hinandens arbejde, frem for at afhænge af, at vi husker den.
 
 Endelig har vi lært noget om roller.
 Rollerne som Scrum Master og Product Owner gav struktur, men vi har også erfaret, at roller mister noget af deres funktion, når de blandes, som da vores Product Owner både udviklede og godkendte de samme stories (@scrum).

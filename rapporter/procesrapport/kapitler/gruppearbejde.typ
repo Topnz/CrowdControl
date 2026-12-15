@@ -50,7 +50,7 @@ Vi har bevidst forsøgt at arbejde på tværs af hele systemet, så alle i grupp
 Samme gruppemedlem arbejdede desuden med den grundlæggende infrastruktur i kommunikationen mellem systemets dele og med Java-delen.
 Et andet gruppemedlem havde hovedansvaret for infrastrukturen, især i Java, for databaserne på både Java- og C\#-siden og for mange af kontrakterne, som systemets dele kommunikerer igennem.
 Et tredje gruppemedlem var gruppens Product Owner og havde hovedansvaret for analysen, overblikket i Jira og kvalitetssikringen gennem test, og arbejdede samtidig med databaserne og dele af C\#.
-Det fjerde gruppemedlem implementerede hovedsageligt C\#-delen med forretningslogikken og den matematik, der ligger bag at vise data på kortet, og arbejdede desuden med analysen.
+Det fjerde gruppemedlem implementerede hovedsageligt C\#-delen med forretningslogikken og logikker, der ligger bag at vise data på kortet gennem JavaScript, og arbejdede desuden med analysen.
 
 På tværs af disse områder opstod der naturligt tætte koblinger, særligt mellem Java-delen, C\#-delen og kontrakterne imellem dem, som krævede løbende sparring og fælles beslutninger.
 Her oplevede vi, at det at fastlægge kontrakterne mellem systemets dele tidligt gjorde det muligt at arbejde parallelt uden at vente på hinanden, fordi hver del kunne udvikles op imod en aftalt grænseflade.
@@ -82,7 +82,7 @@ Vi brugte bevidst profilerne, da Scrum-rollerne skulle fordeles.
 Rollen som Scrum Master gik til den røde profil, der på en god dag beskrives som målrettet, handlekraftig og resultatorienteret @trendmogensen, hvilket passer til en rolle, der skal holde tempoet i sprintene og sikre, at møderne bliver afholdt.
 På en dårlig dag kan den røde profil dog opleves som dominerende og utålmodig @trendmogensen, hvilket står i kontrast til Scrum Masterens rolle som facilitator frem for leder, og det har derfor været et opmærksomhedspunkt i rollen.
 Rollen som Product Owner gik til en blå/grøn profil, hvis metodiske og systematiske tilgang passer til at prioritere backloggen og vurdere user stories op imod deres acceptkriterier.
-Hele gruppen var enige om, at det var gode valg, og fordelingen af rollerne har ikke været til diskussion på noget tidspunkt i projektet.
+Hele gruppen var enige om, at det var gode valg, og fordelingen af rollerne har ikke været til genovervejelse på noget tidspunkt i projektet.
 
 Dette semester har vi arbejdet meget intensivt med lange arbejdsdage og et stort fokus på høj kvalitet, hvilket afspejler gruppens blå tyngdepunkt, der på en god dag er eksakt, disciplineret og detaljeorienteret @trendmogensen.
 Bagsiden har været, at vi til tider har brugt for meget tid på minimale detaljer i forhold til den fremdrift, de skabte, hvilket svarer til den blå profils dårlige dag, hvor den kan opleves som langsom @trendmogensen.
@@ -192,7 +192,7 @@ At vores uenigheder konsekvent er blevet på konflikttrappens første trin, ser 
 
 Ser vi selvkritisk på forløbet, er der særligt to ting, vi tager med os.
 Den første er balancen mellem kvalitet og fremdrift.
-Vores blå tyngdepunkt har givet et højt kvalitetsniveau, men har også betydet, at vi til tider har brugt for meget tid på detaljer, der ikke stod mål med den fremdrift, de skabte.
+Vores blå tyngdepunkt har givet et højt kvalitetsniveau, men har også betydet, at vi til tider har brugt for meget tid på detaljer, der ikke stod til mål med den fremdrift, de skabte.
 Den anden er deling af viden.
 Når et gruppemedlem har arbejdet selvstændigt uden at afstemme sit arbejde fuldt ud med resten af gruppen, har viden samlet sig hos den enkelte, og selvom gennemgang af pull requests og opfølgning efter Daily Scrum har modvirket det, er det noget, vi fremadrettet vil prioritere tidligere i processen.
 Ingen af de to ting har udfordret samarbejdet som sådan, men de viser, at et velfungerende team også kræver en bevidst indsats for at blive ved med at være det.

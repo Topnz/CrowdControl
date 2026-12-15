@@ -43,7 +43,7 @@ Til forskel fra sidste semester har vi arbejdet mere iterativt, hvor analyse, de
 
 Ser vi selvkritisk på processen, er der dog et mønster, der går igen gennem hele rapporten: vi har flere gange søgt bekræftelse frem for at blive udfordret.
 Vi valgte casen uden at sammenligne den med andre idéer, og vores risikovurdering dækkede processen, men ikke de tekniske risici (@projektopstart).
-Ingen user stories blev afvist i et review, fordi vores Product Owner både udviklede og godkendte dem (@scrum), og gennemgangen af hinandens kode foregik oftest mundtligt uden et spor, der kunne dokumentere den (@git-github).
+Ingen user stories blev afvist i et review, da det ikke kom med til et review, fordi vores Product Owner både udviklede og godkendte dem (@scrum), og gennemgangen af hinandens kode foregik oftest mundtligt uden et spor, der kunne dokumentere den (@git-github).
 Vejledningen brugte vi mere til at få bekræftet, at vi var på rette spor, end til at få et andet perspektiv på vores valg (@vejledning).
 
 Samlet set har projektet bekræftet, at de arbejdsformer, vi har opbygget gennem tre semestre, udgør et solidt fundament for samarbejde, struktur og fremdrift.

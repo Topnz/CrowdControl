@@ -11,8 +11,8 @@
   // Gruppemedlemmer: (navn, studienummer)
   medlemmer: (
     ("Alexander Sejer Vilhelmsen", "310567"),
-    ("Oscar Holm Nielsen", "363521"),
     ("Peter Christian Schjermer Egeberg", "362042"),
+    ("Oscar Holm Nielsen", "363521"),
     ("Tobias Elkjær Flugt", "363595"),
   ),
 
