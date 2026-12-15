@@ -33,15 +33,31 @@ I dette afsnit kommer alle gruppens medlemmer med vores personlige refleksion ov
 
 #lorem(10)
 
+== Oscar <oscar>
+
+Projekt perioden startede med at finde nogen at lave projektet med, hvor jeg kom ind i en gruppe af medstuderende, der i forvejen har lavet de sidste to semesterprojekter sammen.
+Resultatet af det kan ende i at prøve at komme ind i en allerede velfungerende gruppe, hvor man skal prøve at passe ind.
+Her har gruppen taget i mod mig med åbne arme.
+Da vi alle har en meget blå profil, har det betydet at vi tænker på ca. samme måde og dermed også har nogenlunde den samme arbejdsform, så nervøsiteten omkring at passe ind forsvandt.
+
+Sidste semesterprojektet nævnte jeg, at i det fremtidige projekter ville jeg vælge opgaver jeg er mindre tryg i.
+Hvilket jeg har gjort i dette projekt ved f.eks. at lave meget af kort logikken, samt noget af kommunikationen til processing server, som jeg først lærte om dette semester.
+
+I løbet af dette semester har jeg lært en masse nyt omkring kommunikationsprotokoller, som tydeligt ses i omfanget af dette projekt.
+Her lærte jeg vigtigheden i at opdele programmet, så hver person kan lave hvert sit uden at påvirke noget andet.
+
+Min profil er meget blå, som betyder at jeg nemt kan komme til at fokusere for meget på små ting, hvilket har gjort at jeg nogle gange har lavet noget der ikke helt giver mening for selve projektet.
+Dermed ville jeg i fremtiden være mere opmærksom på helt præcis, hvad der skal laves, så det ikke kun er mig der er tilfreds med det jeg laver, men gruppen.
+
 == Peter <peter>
 
-Under semesterprojektet har jeg til forskel fra det tidligere semester ikke haft rollen som Product Owner. 
-Det har været en anden følelse end sidste semester, men stadig en følelse, hvor vi som gruppe alle har haft indflydelse på retningen af projektet med user stories og at godkende hinandens arbejde. 
+Under semesterprojektet har jeg til forskel fra det tidligere semester ikke haft rollen som Product Owner.
+Det har været en anden følelse end sidste semester, men stadig en følelse, hvor vi som gruppe alle har haft indflydelse på retningen af projektet med user stories og at godkende hinandens arbejde.
 Jeg har stadig kunne bruge min erfaring fra sidste semester til at hjælpe med at tilføje opgaver til de enkelte user stories når det handler om implementation af koden.
 
-Selve gruppearbejdet har jeg ligesom de tidligere semestre fortsat haft en rigtig positiv oplevelse. 
-Vi fortsatte i dette semesterprojekt med Scrum og Unified Process arbejdsformen, som fungerede meget godt i sidste semester, hvilket det fortsat gjorde i dette semesterprojekt. 
-Alle i gruppen kendte til arbejdsformen, hvilket gjorde at vi kunne køre på uden usikkerheder i hvordan vi arbejder. 
+Selve gruppearbejdet har jeg ligesom de tidligere semestre fortsat haft en rigtig positiv oplevelse.
+Vi fortsatte i dette semesterprojekt med Scrum og Unified Process arbejdsformen, som fungerede meget godt i sidste semester, hvilket det fortsat gjorde i dette semesterprojekt.
+Alle i gruppen kendte til arbejdsformen, hvilket gjorde at vi kunne køre på uden usikkerheder i hvordan vi arbejder.
 Scrum fra sidste semester blev også fulgt mere konsekvent, hvor i dette semester har vi kunne plukke til og fra, hvor det passede, for at fjerne unødvendige processer som ellers ville have sænket produktiviteten.
 Det syntes jeg har fungeret virkelig godt for mig, og har gjort at jeg kunne fokusere en stor del af min energi på projektet i stedet for arbejdsformen.
 
@@ -64,25 +80,9 @@ Den eneste ting jeg vil være opmærksom på til de kommende semestre er at omfa
 Et stort omfang ville betyde at alle i gruppen skal lægge ekstra timer i projektarbejdet, hvilket ikke er sikkert at alle har.
 Derfor vil jeg til de næste projekter være sikker på at alle er med på det ekstra arbejde der skal lægges i projektet, hvis gruppen vælger et stort omfang til semesterprojektet.
 
-Med alt taget i betragtning er jeg super glad for min gruppe og det produkt vi har endt med dette semester. 
+Med alt taget i betragtning er jeg super glad for min gruppe og det produkt vi har endt med dette semester.
 Det har været hårdt, men også meget lærerigt og spændende at skulle lægge ekstra timer og arbejde i semesterprojektet.
 Jeg har fået mange gode erfaringer, som jeg vil tage med til de næste semestre.
-
-== Oscar <oscar>
-
-Projekt perioden startede med at finde nogen at lave projektet med, hvor jeg kom ind i en gruppe af medstuderende, der i forvejen har lavet de sidste to semesterprojekter sammen.
-Resultatet af det kan ende i at prøve at komme ind i en allerede velfungerende gruppe, hvor man skal prøve at passe ind.
-Her har gruppen taget i mod mig med åbne arme. 
-Da vi alle har en meget blå profil, har det betydet at vi tænker på ca. samme måde og dermed også har nogenlunde den samme arbejdsform, så nervøsiteten omkring at passe ind forsvandt.
-
-Sidste semesterprojektet nævnte jeg, at i det fremtidige projekter ville jeg vælge opgaver jeg er mindre tryg i.
-Hvilket jeg har gjort i dette projekt ved f.eks. at lave meget af kort logikken, samt noget af kommunikationen til processing server, som jeg først lærte om dette semester.
-
-I løbet af dette semester har jeg lært en masse nyt omkring kommunikationsprotokoller, som tydeligt ses i omfanget af dette projekt. 
-Her lærte jeg vigtigheden i at opdele programmet, så hver person kan lave hvert sit uden at påvirke noget andet.
-
-Min profil er meget blå, som betyder at jeg nemt kan komme til at fokusere for meget på små ting, hvilket har gjort at jeg nogle gange har lavet noget der ikke helt giver mening for selve projektet.
-Dermed ville jeg i fremtiden være mere opmærksom på helt præcis, hvad der skal laves, så det ikke kun er mig der er tilfreds med det jeg laver, men gruppen.
 
 == Tobias <tobias>
 
