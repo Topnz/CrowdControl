@@ -13,7 +13,7 @@
   titel: "Projektrapport",
   gruppe: gruppe,
   // Kopiér tallet fra GitHub Actions-opsummeringen (se README)
-  antal-tegn: "XXX",
+  antal-tegn: "119.438",
 )
 
 #include "kapitler/resume.typ"
