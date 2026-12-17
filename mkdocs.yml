@@ -57,6 +57,10 @@ plugins:
 extra_css:
   - stylesheets/theme.css
   - stylesheets/api.css
+  - stylesheets/lightbox.css
+
+extra_javascript:
+  - javascripts/lightbox.js
 
 markdown_extensions:
   - admonition

@@ -30,8 +30,19 @@
 I dette afsnit kommer alle gruppens medlemmer med vores personlige refleksion over, hvordan vores arbejde har fungeret, og hvordan vi hver især føler, at vi har bidraget til gruppen, samt hvad man kunne gøre for at være endnu mere effektive i gruppearbejdet.
 
 == Alexander <alexander>
+I dette semester har jeg for første gang haft rollen som Product Owner. Her havde jeg ansvaret for overblikket i Jira. Ud over min rolle som Product Owner lå mit arbejde i analyse, kvalitetssikring gennem test samt implementering af databaserne og dele af C\#. 
 
-#lorem(10)
+I starten oplevede jeg en smule imposter syndrome i rollen. Jeg var usikker på, hvad opgaven som Product Owner reelt indebar. Derudover var jeg nervøs for at gøre noget forkert, der kunne påvirke vores projekt negativt. Peter, som havde rollen sidste semester, "mentorerede" mig og hjalp mig på rette spor med bl.a. opgaveinddelingen på de forskellige user stories, og det fik mig til at falde bedre på plads. Sidste semester skrev jeg, at jeg ville arbejde med min tendens til at undervurdere mine egne bidrag. Den tendens har jeg stadig, og det er noget, jeg vil fortsætte med at arbejde med.
+
+Sidste semester satte jeg mig som mål at styrke mine implementeringskompetencer. Jeg har helt sikkert kodet mere i dette projekt, bl.a. med databaserne og dele af C\#. Teorien om databaser var lidt forglemt fra sidste semester, og jeg skulle lige grave den frem igen. Dette semester har jeg oplevet implementeringen mere som noget, der skulle gøres, end som noget, der styrkede mine kompetencer.
+
+Arbejdet med test og kvalitetssikring har lært mig, at det nogle gange kræver mange iterationer at nå frem til lige præcis det produkt, vi gerne vil have. Et eksempel er vores heatmap, hvor vi udskiftede prikkerne med zoner, der viser antallet af deltagere. Det har vist mig, at kvalitetssikring ikke kun handler om, at koden virker, men også om, at produktet løser den opgave, der er opstillet.
+
+Min DISC-profil er mest blå, og det har været både en styrke og en udfordring. Styrken har været, at mit arbejde er blevet detaljeret og grundigt. Udfordringen har ligesom sidste semester været, at det ikke altid har været lige til at finde balancen mellem grundighed og den fleksibilitet, der er nødvendig, når man arbejder agilt.
+
+Gruppearbejdet har været, som jeg forventede, da jeg allerede havde arbejdet sammen med to af gruppemedlemmerne før, og det fjerde gruppemedlem passede godt ind. Jeg har overordnet været meget glad for min gruppe og deres indflydelse, både fagligt og socialt. Noget, jeg selv vil arbejde med, er min reaktion, når jeg har brug for at stoppe. Jeg har været god til at sige, når jeg ikke kunne mere den dag, men når resten af gruppen er fortsat med at arbejde, har jeg fået skyldfølelse over det, selvom de har sagt, at det er helt okay. Det vil jeg arbejde med fremadrettet, da det at sige fra kun hjælper, hvis jeg også selv kan acceptere det.
+
+Fagligt har projektet haft stor relevans for mig. Projektets store omfang har betydet, at vi har skullet anvende meget af det, vi har lært i undervisningen, i praksis. Den erfaring tager jeg med mig til næste semester, sammen med erfaringen fra rollen som Product Owner. Jeg er ikke sikker på, at rollen er noget for mig fremadrettet, men jeg er glad for at have prøvet den og for den erfaring, den har givet mig.
 
 == Oscar <oscar>
 
