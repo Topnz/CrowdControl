@@ -43,4 +43,4 @@ Alle 29 user stories er implementeret med én bevidst afvigelse i ID-31.
 Systemet er testet med omkring 760 automatiske tests, systemtests i browseren og en belastningstest, hvor kæden klarede ca. ni gange kravet om 10.000 deltagere.
 
 Problemformuleringen er dermed besvaret: et panel med antal pr. zone og historik kan understøtte arrangøren både akut og ved planlægning, og deltagernes data kan beskyttes ved kun at gemme antal.
-Systemet er dog et redskab til crowd management og erstatter ikke vagternes vurdering på stedet.
+Systemet er dog et redskab til crowd management og erstatter ikke personalets vurdering på stedet.

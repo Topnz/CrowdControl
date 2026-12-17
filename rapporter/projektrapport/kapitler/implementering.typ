@@ -100,9 +100,11 @@ Det er nok, fordi et event kun har få zoner, og ingen forespørgsel skal finde 
   caption: [Udsnit af ingestion-serverens migration `V1__create_active_events.sql`: eventets område som nummererede hjørner.],
 ) <fig:kode-event-perimeters>
 
-*Afhængighedsreglen håndhæves af byggesystemet.*
-Reglen fra @arkitektur om, at alle afhængigheder peger indad mod domænet, er ikke kun en aftale.
-@fig:kode-application-pom viser ingestion-serverens application-modul, der kun afhænger af domain-modulet, så en service, der importerer fx Spring eller JDBC, ikke kan oversættes.
+*Omvendt afhængighed (Dependency Inversion)*
+Moduler på højt niveau må ikke afhænge af moduler på lavt niveau; begge skal afhænge af abstraktioner @martin2003.
+Application-laget indeholder use-casene, fx opret event, og definerer de porte, de har brug for, såsom `IEventRepository`, mens adapterne udenfor implementerer dem med databasen og RabbitMQ.
+Reglen fra @arkitektur om, at alle afhængigheder peger indad mod domænet, er ikke kun en aftale, men håndhæves af Maven.
+@fig:kode-application-pom viser, at ingestion-serverens application-modul kun afhænger af domain-modulet, så en service, der importerer fx Spring eller JDBC, ikke kan oversættes.
 På samme måde refererer processing-serverens `CrowdControl.Application.csproj` kun til `CrowdControl.Domain`, og domænet refererer ikke til noget.
 
 #figure(
@@ -132,7 +134,7 @@ Følgende brud er fundet:
 Samlet set følger koden bag opret event principperne, og bruddene er små og lokale.
 De to første kan rettes med få linjer, mens den dobbelte `Boundary` er en pris for, at systemet er heterogent.
 
-== Mobile App <mobile-app>
+== Mobil App <mobile-app>
 
 Mobil-appen er én HTML-side med CSS og JavaScript uden frameworks eller byggeværktøj, som ingestion-serveren serverer som statisk indhold.
 Den har kun det, deltageren skal bruge: information om data og opbevaring, samtykke, status og stop, som @fig:mobil-app viser.
@@ -329,18 +331,18 @@ Adapteren `HttpEventsApi` sender requesten med `PostAsJsonAsync` til `POST /even
   caption: [Udsnit af `EventEditor.razor`: et nyt event oprettes gennem porten `IEventsApi`.],
 ) <fig:kode-editor-create>
 
-#figure(
-  image("../billeder/impl_edit_event.png", width: 100%),
-  caption: [Edit event i det færdige dashboard.],
-) <fig:impl-edit-event>
-
 @fig:impl-edit-event viser den færdige side, som følger mockuppen i @fig:balsamiq-create-event med få afvigelser:
 
 - Opret og redigér er én side med ruterne `/create-event` og `/edit-event/{id}`.
 - Zoner tilføjes først, når eventet er oprettet, så zonetabellen findes kun på Edit event, og Redraw er en del af Edit i tabellen.
-- Værktøjet "Move points" er ikke implementeret og står gråt.
+- Knappen "Move points" i værktøjslinjen er ikke implementeret og står gråt. Den bagvedliggende logik er dog implementeret andetsteds.
 - Et søgefelt til by eller postnummer er tilføjet, så kortet hurtigt kan flyttes til eventets sted.
 - History vælger dag, time og tidspunkt i stedet for From og To, så arrangøren ser de gemte tidspunkter.
+
+#figure(
+  image("../billeder/impl_edit_event.png", width: 100%),
+  caption: [Edit event i det færdige dashboard.],
+) <fig:impl-edit-event>
 
 Blazor gør det muligt at skrive dashboardet i samme sprog som processing-serveren, men DTO'erne kan alligevel ikke deles, fordi de to solutions er adskilte, som nævnt i @solid-grasp-brud.
 Den første indlæsning er desuden tungere end en almindelig side, fordi .NET-runtimen skal hentes til browseren.

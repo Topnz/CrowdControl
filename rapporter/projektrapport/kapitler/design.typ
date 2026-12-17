@@ -72,7 +72,7 @@ Opdelingen bliver kaldt microservices, men med kun to servere, hvor processing-s
 #cite(<coulouris2012>, form: "prose") skelner mellem interprocess-kommunikation, remote invocation og indirekte kommunikation, og CrowdControl bruger de to sidste.
 Remote invocation bruges som request-reply over HTTP, når mobil-appen sender positioner til ingestion-serveren, og når dashboardet opretter og henter events hos processing-serveren.
 Mellem serverne bruges indirekte kommunikation gennem RabbitMQ, hvor afsender og modtager er afkoblet i rum og tid: de kender ikke hinanden og behøver ikke at køre samtidig @coulouris2012.
-Positionerne sendes gennem en message queue, `positions`, fra ingestion-serveren til processing-serveren, mens ændringer af events udgives med producer-consumer på exchangen `event-changes`, så processing-serveren ikke ved, hvem der lytter.
+Positionerne sendes gennem en message queue, `positions`, fra ingestion-serveren til processing-serveren, mens ændringer af events udgives med publish-subscribe på exchangen `event-changes`, så processing-serveren ikke ved, hvem der lytter.
 Afkoblingen giver NFR-R1 og NFR-R2 og gør det muligt at opfylde ID-23, da et nyt event når ingestion-serveren uden genstart.
 Mod dashboardet sender processing-serveren antal deltagere over SignalR, så siden opdateres uden at blive genindlæst (ID-17).
 Protokollerne beskrives i @kommunikation.
@@ -112,7 +112,7 @@ Forløbet beskrives på de fire C4-niveauer i @c4-modellen og som sekvensdiagram
     [Passer, hvor en klient venter på et svar.],
 
     [Indirekte kommunikation],
-    [Message queue `positions` og producer-consumer på `event-changes`],
+    [Message queue `positions` og publish-subscribe på `event-changes`],
     [Passer mellem serverne og giver afkobling i rum og tid.],
 
     [Mobil kode],
@@ -150,6 +150,8 @@ Deltageren giver samtykke og deler sin position fra mobilen, mens arrangøren lo
   image("../billeder/c1-systemkontekst.png"),
   caption: [C1-diagram: systemkontekst for CrowdControl.],
 ) <fig:c1>
+
+#pagebreak()
 
 Følgende er bemærkelsesværdigt ved diagrammet:
 
@@ -201,9 +203,12 @@ Følgende er bemærkelsesværdigt ved udsnittet i @fig:c3-processing:
 
 #figure(
   image("../billeder/c3-ingestion-server-udsnit.png", width: 100%),
-  placement: auto,
+  // bottom, så det sidste punkt om Figur 4.3 står over figuren og ikke under den.
+  placement: bottom,
   caption: [Udsnit af C3-diagrammet for ingestion-serveren med komponenterne bag opret event og Send Position.],
 ) <fig:c3-ingestion>
+
+#pagebreak()
 
 Følgende er bemærkelsesværdigt ved udsnittet i @fig:c3-ingestion:
 
@@ -228,7 +233,8 @@ Følgende er bemærkelsesværdigt ved udsnittet:
 
 - Pakkerne svarer til processing-serverens projekter Api, Application, Infrastructure og Domain, så diagrammet viser lagdelingen fra @arkitektur på klasseniveau.
 - `EventService` kender kun grænsefladerne `IEventRepository` og `IEventChangePublisher`. Implementeringerne i Infrastructure realiserer dem, vist med stiplede pile med hul trekant, så pilene peger fra Infrastructure mod Application, som afhængighedsreglen kræver.
-- `EventService.CreateAsync(name, startTime, endTime, sendInterval, geoPoints)` er systemoperationen `gemEvent(navn, start, slut, sendeinterval, område)` fra SSD'et i @fig:ssd-opret-event, nu med kodens navne og typer.
+// Ikke lige margen og ikke delt over to sider: koden kan ikke deles, så lige margen giver store huller.
+- #block(breakable: false)[#set par(justify: false); `EventService.CreateAsync(name, startTime, endTime, sendInterval, geoPoints)` er systemoperationen `gemEvent(navn, start, slut, sendeinterval, område)` fra SSD'et i @fig:ssd-opret-event, nu med kodens navne og typer.]
 - `Event` indeholder nul til mange `Zone` som komposition, vist med en fyldt rombe, så zonerne kun findes som en del af deres event. Det svarer til relationen contains i domænemodellen i @fig:domaenemodel.
 - UML-notationen viser synligheden med + for public og - for private, operationer i grænseflader i kursiv og statiske operationer understreget, fx `EventMapping.ToDto`. Stereotyperne «ApiController», «interface» og «exception» angiver klassernes rolle.
 - Udsnittet udelader pakken `Application.MonitorEvent` med `ILiveEventMonitor` og noterne om statuskoder og sletning, som findes i det fulde diagram i Bilag J.
@@ -329,7 +335,7 @@ SignalR er ASP.NET Cores bibliotek til den slags push og forhandler selv transpo
 Hvert tredje sekund sender processing-serveren et `HeatmapUpdated` pr. kørende event til alle dashboards, der er forbundet til hubben `/hubs/heatmap`, og dashboardet beholder dem, der gælder det event, siden viser.
 Kommunikationen ligner publish-subscribe, men uden mellemled: et dashboard, der ikke er forbundet, får ikke de snapshots, det gik glip af.
 Det er bevidst, fordi kun de nyeste tal har betydning, og et ældre snapshot alligevel ville være forældet.
-Forbindelsen kræver login, og fordi en browser ikke kan sætte headere på en WebSocket, sendes tokenet som parameter i forbindelsens URL.
+Forbindelsen kræver login, og fordi en browser ikke kan sætte headere på en WebSocket, sendes JWT som parameter i forbindelsens URL.
 Afbrydes forbindelsen, genopretter dashboardet den selv (NFR-R3).
 Beskeden er beskrevet i `asyncapi/dashboard.yaml` og `schemas/signalr/HeatmapSnapshot.v1.json`.
 
@@ -340,7 +346,7 @@ Ingestion-serverens API bruges af mobil-appen til at hente sendeinterval og slut
 Processing-serverens API bruges af dashboardet til login, events, zoner og historik og af ingestion-serveren til at hente de aktive events ved opstart.
 Alle kald til processing-serveren undtagen login og `GET /events/active` kræver et gyldigt token.
 
-===== REST/RESTful <rest>
+===== REST <rest>
 
 REST er en arkitekturstil for web-ressourcer, hvor hver ressource har en URL, og klienten bruger et lille, fast sæt af operationer (GET, POST, PUT og DELETE) til at hente og ændre dem @coulouris2012.
 CrowdControls API'er følger stilen: ressourcerne er substantiver som `/events/{eventId}/zones/{zoneId}`, og HTTP-metoden bærer handlingen, så en zone oprettes med `POST`, rettes med `PUT` og slettes med `DELETE` på samme sti.
@@ -388,7 +394,7 @@ Den er kontrakten mellem dashboardet og processing-serveren, så dashboardet kun
 Den er grundlaget for kontrakttestene, der tjekker DTO'erne mod de skemaer, den henviser til.
 Og den er dokumentationen af API'et, så et nyt gruppemedlem kan se alle endpoints ét sted.
 
-=== Kommunikationsdiagrammer <kommunikationsdiagrammer>
+=== Kommunikationsprotokoller <kommunikationsdiagrammer>
 
 Kommunikationsdiagrammerne er sekvensdiagrammer, hvor linjerne er containerne, og hver besked viser protokol, metode eller operation og indhold.
 Fyldte pile er synkrone HTTP-kald, åbne pile er asynkrone AMQP-beskeder, og stiplede pile er svar.
@@ -474,6 +480,8 @@ Historikken er kommet til som de to svage entiteter EventHistoryEntry og ZoneHis
   image("../billeder/eer-diagram.png", width: 75%),
   caption: [EER-diagram for main-db.],
 ) <fig:eer>
+
+#pagebreak()
 
 Følgende er bemærkelsesværdigt ved EER-diagrammet:
 
@@ -567,6 +575,9 @@ Følgende er bemærkelsesværdigt ved udsnittet i @fig:sd-send-position:
 
 Telefonen får 202 Accepted, så snart positionen er publiceret. Optællingen sker senere i processing-serveren og er vist i sekvensdiagrammet for live-snapshots i Bilag N.
 
+// Figuren for Send Position flyder; flush placerer den, før 4.6 begynder.
+#place.flush()
+
 == Balsamiq <balsamiq>
 
 Brugergrænsefladen er designet som en mockup i Balsamiq, et værktøj til at tegne skitser af skærmbilleder, før noget bliver bygget @balsamiq-wireframes.
@@ -600,12 +611,12 @@ Skærmen Create / Edit Event i @fig:balsamiq-create-event er den, arrangøren br
 Følgende er bemærkelsesværdigt ved skærmen:
 
 - Skærmen svarer til SSD'et i @fig:ssd-opret-event. Felterne og kortet er systemets svar på opretEvent(), værktøjet "Draw event area" er tegnOmråde(punkter), og knappen "Create event" er gemEvent.
-- Fejlteksterne fra SSD'et står under det felt, de handler om, som "End must be after start" under End. Dashboardet er på engelsk ligesom mockuppen, mens mobil-appen er på dansk, fordi deltagerne er danske.
+- Fejlteksterne fra SSD'et står under det felt, de handler om, som "End must be after start" under End. Dashboardet er på engelsk ligesom mockuppen, mens mobil-appen er på dansk.
 - Opret og redigér er samme vindue, som den gule note viser. Ved redigér hedder siden "Edit event", felterne er udfyldt, og kortet viser det gemte område og zonerne. Det giver én side at bygge og den samme validering i begge tilfælde (ID-13 og ID-33).
 - Sendeintervallet vælges i en liste med en forklaring om, at ekstra positioner fra samme enhed bliver afvist. Arrangøren kan derfor se, at intervallet i ID-29 også er grænsen for rate limit i ID-28.
 - Zonerne tilføjes i en tabel under formularen. Kolonnen "Notify at 90 %" regnes ud fra kapaciteten, så arrangøren kan se, hvornår der kommer en notifikation (ID-27), og hjælpeteksten siger, at zoner skal tegnes inden for eventets område.
 
-Da mockuppen er en skitse, er udseendet valgt for sig.
+Da mockuppen er en skitse, er udseendet valgt eftefølgende udenom skitsen.
 Dashboardet bygger på Material Dashboard, en gratis skabelon til administrationssider under MIT-licensen @material-dashboard, og er holdt rent og enkelt.
 Farve bruges kun, når den betyder noget: grøn er godt, gul er 90~% af en zones kapacitet, og rød er over kapaciteten eller en handling, der sletter noget, som knapperne "Delete event" og "Delete zone" i mockuppens dialoger.
 Hvordan mockuppen er blevet til de færdige sider, og hvor de afviger fra den, beskrives i @blazor.

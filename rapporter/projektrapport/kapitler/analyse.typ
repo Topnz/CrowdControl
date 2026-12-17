@@ -182,7 +182,7 @@ Den består også størrelsestesten, fordi den består af flere trin og ikke blo
 @fig:use-casediagram viser systemets syv use-cases og de to aktører.
 Deltageren indgår i Håndtér samtykke & privatliv og Indsamling af data, mens arrangøren indgår i Indsamling af data og de fem use-cases om events, zoner, overvågning, historik og konto.
 Indsamling af data deles af begge aktører, fordi deltageren sender sin position, mens arrangøren bestemmer, hvor ofte positionerne sendes.
-Administrér zone udvider Administrér event med en «extend»-relation, fordi et event skal findes, før der kan oprettes zoner til det.
+Administrér zone udvider Administrér event med en «extend»-relation, fordi et event skal eksistere, før der kan oprettes zoner til det.
 Kravet om login er vist som en note frem for en include-relation fra hver af arrangørens use-cases, så diagrammet forbliver overskueligt.
 
 #figure(
@@ -338,7 +338,7 @@ Følgende er bemærkelsesværdigt ved diagrammet:
 
 - Arrangøren sender tre systemoperationer: opretEvent(), tegnOmråde(punkter) og gemEvent(navn, start, slut, sendeinterval, område). De svarer til trin A.1–A.5 i use-case-beskrivelsen, hvor felterne vises, området tegnes, og oprettelsen bekræftes.
 - Oplysningerne fra trin A.2 sendes først med gemEvent, så valideringen sker samlet der. I aktivitetsdiagrammet valideres oplysningerne og området hver for sig. SSD'et er lavet sammen med koden og viser forløbet, som det blev implementeret.
-- Alt-blokken har ét gyldigt udfald og syv fejl, hvor use-case-beskrivelsen har de to alternative sekvenser ALT 1 og ALT 3. Kravet om, at sluttiden ligger i fremtiden, kommer fra acceptkriterierne til ID-13, og kravet om, at to events ikke må have samme navn og starttid, følger af den naturlige nøgle i @eer-gr.
+- Alt-blokken har ét gyldigt udfald og syv fejl - altså otte unikke sekvenser samlet i ét SSD, hvor use-case-beskrivelsen har de to alternative sekvenser ALT 1 og ALT 3. Kravet om, at sluttiden ligger i fremtiden, kommer fra acceptkriterierne til ID-13, og kravet om, at to events ikke må have samme navn og starttid, følger af den naturlige nøgle i @eer-gr.
 - Fejlteksterne står på engelsk i anførselstegn, præcis som arrangøren ser dem i dashboardet, mens resten af diagrammet er på dansk.
 - Forudsætningen om, at arrangøren er logget ind (ID-19), står som en note øverst, og ved det gyldige udfald vises eventet blandt de aktive events, hvilket binder SSD'et til ID-24.
 
@@ -347,7 +347,7 @@ Systemoperationerne er udgangspunktet for sekvensdiagrammet i @sd-opret-event, h
 == Ordliste <ordliste>
 
 Use-cases, aktivitetsdiagrammet og SSD'et er på dansk, mens domænemodellen, designet, kildekoden, kontrakterne og dashboardet bruger engelske navne.
-Ordlisten i @tab:ordliste er broen mellem de to og viser, hvad et begreb fra analysen hedder fra designet og frem.
+Ordlisten i @tab:ordliste er broen mellem de to og viser, hvad et begreb fra analysen hedder og/eller bruges fra designet og frem.
 Kun begreber, hvor navnet ændrer sig, er medtaget, så fx event, zone, position og database er udeladt.
 Navne fra koden står med kodens stavemåde, og tekst fra dashboardet står, som den vises.
 
@@ -400,6 +400,8 @@ Derfor er domænemodellen tegnet med de engelske navne, som ordlisten i @ordlist
   image("../billeder/domaenemodel.png"),
   caption: [Domænemodel for CrowdControl.],
 ) <fig:domaenemodel>
+
+#pagebreak()
 
 Følgende er bemærkelsesværdigt ved domænemodellen:
 

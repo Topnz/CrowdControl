@@ -46,24 +46,24 @@ Til sidst er alle tests gennemgået efter ZOMB+E, hvor hver regel testes med nul
 == Systemtest <systemtest>
 
 Systemtesten for opret event dækker ID-13 og ID-23 og køres i dashboardet mod processing-serveren, ingestion-serveren og RabbitMQ i Docker.
-@tab:systemtest-opret-event viser testcases og testdata, delt i almindelige data, manglende og ugyldige data og grænseværdier.
+@tab:systemtest-opret-event viser testcases og testdata, delt i almindelige data, manglende data, ugyldige data og grænseværdier.
 Fejlteksterne er dem fra SSD'et i @fig:ssd-opret-event.
 
 #figure(
   table(
     columns: (auto, 1fr, 1fr, auto),
     table.header([Nr.], [Testdata], [Forventet resultat], [Resultat]),
-    [1], [Navn "Testfestival", start i morgen 10:00, slut i morgen 22:00, 30 sekunder, område med 4 hjørner], [Eventet oprettes, Active Event-siden vises, og eventet står under Active Events (ID-24)], [GODKENDT],
-    [2], [Som 1, men uden navn], ["Enter the event's name"; intet sendes], [GODKENDT],
-    [3], [Som 1, men uden starttid], ["Enter a date and a time for both start and end"], [GODKENDT],
-    [4], [Som 1, men uden område], ["Draw the event's area with at least 3 points"], [GODKENDT],
-    [5], [Slut før start], ["End must be after start"; intet sendes], [GODKENDT],
-    [6], [Start og slut i går], ["End must be after start and in the future"], [GODKENDT],
-    [7], [Område tegnet som en sløjfe, hvor kanterne krydser], ["The area needs at least 3 points, and its edges must not cross"], [GODKENDT],
-    [8], [Samme navn og starttid som 1], ["The name is missing, or another event has the same name and start time"], [GODKENDT],
-    [9], [Grænseværdi: område med præcis 3 hjørner], [Eventet oprettes], [GODKENDT],
-    [10], [Grænseværdi: start for en time siden, slut om ét minut], [Eventet oprettes, da det ikke er slut], [GODKENDT],
-    [11], [Efter 1: en position inden for området sendes fra mobil-appen], [Ingestion-serveren svarer 202 inden for 30 sekunder efter oprettelsen, og deltageren tælles i dashboardet (ID-23)], [GODKENDT],
+    [1], [Navn "Testfestival", start i morgen 10:00, slut i morgen 22:00, 30 sekunder, område med 4 hjørner], [Eventet oprettes, Active Event-siden vises, og eventet står under Active Events (ID-24)], [Som forventet],
+    [2], [Som 1, men uden navn], ["Enter the event's name"; intet sendes], [Som forventet],
+    [3], [Som 1, men uden starttid], ["Enter a date and a time for both start and end"], [Som forventet],
+    [4], [Som 1, men uden område], ["Draw the event's area with at least 3 points"], [Som forventet],
+    [5], [Slut før start], ["End must be after start"; intet sendes], [Som forventet],
+    [6], [Start og slut i går], ["End must be after start and in the future"], [Som forventet],
+    [7], [Område tegnet som en sløjfe, hvor kanterne krydser], ["The area needs at least 3 points, and its edges must not cross"], [Som forventet],
+    [8], [Samme navn og starttid som 1], ["The name is missing, or another event has the same name and start time"], [Som forventet],
+    [9], [Grænseværdi: område med præcis 3 hjørner], [Eventet oprettes], [Som forventet],
+    [10], [Grænseværdi: start for en time siden, slut om ét minut], [Eventet oprettes, da det ikke er slut], [Som forventet],
+    [11], [Efter 1: en position inden for området sendes fra mobil-appen], [Ingestion-serveren svarer 202 inden for 30 sekunder efter oprettelsen, og deltageren tælles i dashboardet (ID-23)], [Som forventet],
   ),
   caption: [Systemtest for opret event.],
 ) <tab:systemtest-opret-event>

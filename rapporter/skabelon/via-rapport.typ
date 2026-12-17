@@ -202,7 +202,12 @@
   set table(fill: (_, y) => if y == 0 { luma(235) })
 
   // --- Kode
-  show raw: set text(font: kodeskrift, size: 11pt)
+  // Kodeblokke er 11 pkt. Kode i teksten får samme størrelse som teksten omkring
+  // den: 11 i brødteksten, 10 i tabeller og 8 i billedtekster. 1.25em ophæver
+  // Typsts indbyggede 0.8em for raw.
+  show raw: set text(font: kodeskrift)
+  show raw.where(block: true): set text(size: 11pt)
+  show raw.where(block: false): set text(size: 1.25em)
   show raw.where(block: true): set par(justify: false, leading: 0.5em)
   show raw.where(block: true): set align(left)
   show raw.where(block: true): block.with(
