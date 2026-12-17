@@ -202,7 +202,7 @@
   set table(fill: (_, y) => if y == 0 { luma(235) })
 
   // --- Kode
-  show raw: set text(font: kodeskrift, size: 9pt)
+  show raw: set text(font: kodeskrift, size: 11pt)
   show raw.where(block: true): set par(justify: false, leading: 0.5em)
   show raw.where(block: true): set align(left)
   show raw.where(block: true): block.with(
